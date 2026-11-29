@@ -76,7 +76,7 @@ function WalkCard() {
         <View style={styles.permission}>
           <MaterialCommunityIcons name="shoe-print" size={30} color={ec.green} />
           <View style={styles.flex}>
-            <Text style={styles.permTitle}>Adım sayarı açın</Text>
+            <Text style={styles.permTitle}>Adım sayarı aç</Text>
             <Text style={styles.permText}>
               Yürüdüğünüz adımları saymak için hareket sensörü izni gerekir. Konumunuz kaydedilmez.
             </Text>
@@ -88,7 +88,7 @@ function WalkCard() {
           <Ionicons name="lock-closed-outline" size={26} color={ec.danger} />
           <View style={styles.flex}>
             <Text style={styles.permTitle}>Hareket izni kapalı</Text>
-            <Text style={styles.permText}>Ayarlar → EcoMap → Hareket ve Fitness iznini açın.</Text>
+            <Text style={styles.permText}>Ayarlar → EcoMap → Hareket ve Fitness iznini aç.</Text>
           </View>
           <PrimaryButton label="Ayarlar" tone="outline" onPress={() => void Linking.openSettings()} style={styles.permBtn} />
         </View>
@@ -105,7 +105,7 @@ function WalkCard() {
           </View>
           <View style={styles.progressHead}>
             <Text style={styles.progressText}>
-              {capped ? 'Bugünkü yürüyüş limitine ulaştınız 🎉' : `Sonraki +${pts} EC için ${formatPoints(per - into)} adım`}
+              {capped ? 'Bugünkü yürüyüş limitine ulaştın 🎉' : `Sonraki +${pts} EC için ${formatPoints(per - into)} adım`}
             </Text>
             <Text style={styles.earned}>
               {earned}/{cap} EC
@@ -194,7 +194,7 @@ function BikeCard() {
               ? 'Sürüş 1 dakikadan kısa olduğu için puan verilmedi.'
               : result.points > 0
                 ? `Sürüş tamamlandı: ${clock(result.duration_s)} · ${km(result.distance_m ?? 0)} km · +${result.points} EC (Eko-Ulaşım: Bisiklet Sürüşü)`
-                : `Sürüş kaydedildi (${clock(result.duration_s)}). ${(result.points_today ?? 0) >= (result.daily_cap ?? BIKE_CAP) ? 'Bugünkü bisiklet limitine ulaştınız.' : 'Puan için en az 15 dk sürüş veya 3 km gerekir.'}`
+                : `Sürüş kaydedildi (${clock(result.duration_s)}). ${(result.points_today ?? 0) >= (result.daily_cap ?? BIKE_CAP) ? 'Bugünkü bisiklet limitine ulaştın.' : 'Puan için en az 15 dk sürüş veya 3 km gerekir.'}`
           }
         />
       ) : null}
@@ -234,7 +234,7 @@ export default function MobilityScreen() {
             <Text style={styles.pageSub}>Yürü, pedala bas, karbonu azalt, EcoPuan kazan.</Text>
           </View>
         </View>
-        {!userId ? <EcNotice tone="info" text="Eko-Ulaşım puanları için giriş yapın." /> : null}
+        {!userId ? <EcNotice tone="info" text="Eko-Ulaşım puanı kazanmak için giriş yap." /> : null}
         <WalkCard />
         <BikeCard />
         <Text style={styles.footnote}>

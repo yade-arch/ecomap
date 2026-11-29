@@ -23,8 +23,8 @@ import { useRewards } from '@/earthcare/use-rewards';
 import { useAuth } from '@/providers/auth';
 
 const BALANCE_INFO =
-  'EcoPuan; onaylanan çevresel katkılarınız (bildirim, temizlik) ve belediye etkinlikleri karşılığında kazanılır. ' +
-  'Biriktirdiğiniz puanları Marmaris Belediyesi iş birliğindeki ödüllerde kullanabilirsiniz.';
+  'Onaylanan bildirim ve temizliklerin ile belediye etkinliklerinden EcoPuan kazanırsın. ' +
+  "Puanlarını Marmaris'teki ödüllerde kullanabilirsin.";
 
 export function EarthcareHomeScreen() {
   const router = useRouter();
@@ -76,7 +76,7 @@ export function EarthcareHomeScreen() {
         <BalanceCard balance={userId ? balance : null} onInfo={info} flash={lastChange} />
 
         {!userId ? (
-          <EcNotice tone="info" text="EcoPuan biriktirmek ve ödülleri kullanmak için giriş yapın." />
+          <EcNotice tone="info" text="EcoPuan biriktirmek ve ödül almak için giriş yap." />
         ) : null}
         {error && !loading ? <EcNotice tone="danger" text={error} /> : null}
 

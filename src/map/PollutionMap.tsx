@@ -6,14 +6,13 @@ import { type ComponentType, useEffect, useMemo, useRef } from 'react';
 import { StyleSheet } from 'react-native';
 import { WebView as RNWebView, type WebViewMessageEvent } from 'react-native-webview';
 
-// The library's class typings do not match React 19's JSX types yet; the runtime component is fine.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const WebView = RNWebView as unknown as ComponentType<any>;
-type WebViewHandle = { injectJavaScript: (script: string) => void };
-
 import { colors } from '@/ui/theme';
 
 import { INITIAL_REGION, type PollutionMapProps } from './types';
+
+// The library's class typings do not match React 19's JSX types yet; the runtime component is fine.
+const WebView = RNWebView as unknown as ComponentType<any>;
+type WebViewHandle = { injectJavaScript: (script: string) => void };
 
 const PIN_COLORS = {
   low: colors.low,
@@ -34,12 +33,21 @@ function buildHtml(): string {
   .zone { width: 34px; height: 34px; border-radius: 50%; background: #F59E0B; border: 3px solid #fff; box-shadow: 0 1px 6px rgba(0,0,0,.45); box-sizing: border-box; color: #fff; font: 800 11px/28px system-ui, sans-serif; text-align: center; }
   .zone-tip { background: #92400E; color: #fff; border: 0; font: 700 11px system-ui, sans-serif; }
   .zone-tip:before { display: none; }
+  .offline { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; font: 600 15px/1.4 system-ui, sans-serif; color: #374151; background: #e5e7eb; }
   .me { width: 16px; height: 16px; border-radius: 50%; background: #2563eb; border: 3px solid #fff; box-shadow: 0 0 0 5px rgba(37,99,235,.25); box-sizing: border-box; }
   .leaflet-control-attribution { font-size: 9px; }
 </style></head>
 <body><div id="map"></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
+  // Leaflet comes from the internet (unpkg). Without a connection it never loads: say so instead of a blank map.
+  if (!window.L) {
+    document.getElementById('map').innerHTML =
+      '<div class="offline">Harita y\u00fcklenemedi. \u0130nternet ba\u011flant\u0131n\u0131 kontrol et.<br>Map could not load. Check your internet connection.</div>';
+  }
+</script>
+<script>
+if (window.L) {
   var COLORS = ${JSON.stringify(PIN_COLORS)};
   function send(message) {
     if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(message));
@@ -84,6 +92,7 @@ function buildHtml(): string {
     }
   };
   send({ type: 'ready' });
+}
 </script></body></html>`;
 }
 
@@ -99,11 +108,13 @@ export default function PollutionMap({
 }: PollutionMapProps) {
   const view = useRef<WebViewHandle>(null);
   const ready = useRef(false);
-  const html = useMemo(buildHtml, []);
+  const html = useMemo(() => buildHtml(), []);
 
   // Keep the newest values where the message handler can reach them.
   const latest = useRef({ markers, userLocation, showsUserLocation, onMarkerPress, onMapPress, zones, onZonePress });
-  latest.current = { markers, userLocation, showsUserLocation, onMarkerPress, onMapPress, zones, onZonePress };
+  useEffect(() => {
+    latest.current = { markers, userLocation, showsUserLocation, onMarkerPress, onMapPress, zones, onZonePress };
+  });
 
   const post = (message: Record<string, unknown>) => {
     view.current?.injectJavaScript(`window.ecomap && window.ecomap(${JSON.stringify(message)}); true;`);

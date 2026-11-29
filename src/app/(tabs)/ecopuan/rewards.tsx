@@ -43,7 +43,7 @@ export default function RewardsScreen() {
     if (!userId) return router.push('/auth/sign-in');
     setError(null);
     const ok = await confirm(
-      `${reward.title} için ${reward.cost} EcoPuan harcanacak ve tek kullanımlık QR kod oluşturulacak. Onaylıyor musunuz?`,
+      `${reward.title} için ${reward.cost} EcoPuan harcanacak ve tek kullanımlık QR kod oluşacak. Devam edelim mi?`,
       'QR Kod Oluştur',
       'Vazgeç',
     );

@@ -39,32 +39,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const { language, setLanguage } = useI18n();
   const [ready, setReady] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
-  const [profile, setProfile] = useState<Profile | null>(null);
-  const [access, setAccess] = useState<Access>(NO_ACCESS);
+  // Profile and permissions are stored with the user they belong to, so a sign-out or a different
+  // user never shows the previous person's data (no reset effect needed).
+  const [loaded, setLoaded] = useState<{ uid: string; profile: Profile | null; access: Access } | null>(null);
   const languageRef = useRef(language);
-  languageRef.current = language;
+  useEffect(() => {
+    languageRef.current = language;
+  }, [language]);
   const appliedLanguageFor = useRef<string | null>(null);
 
   const userId = session?.user.id ?? null;
+  const profile = userId && loaded?.uid === userId ? loaded.profile : null;
+  const access = userId && loaded?.uid === userId ? loaded.access : NO_ACCESS;
+
+  const apply = useCallback(
+    (uid: string, nextProfile: Profile | null, nextAccess: Access | null) => {
+      setLoaded({ uid, profile: nextProfile, access: nextAccess ?? NO_ACCESS });
+      // The language saved in the profile wins once per sign-in, so it follows the user to a new phone.
+      if (nextProfile && appliedLanguageFor.current !== uid) {
+        appliedLanguageFor.current = uid;
+        if (isLanguage(nextProfile.preferred_language) && nextProfile.preferred_language !== languageRef.current) {
+          setLanguage(nextProfile.preferred_language);
+        }
+      }
+    },
+    [setLanguage],
+  );
 
   const load = useCallback(
     async (uid: string) => {
       try {
         const [nextProfile, nextAccess] = await Promise.all([fetchProfile(uid), fetchAccess()]);
-        setProfile(nextProfile);
-        setAccess(nextAccess ?? NO_ACCESS);
-        // The language saved in the profile wins once per sign-in, so it follows the user to a new phone.
-        if (nextProfile && appliedLanguageFor.current !== uid) {
-          appliedLanguageFor.current = uid;
-          if (isLanguage(nextProfile.preferred_language) && nextProfile.preferred_language !== languageRef.current) {
-            setLanguage(nextProfile.preferred_language);
-          }
-        }
+        apply(uid, nextProfile, nextAccess);
       } catch {
         // Offline or a temporary error: keep what we have, screens show their own retry.
       }
     },
-    [setLanguage],
+    [apply],
   );
 
   useEffect(() => {
@@ -87,14 +98,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (userId) {
-      void load(userId);
-    } else {
-      setProfile(null);
-      setAccess(NO_ACCESS);
+    if (!userId) {
       appliedLanguageFor.current = null;
+      return;
     }
-  }, [userId, load]);
+    let active = true;
+    Promise.all([fetchProfile(userId), fetchAccess()])
+      .then(([nextProfile, nextAccess]) => {
+        if (active) apply(userId, nextProfile, nextAccess);
+      })
+      .catch(() => {
+        // Offline or a temporary error: screens show their own retry.
+      });
+    return () => {
+      active = false;
+    };
+  }, [userId, apply]);
 
   const value = useMemo<AuthValue>(
     () => ({

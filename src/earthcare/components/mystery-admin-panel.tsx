@@ -83,13 +83,13 @@ export function MysteryAdminPanel() {
 
   const takeMyLocation = async () => {
     const c = await getCurrentCoords();
-    if (!c) return setNotice({ tone: 'danger', text: 'Konum alınamadı. Konum iznini kontrol edin veya haritaya dokunun.' });
+    if (!c) return setNotice({ tone: 'danger', text: 'Konumunu alamadık. Konum iznini kontrol et ya da haritaya dokun.' });
     setPoint(c);
     setFocus({ ...c, zoomedIn: true, key: Date.now() });
   };
 
   const start = async () => {
-    if (!point) return setNotice({ tone: 'danger', text: 'Haritaya dokunarak bölgenin merkezini seçin.' });
+    if (!point) return setNotice({ tone: 'danger', text: 'Bölgenin merkezini seçmek için haritaya dokun.' });
     if (title.trim().length < 3) return setNotice({ tone: 'danger', text: 'Başlık en az 3 karakter olmalı.' });
     setBusy(true);
     setNotice(null);
@@ -133,13 +133,13 @@ export function MysteryAdminPanel() {
         </View>
         <View style={styles.flex}>
           <Text style={styles.title}>Gizli Hazine / 2x Bölge Oluştur</Text>
-          <Text style={styles.muted}>Bölge içinde yapılan ve onaylanan katkılar seçtiğiniz bonusu otomatik alır.</Text>
+          <Text style={styles.muted}>Bölge içinde yapılan ve onaylanan katkılar seçtiğin bonusu otomatik alır.</Text>
         </View>
         <LiveBadge live />
       </View>
 
       <View style={styles.panel}>
-        <Text style={styles.label}>Bölgenin merkezi — haritaya dokunun</Text>
+        <Text style={styles.label}>Bölgenin merkezi — haritaya dokun</Text>
         <View style={styles.map}>
           <PollutionMap
             markers={[]}

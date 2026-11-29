@@ -71,8 +71,23 @@ export default function ReportDetailScreen() {
   }, []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+    Promise.all([fetchReport(id), fetchParticipants(id).catch(() => [] as Participant[])])
+      .then(([r, p]) => {
+        if (!active) return;
+        setReport(r);
+        setParticipants(p);
+      })
+      .catch((error: unknown) => {
+        if (active) setNotice({ tone: 'danger', text: t(errorKey(error)) });
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [id, t]);
 
   useEffect(() => {
     if (!userId) return;
@@ -81,11 +96,8 @@ export default function ReportDetailScreen() {
 
   // The chat is for signed-in users only.
   useEffect(() => {
-    if (!userId) {
-      setRoomId(null);
-      setMessages([]);
-      return;
-    }
+    // Signed out: nothing to load; the chat is hidden below because roomId/messages are only shown with a userId.
+    if (!userId) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -351,7 +363,7 @@ export default function ReportDetailScreen() {
         <SectionTitle>{t('detail.chat')}</SectionTitle>
         {!userId ? (
           <Button label={t('detail.chatSignIn')} variant="secondary" onPress={() => router.push('/auth/sign-in')} />
-        ) : messages.length === 0 ? (
+        ) : !userId || messages.length === 0 ? (
           <Text style={styles.muted}>{t('detail.chatEmpty')}</Text>
         ) : (
           messages.map((m) => {

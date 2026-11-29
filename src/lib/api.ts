@@ -289,9 +289,11 @@ export async function submitIssue(input: {
   issueType: string | null;
   force?: boolean;
 }): Promise<SubmitResult> {
+  // Parameter names must match public.submit_issue exactly: PostgREST picks the function by its
+  // argument names, so an extra key makes the call fail with "function not found" (PGRST202).
+  // submit_issue takes no extra photos and no "force" flag, so those inputs are not sent.
   const { data, error } = await supabase.rpc('submit_issue', {
     p_photo_path: input.photoPath,
-    p_extra_photo_paths: input.extraPhotoPaths?.length ? input.extraPhotoPaths : null,
     p_latitude: input.latitude,
     p_longitude: input.longitude,
     p_address: input.address,
@@ -301,7 +303,6 @@ export async function submitIssue(input: {
     p_user_severity: input.userSeverity,
     p_issue_group: input.issueGroup,
     p_issue_type: input.issueType,
-    p_force: input.force ?? false,
   });
   fail(error);
   return data as SubmitResult;

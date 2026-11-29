@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Linking, Platform, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 
 import { LANGUAGE_NAMES, useI18n } from '@/i18n';
@@ -30,10 +30,14 @@ export default function ProfileScreen() {
     }, [userId]),
   );
 
-  useEffect(() => {
+  // Refill the form when the saved profile changes (done while rendering, so no extra effect pass).
+  const profileKey = `${profile?.display_name ?? ''}\u0000${profile?.city ?? ''}`;
+  const [formFor, setFormFor] = useState<string | null>(null);
+  if (formFor !== profileKey) {
+    setFormFor(profileKey);
     setName(profile?.display_name ?? '');
     setCity(profile?.city ?? '');
-  }, [profile?.display_name, profile?.city]);
+  }
 
   const chooseLanguage = (next: Language) => {
     setLanguage(next);

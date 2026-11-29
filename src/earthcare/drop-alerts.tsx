@@ -58,7 +58,7 @@ async function alertIfNearby(drop: MysteryDrop) {
   await Notifications.scheduleNotificationAsync({
     content: {
       title: `Gizli Hazine açıldı: ${dropLabel(drop)} EcoPuan!`,
-      body: `${drop.title} • ${away <= drop.radius_m ? 'Bölgenin içindesiniz' : `${formatDistance(away)} uzakta`} • Kalan süre: ${formatRemaining(dropEnd(drop) - Date.now())}`,
+      body: `${drop.title} • ${away <= drop.radius_m ? 'Bölgenin içindesin' : `${formatDistance(away)} uzakta`} • Kalan süre: ${formatRemaining(dropEnd(drop) - Date.now())}`,
       data: { dropId: drop.id, url: '/map' },
     },
     trigger: Platform.OS === 'android' ? { channelId: CHANNEL } : null,

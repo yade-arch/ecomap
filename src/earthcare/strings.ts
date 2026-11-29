@@ -2,28 +2,28 @@
 import type { LedgerType, PointsOperation } from './types';
 
 const ERRORS: Record<string, string> = {
-  not_authenticated: 'Lütfen önce giriş yapın.',
-  not_allowed: 'Bu işlem için yetkiniz yok (403).',
-  cannot_adjust_own_points: 'Kendi puanınızı değiştiremezsiniz.',
+  not_authenticated: 'Önce giriş yap.',
+  not_allowed: 'Bu işlemi yapmaya iznin yok.',
+  cannot_adjust_own_points: 'Kendi puanını değiştiremezsin.',
   invalid_operation: 'Geçersiz işlem türü.',
-  invalid_amount: 'Lütfen geçerli bir puan miktarı girin.',
-  reason_required: 'Lütfen işlem açıklaması / nedeni girin (en az 3 karakter).',
+  invalid_amount: 'Geçerli bir puan miktarı yaz.',
+  reason_required: 'Kısaca bir sebep yaz.',
   user_not_found: 'Kullanıcı bulunamadı.',
-  insufficient_points: 'Yetersiz EcoPuan bakiyesi.',
+  insufficient_points: 'Bunun için yeterli EcoPuanın yok.',
   reward_not_found: 'Bu ödül artık kullanılamıyor.',
-  rate_limited: 'Çok fazla deneme. Lütfen biraz sonra tekrar deneyin.',
-  banned: 'Hesabınız bu işlem için engellendi.',
+  rate_limited: 'Çok fazla deneme oldu. Biraz sonra tekrar dene.',
+  banned: 'Hesabın bu işlem için engellendi.',
   code_not_found: 'Kod bulunamadı.',
-  too_far: 'Bildirim konumuna çok uzaksınız.',
-  activist_role_required: 'Katkı göndermek için profilinizde Aktivist rolünü açın.',
-  observer_role_required: 'Bildirim göndermek için profilinizde Gözlemci rolünü açın.',
-  photo_missing: 'Fotoğraf yüklenemedi. Lütfen tekrar deneyin.',
-  network_error: 'Bağlantı yok. İnternetinizi kontrol edin.',
-  camera_denied: 'Kamera izni kapalı. Ayarlardan açabilirsiniz.',
-  invalid_reward: 'Geçersiz ödül: çarpan 1,5–5x, sabit bonus 5–500 EC olmalı.',
+  too_far: 'Bildirimin olduğu yere çok uzaksın.',
+  activist_role_required: 'Katkı göndermek için profilinden Aktivist rolünü aç.',
+  observer_role_required: 'Bildirim göndermek için profilinden Gözlemci rolünü aç.',
+  photo_missing: 'Fotoğraf yüklenemedi. Tekrar dene.',
+  network_error: 'İnternet bağlantın yok gibi. Kontrol edip tekrar dene.',
+  camera_denied: 'Kamera izni kapalı. Ayarlardan açabilirsin.',
+  invalid_reward: 'Çarpan 1,5 ile 5 arasında, sabit bonus 5 ile 500 EC arasında olmalı.',
   invalid_duration: 'Süre 1 ile 168 saat arasında olmalı.',
   drop_not_active: 'Bu bölge zaten sona ermiş.',
-  invalid_bike_code: 'Geçerli bir bisiklet numarası girin (ör. MRM-042).',
+  invalid_bike_code: 'Geçerli bir bisiklet numarası yaz (ör. MRM-042).',
   ride_not_active: 'Bu sürüş artık aktif değil.',
   invalid_steps: 'Adım sayısı okunamadı.',
 };
@@ -42,8 +42,8 @@ export function ecErrorText(error: unknown): string {
     text.includes('pgrst202') ||
     text.includes('pgrst205')
   )
-    return 'Sunucuda EARTHCARE puan modülü henüz kurulu değil (migration uygulanmalı).';
-  return 'Bir şeyler ters gitti. Lütfen tekrar deneyin.';
+    return 'EcoPuan şu an açılamıyor. Biraz sonra tekrar dene.';
+  return 'Bir şeyler ters gitti. Tekrar dene.';
 }
 
 export const OPERATION_LABEL: Record<PointsOperation, string> = {

@@ -1,7 +1,7 @@
 // Browser version of the map (used by `npx expo start --web` and by the moderation site).
 // react-native-maps has no web build, so this draws an OpenStreetMap map with Leaflet inside
 // an isolated iframe and talks to it with postMessage.
-import { createElement, useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 
 import { colors } from '@/ui/theme';
 
@@ -25,11 +25,20 @@ function buildHtml(): string {
   .zone { width: 34px; height: 34px; border-radius: 50%; background: #F59E0B; border: 3px solid #fff; box-shadow: 0 1px 6px rgba(0,0,0,.45); box-sizing: border-box; color: #fff; font: 800 11px/28px system-ui, sans-serif; text-align: center; }
   .zone-tip { background: #92400E; color: #fff; border: 0; font: 700 11px system-ui, sans-serif; }
   .zone-tip:before { display: none; }
+  .offline { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; font: 600 15px/1.4 system-ui, sans-serif; color: #374151; background: #e5e7eb; }
   .me { width: 14px; height: 14px; border-radius: 50%; background: #2563eb; border: 3px solid #fff; box-shadow: 0 0 0 4px rgba(37,99,235,.25); box-sizing: border-box; }
 </style></head>
 <body><div id="map"></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
+  // Leaflet comes from the internet (unpkg). Without a connection it never loads: say so instead of a blank map.
+  if (!window.L) {
+    document.getElementById('map').innerHTML =
+      '<div class="offline">Harita y\u00fcklenemedi. \u0130nternet ba\u011flant\u0131n\u0131 kontrol et.<br>Map could not load. Check your internet connection.</div>';
+  }
+</script>
+<script>
+if (window.L) {
   var COLORS = ${JSON.stringify(PIN_COLORS)};
   var map = L.map('map', { zoomControl: true }).setView([${INITIAL_REGION.latitude}, ${INITIAL_REGION.longitude}], 6);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -73,17 +82,20 @@ function buildHtml(): string {
     }
   });
   send({ type: 'ready' });
+}
 </script></body></html>`;
 }
 
 export default function PollutionMap({ markers, focus, userLocation, onMarkerPress, onMapPress, zones, onZonePress }: PollutionMapProps) {
   const frame = useRef<HTMLIFrameElement | null>(null);
   const ready = useRef(false);
-  const html = useMemo(buildHtml, []);
+  const html = useMemo(() => buildHtml(), []);
 
   // Keep the newest values where the message handler can reach them without re-subscribing.
   const latest = useRef({ markers, userLocation, onMarkerPress, onMapPress, zones, onZonePress });
-  latest.current = { markers, userLocation, onMarkerPress, onMapPress, zones, onZonePress };
+  useEffect(() => {
+    latest.current = { markers, userLocation, onMarkerPress, onMapPress, zones, onZonePress };
+  });
 
   const post = (message: Record<string, unknown>) => {
     frame.current?.contentWindow?.postMessage({ target: 'ecomap-map', ...message }, '*');
@@ -126,10 +138,12 @@ export default function PollutionMap({ markers, focus, userLocation, onMarkerPre
     if (ready.current && focus) post({ type: 'focus', ...focus });
   }, [focus]);
 
-  return createElement('iframe', {
-    ref: frame,
-    title: 'EcoMap',
-    srcDoc: html,
-    style: { position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 },
-  });
+  return (
+    <iframe
+      ref={frame}
+      title="EcoMap"
+      srcDoc={html}
+      style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }}
+    />
+  );
 }

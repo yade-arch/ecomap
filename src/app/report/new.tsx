@@ -65,9 +65,23 @@ export default function NewReportScreen() {
     if (found) setPlace(await describePlace(found));
   }, []);
 
+  // Location is read once when the screen opens (the user can refresh it with the location button).
   useEffect(() => {
-    if (userId) void locate();
-  }, [userId, locate]);
+    if (!userId) return;
+    let active = true;
+    void getCurrentCoords().then(async (found) => {
+      if (!active) return;
+      setCoords(found);
+      setLocating(false);
+      if (found) {
+        const where = await describePlace(found);
+        if (active) setPlace(where);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [userId]);
 
   const choose = async () => {
     setError(null);

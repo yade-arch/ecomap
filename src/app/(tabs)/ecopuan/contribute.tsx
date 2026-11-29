@@ -78,7 +78,7 @@ export default function ContributeScreen() {
     setCoords(found);
     setLocating(false);
     if (found) setPlace(await describePlace(found));
-    else setError('Konum alınamadı. Konum iznini açıp tekrar deneyin.');
+    else setError('Konumunu alamadık. Konum iznini açıp tekrar dene.');
   }, []);
 
   const locate = async () => {
@@ -111,8 +111,8 @@ export default function ContributeScreen() {
 
   const send = async () => {
     if (!userId) return router.push('/auth/sign-in');
-    if (!before || !after) return setError('Lütfen öncesi ve sonrası fotoğraflarını ekleyin.');
-    if (!coords) return setError('Konum gerekli. Lütfen "Konum Ekle" ile konumunuzu alın.');
+    if (!before || !after) return setError('Öncesi ve sonrası fotoğraflarını çek.');
+    if (!coords) return setError('Konumun lazım. "Konum Ekle"ye dokun.');
     setBusy(true);
     setError(null);
     setOutcome(null);
@@ -136,7 +136,7 @@ export default function ContributeScreen() {
           tone: 'danger',
           text:
             report.status === 'unclear'
-              ? 'Öncesi fotoğrafı net değil. Lütfen kirliliği net gösteren yeni bir fotoğraf ekleyin.'
+              ? 'Öncesi fotoğrafı net değil. Kirliliği net gösteren yeni bir fotoğraf çek.'
               : 'Öncesi fotoğrafında çevre kirliliği tespit edilmedi.',
         });
         return;
@@ -147,7 +147,7 @@ export default function ContributeScreen() {
         setOutcome({
           tone: 'info',
           reportId,
-          text: 'Bildiriminiz alındı ve belediye incelemesinde. Onaylandığında sonrası fotoğrafınızı bildirim sayfasından ekleyebilirsiniz.',
+          text: 'Bildirimin alındı, belediye inceliyor. Onaylanınca sonrası fotoğrafını bildirim sayfasından ekleyebilirsin.',
         });
         return;
       }
@@ -157,15 +157,15 @@ export default function ContributeScreen() {
       setStep('Yapay zekâ temizliği doğruluyor…');
       const cleanup = await submitCleanup({ reportId, photoPath: afterPath, latitude: coords.latitude, longitude: coords.longitude });
       if (cleanup.status === 'approved') {
-        setOutcome({ tone: 'success', reportId, text: `Katkınız doğrulandı! +${cleanup.points ?? 0} EcoPuan kazandınız.` });
+        setOutcome({ tone: 'success', reportId, text: `Katkın doğrulandı! +${cleanup.points ?? 0} EcoPuan kazandın.` });
       } else if (cleanup.status === 'manual_review' || cleanup.status === 'pending') {
         setOutcome({
           tone: 'info',
           reportId,
-          text: 'Katkınız alındı. Doğrulama tamamlanınca EcoPuan bakiyenize anında eklenecek.',
+          text: 'Katkın alındı. Onaylanınca EcoPuanın hemen bakiyene eklenecek.',
         });
       } else if (cleanup.status === 'rejected') {
-        setOutcome({ tone: 'danger', reportId, text: 'Sonrası fotoğrafı temizliği doğrulamadı. Lütfen alanın temiz halini çekin.' });
+        setOutcome({ tone: 'danger', reportId, text: 'Sonrası fotoğrafında alan temiz görünmüyor. Temiz halini tekrar çek.' });
       } else {
         setOutcome({ tone: 'danger', reportId, text: ecErrorText({ message: cleanup.status }) });
       }
@@ -228,7 +228,7 @@ export default function ContributeScreen() {
             style={({ pressed }) => [styles.drop, pressed && { backgroundColor: ec.mintDeep }]}>
             <Ionicons name="camera-outline" size={34} color={ec.green} />
             <Text style={styles.dropTitle}>Fotoğraf Çek</Text>
-            <Text style={styles.dropSub}>Öncesi ve sonrası fotoğraflarını kamerayla çekin. Konum ve zaman otomatik eklenir.</Text>
+            <Text style={styles.dropSub}>Öncesi ve sonrası fotoğrafını kamerayla çek. Konum ve saat kendiliğinden eklenir.</Text>
           </Pressable>
 
           <View style={styles.pair}>
@@ -246,10 +246,10 @@ export default function ContributeScreen() {
             <Text style={styles.rowTitle}>{coords ? 'Konum Eklendi' : 'Konum Ekle'}</Text>
             <Text style={styles.rowSub} numberOfLines={2}>
               {locating
-                ? 'Konumunuz alınıyor…'
+                ? 'Konumun alınıyor…'
                 : coords
                   ? (place?.address ?? `${coords.latitude.toFixed(5)}, ${coords.longitude.toFixed(5)}`)
-                  : 'Konumunuz otomatik olarak kaydedilecek.'}
+                  : 'Konumun otomatik kaydedilecek.'}
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={ec.muted} />
@@ -263,7 +263,7 @@ export default function ContributeScreen() {
           <View style={styles.flex}>
             <Text style={styles.rowTitle}>Yapay zekâ ile doğrulanıyor</Text>
             <Text style={styles.rowSub}>
-              {busy && step ? step : 'Fotoğraflarınız çevre kirliliği ve temizlik kriterlerine göre analiz edilecek.'}
+              {busy && step ? step : 'Yapay zekâ fotoğraflarına bakıp kirliliği ve temizliği kontrol edecek.'}
             </Text>
           </View>
           <ProgressRing active={busy} done={outcome?.tone === 'success'} />

@@ -71,10 +71,13 @@ export default function MunicipalityScreen() {
     }
   }, [filter, userId, cityFilter, t]);
 
+  // Only staff can read the case queue; for anyone else the server refuses muni_stats (401/403),
+  // so don't call it at all — the screen shows the lock message below instead.
+  const isStaff = !!access.is_staff;
   useFocusEffect(
     useCallback(() => {
-      void load();
-    }, [load]),
+      if (isStaff) void load();
+    }, [isStaff, load]),
   );
 
   const showPoints = !!access.is_municipality_admin;

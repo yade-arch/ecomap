@@ -133,7 +133,7 @@ export default function RedeemScreen() {
               />
               <Text style={[styles.statusText, !ready && { color: item.status === 'used' ? ec.info : ec.danger }]}>
                 {ready
-                  ? 'Ödülünüz kullanıma hazır'
+                  ? 'Ödülün kullanıma hazır'
                   : item.status === 'used'
                     ? `Ödül kullanıldı${item.used_at ? ` · ${dateTime(item.used_at)}` : ''}`
                     : 'Kodun süresi doldu'}

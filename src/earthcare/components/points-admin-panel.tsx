@@ -151,7 +151,7 @@ export function PointsAdminPanel() {
                 onApplied={(n) => setCitizens((prev) => prev.map((c) => (c.id === selected.id ? { ...c, total_points: n } : c)))}
               />
             ) : (
-              <Text style={styles.muted}>Düzenlemek için bir vatandaş seçin.</Text>
+              <Text style={styles.muted}>Düzenlemek için bir vatandaş seç.</Text>
             )}
             <View style={styles.panel}>
               <Text style={styles.panelTitle}>İşlem Kaydı (Audit Log){selected ? ` · ${selected.display_name}` : ''}</Text>

@@ -67,9 +67,20 @@ export function MuniSection({ report, onChanged }: { report: Report; onChanged: 
     }
   }, [report.id]);
 
+  // Reload the timeline when the case changes status.
   useEffect(() => {
-    void loadEvents();
-  }, [loadEvents, report.muni_status]);
+    let active = true;
+    fetchEvents(report.id)
+      .then((rows) => {
+        if (active) setEvents(rows);
+      })
+      .catch(() => {
+        // timeline stays empty
+      });
+    return () => {
+      active = false;
+    };
+  }, [report.id, report.muni_status]);
 
   useEffect(() => {
     if (!isStaff || !report.municipality_id) return;

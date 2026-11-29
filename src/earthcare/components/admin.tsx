@@ -257,8 +257,8 @@ export function Forbidden() {
   return (
     <View style={styles.forbidden}>
       <Ionicons name="lock-closed" size={40} color={ec.danger} />
-      <Text style={styles.forbiddenTitle}>403 · Erişim yok</Text>
-      <Text style={styles.forbiddenText}>Bu sayfa yalnızca belediye yetkililerine (municipality_admin) açıktır.</Text>
+      <Text style={styles.forbiddenTitle}>Bu sayfaya erişimin yok</Text>
+      <Text style={styles.forbiddenText}>Bu sayfa sadece belediye yetkilileri için.</Text>
     </View>
   );
 }

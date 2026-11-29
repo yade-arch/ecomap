@@ -30,7 +30,7 @@ export default function EcProfile() {
       <View style={styles.flex}>
         <EcHeader variant="sub" />
         <EcScroll>
-          <EcNotice tone="info" text="Puan geçmişinizi görmek için giriş yapın." />
+          <EcNotice tone="info" text="Puan geçmişini görmek için giriş yap." />
           <PrimaryButton label="Giriş Yap" icon="log-in-outline" onPress={() => router.push('/auth/sign-in')} />
         </EcScroll>
       </View>
@@ -78,7 +78,7 @@ export default function EcProfile() {
         <BalanceCard balance={balance} flash={lastChange} />
         <View style={styles.readonly}>
           <Ionicons name="lock-closed-outline" size={15} color={ec.muted} />
-          <Text style={styles.readonlyText}>Puanlarınız salt okunurdur; yalnızca belediye yetkilileri düzenleyebilir.</Text>
+          <Text style={styles.readonlyText}>Puanlarını sadece belediye yetkilileri değiştirebilir.</Text>
         </View>
         {error ? <EcNotice tone="danger" text={error} /> : null}
 
