@@ -1,5 +1,5 @@
-// EARTHCARE · Profil: the citizen's balance, rank, badges and full points history — read-only.
-// There is deliberately no control here that could change points; the database refuses it anyway.
+// EcoPuan › Puan Geçmişi: the citizen's balance, rank, badges and full points history (read-only).
+// Nothing here can change points; the database only allows that through server functions.
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -78,12 +78,12 @@ export default function EcProfile() {
         <BalanceCard balance={balance} flash={lastChange} />
         <View style={styles.readonly}>
           <Ionicons name="lock-closed-outline" size={15} color={ec.muted} />
-          <Text style={styles.readonlyText}>Puanlarını sadece belediye yetkilileri değiştirebilir.</Text>
+          <Text style={styles.readonlyText}>Puanlarını sadece yetkililer değiştirebilir.</Text>
         </View>
         {error ? <EcNotice tone="danger" text={error} /> : null}
 
         {access.is_municipality_admin ? (
-          <PrimaryButton label="Belediye Puan Yönetimi" icon="shield-checkmark-outline" onPress={() => router.push({ pathname: '/municipality', params: { section: 'points' } })} />
+          <PrimaryButton label="Puan Yönetimi" icon="shield-checkmark-outline" onPress={() => router.push({ pathname: '/municipality', params: { section: 'points' } })} />
         ) : null}
 
         <SectionHeader icon="ribbon-outline" title="Rozetlerim" />
@@ -113,7 +113,7 @@ export default function EcProfile() {
               onPress={() => setTab(k)}
               style={[styles.segBtn, tab === k && styles.segBtnOn]}>
               <Text style={[styles.segText, tab === k && styles.segTextOn]}>
-                {k === 'history' ? 'Puan Geçmişi' : 'Belediye İşlemleri'}
+                {k === 'history' ? 'Puan Geçmişi' : 'Yetkili İşlemleri'}
               </Text>
             </Pressable>
           ))}
@@ -146,7 +146,7 @@ export default function EcProfile() {
             })
           )
         ) : audit.length === 0 ? (
-          <Text style={styles.empty}>Belediye tarafından yapılmış bir puan işlemi yok.</Text>
+          <Text style={styles.empty}>Yetkililer tarafından yapılmış bir puan işlemi yok.</Text>
         ) : (
           audit.map((row) => (
             <View key={row.id} style={styles.item}>

@@ -1,3 +1,6 @@
+// Profile tab: name, city, roles, language, leaderboard visibility, notifications,
+// links to the staff panels and account deletion. Guests only see the language picker.
+
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -39,6 +42,7 @@ export default function ProfileScreen() {
     setCity(profile?.city ?? '');
   }
 
+  // Language changes instantly and is also saved to the profile for next time.
   const chooseLanguage = (next: Language) => {
     setLanguage(next);
     if (userId) void updateProfile(userId, { preferred_language: next }).catch(() => {});
@@ -71,6 +75,7 @@ export default function ProfileScreen() {
     );
   }
 
+  // Shared wrapper for every save: busy state, reload the profile, show success or error.
   const run = async (work: () => Promise<void>) => {
     setSaving(true);
     setNotice(null);
@@ -94,6 +99,7 @@ export default function ProfileScreen() {
     void run(() => updateProfile(userId, { display_name: cleanName, city: city.trim() || null }));
   };
 
+  // Turning off the last remaining role is not allowed.
   const toggleRole = (role: AppRole) => {
     const has = access.roles.includes(role);
     const next = has ? access.roles.filter((r) => r !== role) : [...access.roles, role];

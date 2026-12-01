@@ -1,8 +1,7 @@
-// Logos drawn as SVG (no bitmap assets needed): EARTHCARE leaf, İTK High Voltage,
-// Marmaris Belediyesi sun-and-sea mark.
+// Logos drawn as SVG (no bitmap assets needed): EARTHCARE leaf and İTK High Voltage.
 import { useId } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Defs, G, LinearGradient, Path, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { ec } from '../theme';
 
@@ -36,7 +35,7 @@ export function LeafMark({ size = 32, light = false }: { size?: number; light?: 
   );
 }
 
-/** Large translucent leaves that decorate the green headers (top corners in the references). */
+/** Large translucent leaves that decorate the green headers. */
 export function HeaderLeaves({ width = 140, height = 90, flip = false }: { width?: number; height?: number; flip?: boolean }) {
   return (
     <Svg width={width} height={height} viewBox="0 0 140 90" style={flip ? { transform: [{ scaleX: -1 }] } : undefined}>
@@ -92,39 +91,10 @@ export function ItkLogo({ size = 26, tone = 'dark' }: { size?: number; tone?: 'd
   );
 }
 
-/** Marmaris Belediyesi: sun rising over the sea, in a circle. */
-export function MarmarisMark({ size = 30 }: { size?: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 40 40">
-      <Circle cx={20} cy={20} r={19} fill="#FFFFFF" stroke={ec.info} strokeWidth={1.5} />
-      <Path d="M8 21a12 12 0 0 1 24 0z" fill={ec.sun} />
-      <G fill="none" stroke={ec.info} strokeWidth={2.4} strokeLinecap="round">
-        <Path d="M7 25c3-2 5-2 8 0s5 2 8 0 5-2 8 0 4 1 3 1" />
-        <Path d="M9 30c3-2 5-2 7 0s5 2 7 0 5-2 7 0" />
-      </G>
-    </Svg>
-  );
-}
-
-export function MarmarisBelediyesiLogo({ size = 30, tone = 'dark' }: { size?: number; tone?: 'dark' | 'light' }) {
-  const text = tone === 'dark' ? ec.infoDark : ec.white;
-  return (
-    <View style={styles.wordRow}>
-      <MarmarisMark size={size} />
-      <View>
-        <Text style={[styles.belTop, { color: text, fontSize: size * 0.42 }]}>MARMARİS</Text>
-        <Text style={[styles.belBottom, { color: text, fontSize: size * 0.34 }]}>BELEDİYESİ</Text>
-      </View>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   wordRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   word: { fontWeight: '800', letterSpacing: 0.6 },
   tagline: { fontWeight: '500', marginTop: -1 },
   itkTop: { fontWeight: '800', lineHeight: undefined },
   itkBottom: { fontWeight: '700', letterSpacing: 0.4, marginTop: -3 },
-  belTop: { fontWeight: '700', letterSpacing: 0.5 },
-  belBottom: { fontWeight: '600', letterSpacing: 0.6, marginTop: -3 },
 });

@@ -1,4 +1,4 @@
-// Illustrated scenes used where the references show photos (bay view, park before/after).
+// Illustrated scenes used when there is no real photo (bay view, park before/after).
 // They scale to any box (slice, like `cover`). To use real photos instead, pass `photo`
 // to <SceneImage>, e.g. require('@/assets/earthcare/marmaris-bay.jpg').
 import { Image, type ImageSource } from 'expo-image';

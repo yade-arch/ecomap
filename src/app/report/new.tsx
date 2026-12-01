@@ -1,3 +1,6 @@
+// New report screen: live camera photo (+ up to 2 extra) -> GPS location -> category -> send.
+// The server then checks the photo with AI and answers with one of the statuses handled in send().
+
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
@@ -15,6 +18,7 @@ import { useAuth } from '@/providers/auth';
 import { Button, Chip, EmptyView, Field, LoadingView, Notice } from '@/ui/components';
 import { colors, font, radius, severityColor, spacing } from '@/ui/theme';
 
+// form = filling in, working = uploading/AI, severity = AI was unavailable so we ask the user, done = result.
 type Phase = 'form' | 'working' | 'severity' | 'done';
 
 interface Outcome {
@@ -83,6 +87,7 @@ export default function NewReportScreen() {
     };
   }, [userId]);
 
+  // pickPhoto() opens the camera only, never the gallery (no downloaded or fake photos).
   const choose = async () => {
     setError(null);
     try {
@@ -119,6 +124,8 @@ export default function NewReportScreen() {
     setExtraPhotoPaths([]);
   };
 
+  // userSeverity: only sent when the AI was down and the user picked it.
+  // force: "report anyway" after a duplicate warning.
   const send = async (userSeverity: Severity | null, force = false) => {
     if (!userId || !photo) return;
     if (!coords) {
@@ -167,6 +174,7 @@ export default function NewReportScreen() {
       if (reportId && group === 'environment' && issueType && (result.status === 'created' || result.status === 'pending_review')) {
         await setReportCategory(reportId, group, issueType).catch(() => {});
       }
+      // Server answer -> what the user sees next.
       switch (result.status) {
         case 'created': {
           const extra: string[] = [];
@@ -188,6 +196,7 @@ export default function NewReportScreen() {
           setOutcome({ tone: 'info', title: t('new.reviewTitle'), body: t('new.reviewBody'), extra: [], reportId, retry: false });
           setPhase('done');
           break;
+        // AI unavailable: ask low / medium / high and send again (photo is not uploaded twice).
         case 'needs_severity':
           setPhase('severity');
           break;
@@ -203,6 +212,7 @@ export default function NewReportScreen() {
           });
           setPhase('done');
           break;
+        // An open report already exists within 25 m.
         case 'duplicate':
           setOutcome({ tone: 'info', title: t('new.duplicateTitle'), body: t('new.duplicateBody'), extra: [], reportId, retry: false, duplicate: true, canForce: true });
           setPhase('done');

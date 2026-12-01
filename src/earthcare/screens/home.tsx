@@ -1,38 +1,31 @@
-// EARTHCARE · Ana Sayfa (reference: "EARTHCARE – Marmaris App Entegrasyon Önerisi" phone).
-// Shown in two places: the EARTHCARE module's first tab and the EcoMap "EcoPuan" tab.
+// EARTHCARE · Ana Ekran: greeting, bay illustration, stats strip,
+// the big "Çevresel Katkı Bildir" button and four shortcut cards.
+// Shown as the EcoMap "EcoPuan" tab's home.
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { type Href, useRouter } from 'expo-router';
+import { type ReactNode, useState } from 'react';
 import { Alert, Platform, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
-import { SceneImage } from '@/earthcare/components/scenes';
-import {
-  BalanceCard,
-  EcHeader,
-  EcNotice,
-  EcScroll,
-  PrimaryButton,
-  RewardGlyph,
-  SectionHeader,
-  StatTile,
-} from '@/earthcare/components/ui';
+import { BayArt } from '@/earthcare/components/bay-art';
+import { ds, GradientButton, IconTile, softShadow } from '@/earthcare/components/design';
+import { EcHeader, EcNotice, EcScroll } from '@/earthcare/components/ui';
 import { useEcPoints } from '@/earthcare/points-context';
+import { ec, formatKg, formatPoints } from '@/earthcare/theme';
 import { useWalk } from '@/earthcare/walk';
-import { cardShadow, ec, ecRadius, formatKg, formatPoints, rewardTints } from '@/earthcare/theme';
-import { useRewards } from '@/earthcare/use-rewards';
 import { useAuth } from '@/providers/auth';
 
 const BALANCE_INFO =
-  'Onaylanan bildirim ve temizliklerin ile belediye etkinliklerinden EcoPuan kazanırsın. ' +
+  'Onaylanan bildirim ve temizliklerin ile yerel etkinliklerden EcoPuan kazanırsın. ' +
   "Puanlarını Marmaris'teki ödüllerde kullanabilirsin.";
 
 export function EarthcareHomeScreen() {
   const router = useRouter();
-  const { userId, access } = useAuth();
+  const { userId, access, profile } = useAuth();
   const { balance, summary, lastChange, loading, error, reload } = useEcPoints();
-  const { rewards, reload: reloadRewards } = useRewards();
   const [refreshing, setRefreshing] = useState(false);
   const walk = useWalk();
+
+  const firstName = profile?.display_name?.trim().split(/\s+/)[0];
 
   const info = () => {
     if (Platform.OS === 'web') window.alert(BALANCE_INFO);
@@ -41,22 +34,16 @@ export function EarthcareHomeScreen() {
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await Promise.all([reload(), reloadRewards()]);
+    await reload();
     setRefreshing(false);
   };
+
+  const go = (href: Href) => router.push(href);
 
   return (
     <View style={styles.flex}>
       <EcHeader variant="home" bellDot={!!lastChange} />
       <EcScroll refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={ec.green} />}>
-        <SceneImage scene="bay" style={styles.hero}>
-          <View style={styles.heroPanel}>
-            <Text style={styles.heroText}>
-              Çevreye katkı sağla, Marmaris&apos;in daha temiz ve sürdürülebilir geleceğine destek ol!
-            </Text>
-          </View>
-        </SceneImage>
-
         {access.is_municipality_admin ? (
           <Pressable
             accessibilityRole="button"
@@ -66,122 +53,149 @@ export function EarthcareHomeScreen() {
               <Ionicons name="shield-checkmark" size={20} color={ec.white} />
             </View>
             <View style={styles.flex}>
-              <Text style={styles.adminTitle}>Belediye Puan Yönetimi</Text>
+              <Text style={styles.adminTitle}>Puan Yönetimi</Text>
               <Text style={styles.adminSub}>Vatandaş puanlarını anlık görüntüle ve düzenle</Text>
             </View>
             <Ionicons name="chevron-forward" size={20} color={ec.infoDark} />
           </Pressable>
         ) : null}
 
-        <BalanceCard balance={userId ? balance : null} onInfo={info} flash={lastChange} />
-
-        {!userId ? (
-          <EcNotice tone="info" text="EcoPuan biriktirmek ve ödül almak için giriş yap." />
-        ) : null}
-        {error && !loading ? <EcNotice tone="danger" text={error} /> : null}
-
-        <View style={styles.stats}>
-          <StatTile
-            icon={<MaterialCommunityIcons name="leaf" size={20} color={ec.greenBright} />}
-            value={summary ? String(summary.contributions) : '—'}
-            label="Onaylanan Katkı"
-          />
-          <StatTile
-            icon={<MaterialCommunityIcons name="recycle" size={20} color={ec.green} />}
-            value={summary ? `${formatKg(summary.waste_kg)} kg` : '—'}
-            label="Toplanan Atık"
-          />
-          <StatTile
-            icon={<Ionicons name="gift-outline" size={19} color={ec.warning} />}
-            value={summary ? String(summary.rewards_used) : '—'}
-            label="Kullanılan Ödül"
-          />
+        {/* greeting */}
+        <View style={styles.greetRow}>
+          <View style={styles.flex}>
+            <Text style={styles.hello} accessibilityRole="header">
+              Merhaba{firstName ? `, ${firstName}` : ''} 👋
+            </Text>
+            <Text style={styles.helloSub}>Daha temiz bir Marmaris için bugün ne yapacaksın?</Text>
+          </View>
         </View>
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Eko-Ulaşım: yürüyüş ve bisiklet"
-          onPress={() => router.push('/ecopuan/mobility')}
-          style={({ pressed }) => [styles.mobility, pressed && { opacity: 0.9 }]}>
-          <View style={styles.mobilityIcon}>
-            <MaterialCommunityIcons name="walk" size={24} color={ec.white} />
+        {/* bay + stats strip overlapping it */}
+        <View>
+          <BayArt height={156} />
+          <View style={styles.stats}>
+            <Stat
+              icon={<MaterialCommunityIcons name="hand-coin-outline" size={22} color="#22B45A" />}
+              value={userId ? formatPoints(balance) : '—'}
+              label="EcoPuan"
+              onPress={info}
+            />
+            <View style={styles.divider} />
+            <Stat
+              icon={<MaterialCommunityIcons name="recycle" size={22} color="#16A34A" />}
+              value={summary ? `${formatKg(summary.waste_kg)} kg` : '—'}
+              label="Toplanan Atık"
+            />
+            <View style={styles.divider} />
+            <Stat
+              icon={<Ionicons name="trophy" size={20} color="#F2A900" />}
+              value={summary ? String(summary.contributions) : '—'}
+              label="Onaylı Katkı"
+            />
           </View>
-          <View style={styles.flex}>
-            <Text style={styles.mobilityTitle}>Eko-Ulaşım</Text>
-            <Text style={styles.mobilitySub} numberOfLines={1}>
-              {walk.permission === 'granted'
-                ? `Bugün ${formatPoints(Math.max(walk.steps, walk.server?.steps ?? 0))} adım · +${walk.server?.points_today ?? 0} EC`
-                : 'Yürü veya belediye bisikletiyle sür, EcoPuan kazan'}
-            </Text>
-          </View>
-          <MaterialCommunityIcons name="bicycle" size={22} color={ec.green} />
-          <Ionicons name="chevron-forward" size={18} color={ec.muted} />
-        </Pressable>
+        </View>
 
-        <PrimaryButton
+        {!userId ? <EcNotice tone="info" text="EcoPuan biriktirmek ve ödül almak için giriş yap." /> : null}
+        {error && !loading ? <EcNotice tone="danger" text={error} /> : null}
+
+        <GradientButton
           label="Çevresel Katkı Bildir"
-          icon="camera"
-          onPress={() => (userId ? router.push('/ecopuan/contribute') : router.push('/auth/sign-in'))}
+          icon="camera-outline"
+          onPress={() => (userId ? go('/ecopuan/contribute') : go('/auth/sign-in'))}
         />
 
-        <SectionHeader icon="gift-outline" title="Ödüller" action="Tüm Ödülleri Gör" onAction={() => router.push('/ecopuan/rewards')} />
         <View style={styles.grid}>
-          {rewards.map((r) => {
-            const tint = rewardTints[r.icon] ?? rewardTints.bicycle;
-            return (
-              <Pressable
-                key={r.id}
-                accessibilityRole="button"
-                accessibilityLabel={`${r.title}, ${r.cost} EcoPuan`}
-                onPress={() => router.push('/ecopuan/rewards')}
-                style={({ pressed }) => [styles.tile, pressed && { opacity: 0.85 }]}>
-                <View style={[styles.tileIcon, { backgroundColor: tint.bg }]}>
-                  <RewardGlyph icon={r.icon} size={24} />
-                </View>
-                <View style={styles.flex}>
-                  <Text style={styles.tileTitle} numberOfLines={2}>
-                    {r.title}
-                  </Text>
-                  <Text style={[styles.tileCost, { color: tint.fg }]}>{r.cost} EC</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={16} color={ec.muted} />
-              </Pressable>
-            );
-          })}
+          <Shortcut
+            title="EcoRewards"
+            sub="Ödüller"
+            onPress={() => go('/ecopuan/rewards')}
+            icon={
+              <IconTile bg="#FFF1E0">
+                <Ionicons name="gift" size={26} color="#F28C28" />
+              </IconTile>
+            }
+          />
+          <Shortcut
+            title="Harita"
+            sub="Sorunları Keşfet"
+            onPress={() => go('/map')}
+            icon={
+              <IconTile bg="#E6F0FF">
+                <Ionicons name="location" size={26} color="#2F6FE4" />
+              </IconTile>
+            }
+          />
+          <Shortcut
+            title="Eko-Ulaşım"
+            sub={
+              walk.permission === 'granted'
+                ? `Bugün ${formatPoints(Math.max(walk.steps, walk.server?.steps ?? 0))} adım`
+                : 'Yürü, bisiklete bin'
+            }
+            onPress={() => go('/ecopuan/mobility')}
+            icon={
+              <IconTile bg="#FFF6D6">
+                <MaterialCommunityIcons name="walk" size={28} color="#E39A00" />
+              </IconTile>
+            }
+          />
+          <Shortcut
+            title="My World"
+            sub="Kendi Ekosistemin"
+            onPress={() => go('/myworld')}
+            icon={
+              <IconTile bg="#E3F7E9">
+                <MaterialCommunityIcons name="sprout" size={28} color="#16A34A" />
+              </IconTile>
+            }
+          />
         </View>
       </EcScroll>
     </View>
   );
 }
 
+function Stat({ icon, value, label, onPress }: { icon: ReactNode; value: string; label: string; onPress?: () => void }) {
+  return (
+    <Pressable accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={`${label}: ${value}`} onPress={onPress} disabled={!onPress} style={styles.stat}>
+      {icon}
+      <Text style={styles.statValue} numberOfLines={1}>
+        {value}
+      </Text>
+      <Text style={styles.statLabel} numberOfLines={1}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+function Shortcut({ title, sub, icon, onPress }: { title: string; sub: string; icon: ReactNode; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${title}: ${sub}`}
+      onPress={onPress}
+      style={({ pressed }) => [styles.shortcut, pressed && { transform: [{ scale: 0.98 }] }]}>
+      {icon}
+      <Text style={styles.shortcutTitle} numberOfLines={1}>
+        {title}
+      </Text>
+      <Text style={styles.shortcutSub} numberOfLines={1}>
+        {sub}
+      </Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  hero: {
-    width: '100%',
-    aspectRatio: 1.9,
-    minHeight: 150,
-    borderRadius: ecRadius.xl,
-    justifyContent: 'center',
-    alignItems: 'flex-end',
-    padding: 12,
-    ...cardShadow,
-  },
-  heroPanel: {
-    maxWidth: '62%',
-    flexShrink: 1,
-    backgroundColor: ec.white,
-    borderRadius: ecRadius.md,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  heroText: { fontWeight: '600', color: ec.header, fontSize: 13.5, lineHeight: 19 },
 
   adminBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     backgroundColor: ec.infoSoft,
-    borderRadius: ecRadius.lg,
+    borderRadius: 18,
     padding: 12,
     borderWidth: 1,
     borderColor: '#C9DDF4',
@@ -190,37 +204,41 @@ const styles = StyleSheet.create({
   adminTitle: { fontWeight: '700', color: ec.infoDark, fontSize: 14.5 },
   adminSub: { fontWeight: '400', color: '#46627F', fontSize: 12 },
 
-  stats: { flexDirection: 'row', gap: 10 },
-  mobility: {
+  greetRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: -4 },
+  hello: { fontSize: 26, fontWeight: '800', color: ds.ink },
+  helloSub: { fontSize: 15, color: ds.sub, marginTop: 4, lineHeight: 21 },
+
+  stats: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    backgroundColor: ec.card,
-    borderRadius: ecRadius.lg,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: ec.mintBorder,
-    ...cardShadow,
-  },
-  mobilityIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: ec.green, alignItems: 'center', justifyContent: 'center' },
-  mobilityTitle: { fontWeight: '700', color: ec.ink, fontSize: 15 },
-  mobilitySub: { color: ec.muted, fontSize: 12.5 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  tile: {
-    flexBasis: '47%',
-    flexGrow: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: ec.card,
-    borderRadius: ecRadius.md,
+    backgroundColor: '#fff',
+    borderRadius: 22,
+    marginTop: -34,
+    marginHorizontal: 10,
     paddingVertical: 12,
-    paddingHorizontal: 12,
     borderWidth: 1,
-    borderColor: ec.line,
-    ...cardShadow,
+    borderColor: ds.cardBorder,
+    ...softShadow,
   },
-  tileIcon: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  tileTitle: { fontWeight: '600', color: ec.ink, fontSize: 13.5 },
-  tileCost: { fontWeight: '700', fontSize: 12 },
+  stat: { flex: 1, alignItems: 'center', gap: 2 },
+  statValue: { fontSize: 20, fontWeight: '800', color: ds.ink, marginTop: 2 },
+  statLabel: { fontSize: 11.5, color: ds.sub, fontWeight: '600' },
+  divider: { width: 1, height: 44, backgroundColor: ds.cardBorder },
+
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  shortcut: {
+    flexBasis: '46%',
+    flexGrow: 1,
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#fff',
+    borderRadius: 22,
+    paddingVertical: 16,
+    paddingHorizontal: 10,
+    borderWidth: 1,
+    borderColor: ds.cardBorder,
+    ...softShadow,
+  },
+  shortcutTitle: { fontSize: 15.5, fontWeight: '800', color: ds.ink, marginTop: 2 },
+  shortcutSub: { fontSize: 12.5, color: ds.sub },
 });

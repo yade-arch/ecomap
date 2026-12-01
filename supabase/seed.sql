@@ -22,7 +22,7 @@ select
                      'preferred_language', 'tr', 'roles', jsonb_build_array('observer', 'activist')),
   now(), now(), '', '', '', ''
 from (values
-  ('a0000000-0000-4000-8000-000000000001'::uuid, 'yonetici@earthcare.test', 'Belediye Yöneticisi'),
+  ('a0000000-0000-4000-8000-000000000001'::uuid, 'yonetici@earthcare.test', 'Yönetici'),
   ('c0000000-0000-4000-8000-000000000001'::uuid, 'ayse@earthcare.test', 'Ayşe Demir'),
   ('c0000000-0000-4000-8000-000000000002'::uuid, 'mehmet@earthcare.test', 'Mehmet Kaya'),
   ('c0000000-0000-4000-8000-000000000003'::uuid, 'elif@earthcare.test', 'Elif Şahin')

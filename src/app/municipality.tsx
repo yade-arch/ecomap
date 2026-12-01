@@ -1,6 +1,6 @@
 // Municipality panel: summary numbers, the case queue and a CSV export.
-// Municipality admins also get a second tab, "Vatandaş Puan Yönetimi" (live EcoPuan management + audit log).
-// Staff open a case to act on it (accept, assign, start, resolve, verify) in the report screen.
+// Municipality admins also get "Vatandaş Puan Yönetimi" (live EcoPuan management + audit log)
+// and "Gizli Hazine" (time-limited bonus zones). Cases are handled in the report screen.
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -34,6 +34,7 @@ const FILTERS: { key: Filter; label: StringKey }[] = [
   { key: 'all', label: 'panel.all' },
 ];
 
+// Quote a CSV value if it contains a comma, quote, semicolon or newline.
 function csvCell(value: unknown): string {
   const text = value == null ? '' : String(value);
   return /[",\n;]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
@@ -80,6 +81,7 @@ export default function MunicipalityScreen() {
     }, [isStaff, load]),
   );
 
+  // The section tabs are only for municipality admins.
   const showPoints = !!access.is_municipality_admin;
   const segment = showPoints ? (
     <View style={styles.segment} accessibilityRole="tablist">
@@ -114,6 +116,7 @@ export default function MunicipalityScreen() {
   }
   if (loading) return <LoadingView label={t('common.loading')} />;
 
+  // Export the current list as CSV through the phone's share sheet (Excel, mail...).
   const exportCsv = () => {
     const header = ['code', 'created_at', 'group', 'type', 'severity', 'muni_status', 'address', 'latitude', 'longitude', 'supports', 'due_at'];
     const rows = reports.map((r) =>
@@ -125,6 +128,7 @@ export default function MunicipalityScreen() {
   };
 
   const hours = (n: number | null | undefined) => (n == null ? '–' : t('panel.hours', { n }));
+  // Summary tiles: totals, overdue cases and median response / resolution times.
   const tiles: { label: string; value: string | number; danger?: boolean }[] = stats
     ? [
         { label: t('panel.total'), value: stats.total },

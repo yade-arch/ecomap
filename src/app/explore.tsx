@@ -1,6 +1,6 @@
 import { Redirect } from 'expo-router';
 
-// Left over from the starter template. Safe to delete this file.
+// Old /explore route, redirects to the map.
 export default function Explore() {
   return <Redirect href="/map" />;
 }

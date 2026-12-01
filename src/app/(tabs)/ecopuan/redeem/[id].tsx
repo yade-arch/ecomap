@@ -1,4 +1,5 @@
-// EARTHCARE · QR Kod ile Ödül Kullan (references: "Ödül Kullanımı" and "QR Kod ile Ödül Kullan" phones)
+// EcoPuan › Ödül Kullan: shows the one-time QR code of a claimed reward.
+// Staff scan it at the partner; the code can be used only once.
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -159,7 +160,7 @@ export default function RedeemScreen() {
             <View style={styles.note}>
               <Ionicons name="information-circle-outline" size={18} color={ec.muted} />
               <Text style={styles.noteText}>
-                Bu QR kodu, {reward?.partner ?? reward?.title ?? 'iş ortağı'}&apos;nde ödülünüzü kullanmak için personele gösteriniz.
+                Ödülünü kullanmak için bu QR kodu görevliye göster ({reward?.partner ?? reward?.title ?? 'iş ortağı'}).
               </Text>
             </View>
 

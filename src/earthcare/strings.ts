@@ -1,4 +1,4 @@
-// EARTHCARE is a Marmaris (Turkish) module, so its copy is Turkish, as in the references.
+// EARTHCARE is a Marmaris (Turkish) module, so its copy is Turkish.
 import type { LedgerType, PointsOperation } from './types';
 
 const ERRORS: Record<string, string> = {
@@ -57,8 +57,8 @@ export const LEDGER_LABEL: Record<LedgerType, string> = {
   cleanup_reward: 'Temizlik katkısı ödülü',
   adjustment: 'Puan düzeltmesi',
   reversal: 'Puan iadesi / iptal',
-  municipal_adjustment: 'Belediye puan işlemi',
-  municipal_set: 'Belediye puan ataması',
+  municipal_adjustment: 'Yetkili puan işlemi',
+  municipal_set: 'Yetkili puan ataması',
   reward_redeem: 'Ödül kullanımı',
 };
 

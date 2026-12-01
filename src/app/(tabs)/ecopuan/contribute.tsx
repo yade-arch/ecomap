@@ -1,78 +1,66 @@
-// EARTHCARE · Katkı Sağla (reference: "Çevresel Katkı Bildir" phone)
+// EARTHCARE · Çevresel Katkı Bildir screen.
+// Four steps: 1 Fotoğraf (before photo) · 2 Konum · 3 Detay (category + after photo) · 4 Gönder.
 // Before photo -> pollution report (AI check); after photo -> cleanup submission on that report.
 // Points are granted by the existing server flow once the cleanup is verified (AI or moderator).
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
+import { type ComponentProps, useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { submitCleanup, submitReport } from '@/lib/api';
-import { type Coords, describePlace, getCurrentCoords, type Place } from '@/lib/geo';
-import { type PickedPhoto, pickPhoto, uploadPhoto } from '@/lib/photo';
-import { SceneImage } from '@/earthcare/components/scenes';
-import { Card, EcHeader, EcNotice, EcScroll, PrimaryButton } from '@/earthcare/components/ui';
+import { ds, GradientButton, softShadow, SoftCard, Steps } from '@/earthcare/components/design';
+import { EcHeader, EcNotice, EcScroll, PrimaryButton } from '@/earthcare/components/ui';
 import { useEcPoints } from '@/earthcare/points-context';
 import { ecErrorText } from '@/earthcare/strings';
-import { cardShadow, ec, ecRadius } from '@/earthcare/theme';
+import { ec } from '@/earthcare/theme';
+import { useI18n } from '@/i18n';
+import { setReportCategory, submitCleanup, submitReport } from '@/lib/api';
+import { type Coords, describePlace, getCurrentCoords, type Place } from '@/lib/geo';
+import { type PickedPhoto, pickPhoto, uploadPhoto } from '@/lib/photo';
+import type { Severity } from '@/lib/types';
 import { useAuth } from '@/providers/auth';
 
 type Slot = 'before' | 'after';
+type Mci = ComponentProps<typeof MaterialCommunityIcons>['name'];
+
 interface Outcome {
   tone: 'success' | 'info' | 'danger';
   text: string;
   reportId?: string | null;
 }
 
-function ProgressRing({ active, done }: { active: boolean; done: boolean }) {
-  const [spin] = useState(() => new Animated.Value(0));
-  useEffect(() => {
-    if (!active) {
-      spin.stopAnimation();
-      spin.setValue(0);
-      return;
-    }
-    const loop = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 1100, easing: Easing.linear, useNativeDriver: true }));
-    loop.start();
-    return () => loop.stop();
-  }, [active, spin]);
-  const rotate = spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
-  const C = 2 * Math.PI * 15;
-  return (
-    <Animated.View style={{ transform: [{ rotate }] }}>
-      <Svg width={38} height={38} viewBox="0 0 38 38">
-        <Circle cx={19} cy={19} r={15} stroke={ec.mintDeep} strokeWidth={4} fill="none" />
-        <Circle
-          cx={19}
-          cy={19}
-          r={15}
-          stroke={ec.greenBright}
-          strokeWidth={4}
-          fill="none"
-          strokeLinecap="round"
-          strokeDasharray={`${C}`}
-          strokeDashoffset={done ? 0 : C * 0.7}
-          transform="rotate(-90 19 19)"
-        />
-      </Svg>
-    </Animated.View>
-  );
+interface Detected {
+  category: string | null;
+  severity: Severity | null;
+  hazardous: boolean;
 }
+
+const CATEGORIES: { key: string; label: string; icon: Mci; type: string | null }[] = [
+  { key: 'garbage', label: 'Çöp / Atık', icon: 'trash-can-outline', type: 'garbage' },
+  { key: 'debris', label: 'Moloz', icon: 'dump-truck', type: 'debris' },
+  { key: 'water', label: 'Su Kirliliği', icon: 'water-alert-outline', type: 'stream' },
+  { key: 'other', label: 'Diğer', icon: 'plus-circle-outline', type: null },
+];
+
+const STEP_LABELS = ['Fotoğraf', 'Konum', 'Detay', 'Gönder'];
 
 export default function ContributeScreen() {
   const router = useRouter();
+  const { t } = useI18n();
   const { userId } = useAuth();
   const { reload } = useEcPoints();
+  const [step, setStep] = useState(1);
   const [before, setBefore] = useState<PickedPhoto | null>(null);
   const [after, setAfter] = useState<PickedPhoto | null>(null);
+  const [category, setCategory] = useState<string>('garbage');
   const [coords, setCoords] = useState<Coords | null>(null);
   const [place, setPlace] = useState<Place | null>(null);
   const [locating, setLocating] = useState(!!userId);
   const [busy, setBusy] = useState(false);
-  const [step, setStep] = useState('');
+  const [progress, setProgress] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [detected, setDetected] = useState<Detected | null>(null);
 
   const applyCoords = useCallback(async (found: Coords | null) => {
     setCoords(found);
@@ -83,10 +71,11 @@ export default function ContributeScreen() {
 
   const locate = async () => {
     setLocating(true);
+    setError(null);
     await applyCoords(await getCurrentCoords());
   };
 
-  // Location is read once when the screen opens (the user can refresh it with "Konum Ekle").
+  // Location is read once when the screen opens (refresh with "Konumu yenile").
   useEffect(() => {
     if (!userId) return;
     let active = true;
@@ -109,17 +98,39 @@ export default function ContributeScreen() {
     }
   };
 
+  const canContinue = step === 1 ? !!before : step === 2 ? !!coords : step === 3 ? !!after : false;
+
+  const next = () => {
+    if (!userId) return router.push('/auth/sign-in');
+    if (!canContinue) {
+      setError(step === 1 ? 'Önce kirli alanın fotoğrafını çek.' : step === 2 ? 'Konumun lazım. "Konumu yenile"ye dokun.' : 'Temizledikten sonraki fotoğrafı çek.');
+      return;
+    }
+    setError(null);
+    setStep((s) => Math.min(4, s + 1));
+  };
+
+  const reset = () => {
+    setBefore(null);
+    setAfter(null);
+    setOutcome(null);
+    setDetected(null);
+    setError(null);
+    setStep(1);
+  };
+
   const send = async () => {
     if (!userId) return router.push('/auth/sign-in');
-    if (!before || !after) return setError('Öncesi ve sonrası fotoğraflarını çek.');
-    if (!coords) return setError('Konumun lazım. "Konum Ekle"ye dokun.');
+    if (!before || !after || !coords) return setError('Fotoğraflar ve konum tamam olmalı.');
+    const cat = CATEGORIES.find((c) => c.key === category) ?? CATEGORIES[0];
     setBusy(true);
     setError(null);
     setOutcome(null);
+    setDetected(null);
     try {
-      setStep('Öncesi fotoğrafı yükleniyor…');
+      setProgress('Öncesi fotoğrafı yükleniyor…');
       const beforePath = await uploadPhoto(before, 'report-photos', userId);
-      setStep('Yapay zekâ kirliliği analiz ediyor…');
+      setProgress('Yapay zekâ kirliliği analiz ediyor…');
       const report = await submitReport({
         photoPath: beforePath,
         latitude: coords.latitude,
@@ -127,9 +138,10 @@ export default function ContributeScreen() {
         address: place?.address ?? null,
         city: place?.city ?? null,
         country: place?.country ?? null,
-        description: 'EARTHCARE çevresel katkı',
+        description: `EARTHCARE çevresel katkı · ${cat.label}`,
         userSeverity: 'medium',
       });
+      setDetected({ category: report.category ?? null, severity: report.severity ?? null, hazardous: !!report.hazardous });
 
       if (report.status === 'not_pollution' || report.status === 'unclear') {
         setOutcome({
@@ -143,131 +155,159 @@ export default function ContributeScreen() {
       }
       const reportId = report.report_id ?? null;
       if (!reportId) throw new Error(report.status);
+      // the chosen category helps route the report; a failure here never blocks the contribution
+      void setReportCategory(reportId, 'environment', cat.type).catch(() => {});
+
       if (report.status === 'pending_review') {
         setOutcome({
           tone: 'info',
           reportId,
-          text: 'Bildirimin alındı, belediye inceliyor. Onaylanınca sonrası fotoğrafını bildirim sayfasından ekleyebilirsin.',
+          text: 'Bildirimin alındı, yetkililer inceliyor. Onaylanınca sonrası fotoğrafını bildirim sayfasından ekleyebilirsin.',
         });
         return;
       }
 
-      setStep('Sonrası fotoğrafı yükleniyor…');
+      setProgress('Sonrası fotoğrafı yükleniyor…');
       const afterPath = await uploadPhoto(after, 'cleanup-photos', userId);
-      setStep('Yapay zekâ temizliği doğruluyor…');
+      setProgress('Yapay zekâ temizliği doğruluyor…');
       const cleanup = await submitCleanup({ reportId, photoPath: afterPath, latitude: coords.latitude, longitude: coords.longitude });
       if (cleanup.status === 'approved') {
         setOutcome({ tone: 'success', reportId, text: `Katkın doğrulandı! +${cleanup.points ?? 0} EcoPuan kazandın.` });
       } else if (cleanup.status === 'manual_review' || cleanup.status === 'pending') {
-        setOutcome({
-          tone: 'info',
-          reportId,
-          text: 'Katkın alındı. Onaylanınca EcoPuanın hemen bakiyene eklenecek.',
-        });
+        setOutcome({ tone: 'info', reportId, text: 'Katkın alındı. Onaylanınca EcoPuanın hemen bakiyene eklenecek.' });
       } else if (cleanup.status === 'rejected') {
         setOutcome({ tone: 'danger', reportId, text: 'Sonrası fotoğrafında alan temiz görünmüyor. Temiz halini tekrar çek.' });
       } else {
         setOutcome({ tone: 'danger', reportId, text: ecErrorText({ message: cleanup.status }) });
       }
-      setBefore(null);
-      setAfter(null);
       void reload();
     } catch (e) {
       setError(ecErrorText(e));
     } finally {
       setBusy(false);
-      setStep('');
+      setProgress('');
     }
   };
 
-  const slot = (which: Slot) => {
-    const photo = which === 'before' ? before : after;
-    return (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={which === 'before' ? 'Öncesi fotoğrafı ekle' : 'Sonrası fotoğrafı ekle'}
-        onPress={() => void pick(which)}
-        style={styles.slot}>
-        <SceneImage scene={which === 'before' ? 'parkBefore' : 'parkAfter'} style={styles.slotImage}>
-          {photo ? <Image source={{ uri: photo.uri }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <View style={styles.slotDim} />}
-          <View style={styles.slotTag}>
-            <Text style={styles.slotTagText}>{which === 'before' ? 'Öncesi' : 'Sonrası'}</Text>
-          </View>
-          <View style={styles.camBadge}>
-            <Ionicons name={photo ? 'checkmark' : 'camera'} size={15} color={ec.white} />
-          </View>
-        </SceneImage>
-      </Pressable>
-    );
-  };
+  const done = outcome?.tone === 'success' || outcome?.tone === 'info';
 
   return (
     <View style={styles.flex}>
-      <EcHeader variant="sub" showBell={false} />
+      <EcHeader variant="sub" title="Çevresel Katkı Bildir" showBell={false} />
       <EcScroll>
-        <Card style={styles.mainCard}>
-          <View style={styles.titleRow}>
-            <View style={styles.titleIcon}>
-              <Ionicons name="camera-outline" size={28} color={ec.green} />
+        <Steps count={4} current={step} labels={STEP_LABELS} />
+
+        {step === 1 ? (
+          <>
+            <PhotoFrame
+              photo={before}
+              label="Kirli alanın fotoğrafını çek"
+              hint="Yalnızca kamera kullanılır. Konum ve saat kendiliğinden eklenir."
+              onPress={() => void pick('before')}
+            />
+            <View style={styles.aiChip}>
+              <Ionicons name="sparkles" size={15} color={ds.gradTo} />
+              <Text style={styles.aiChipText}>AI Analiz</Text>
             </View>
-            <View style={styles.flex}>
-              <View style={styles.titleLine}>
-                <Text style={styles.title}>Çevresel Katkı Bildir</Text>
-                <MaterialCommunityIcons name="leaf" size={20} color={ec.greenBright} />
+            <SoftCard style={styles.row}>
+              <View style={styles.rowIcon}>
+                <MaterialCommunityIcons name="robot-outline" size={22} color={ds.gradTo} />
               </View>
-              <Text style={styles.desc}>
-                Kirlilik tespit ettiğiniz alanı temizleyin, katkınızı fotoğraflarla bildirin.
-              </Text>
+              <View style={styles.flex}>
+                <Text style={styles.rowTitle}>Yapay zekâ ile doğrulanır</Text>
+                <Text style={styles.rowSub}>Gönderdiğinde yapay zekâ fotoğrafta kirlilik olup olmadığını ve türünü kontrol eder.</Text>
+              </View>
+            </SoftCard>
+          </>
+        ) : null}
+
+        {step === 2 ? (
+          <SoftCard style={{ gap: 12 }}>
+            <View style={styles.rowInline}>
+              <View style={styles.rowIcon}>
+                <Ionicons name="location" size={22} color={ds.gradTo} />
+              </View>
+              <View style={styles.flex}>
+                <Text style={styles.rowTitle}>{coords ? 'Konum alındı' : 'Konum'}</Text>
+                <Text style={styles.rowSub} numberOfLines={3}>
+                  {locating
+                    ? 'Konumun alınıyor…'
+                    : coords
+                      ? (place?.address ?? `${coords.latitude.toFixed(5)}, ${coords.longitude.toFixed(5)}`)
+                      : 'Konumun otomatik kaydedilecek.'}
+                </Text>
+              </View>
+              {locating ? <ActivityIndicator color={ds.gradTo} /> : coords ? <Ionicons name="checkmark-circle" size={24} color={ds.gradFrom} /> : null}
             </View>
-          </View>
+            <PrimaryButton label="Konumu yenile" icon="refresh" tone="outline" onPress={() => void locate()} />
+          </SoftCard>
+        ) : null}
 
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Fotoğraf Çek"
-            onPress={() => void pick(before ? 'after' : 'before')}
-            style={({ pressed }) => [styles.drop, pressed && { backgroundColor: ec.mintDeep }]}>
-            <Ionicons name="camera-outline" size={34} color={ec.green} />
-            <Text style={styles.dropTitle}>Fotoğraf Çek</Text>
-            <Text style={styles.dropSub}>Öncesi ve sonrası fotoğrafını kamerayla çek. Konum ve saat kendiliğinden eklenir.</Text>
-          </Pressable>
+        {step === 3 ? (
+          <>
+            <Text style={styles.section}>Kategori Seç</Text>
+            <View style={styles.cats}>
+              {CATEGORIES.map((c) => {
+                const on = c.key === category;
+                return (
+                  <Pressable
+                    key={c.key}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: on }}
+                    onPress={() => setCategory(c.key)}
+                    style={[styles.cat, on && styles.catOn]}>
+                    <MaterialCommunityIcons name={c.icon} size={26} color={on ? ds.gradTo : '#6B7F77'} />
+                    <Text style={[styles.catText, on && styles.catTextOn]} numberOfLines={2}>
+                      {c.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Text style={styles.section}>Temizledikten sonra</Text>
+            <PhotoFrame
+              photo={after}
+              label="Temiz alanın fotoğrafını çek"
+              hint="Aynı yeri temizledikten sonra çek; yapay zekâ temizliği doğrular."
+              onPress={() => void pick('after')}
+              small
+            />
+          </>
+        ) : null}
 
-          <View style={styles.pair}>
-            {slot('before')}
-            <Ionicons name="arrow-forward" size={24} color={ec.green} />
-            {slot('after')}
-          </View>
-        </Card>
+        {step === 4 ? (
+          <>
+            <SoftCard style={{ gap: 12 }}>
+              <View style={styles.thumbs}>
+                {before ? <Image source={{ uri: before.uri }} style={styles.thumb} contentFit="cover" /> : null}
+                <Ionicons name="arrow-forward" size={22} color={ds.gradTo} />
+                {after ? <Image source={{ uri: after.uri }} style={styles.thumb} contentFit="cover" /> : null}
+              </View>
+              <Summary icon="location-outline" text={place?.address ?? (coords ? `${coords.latitude.toFixed(4)}, ${coords.longitude.toFixed(4)}` : '—')} />
+              <Summary icon="pricetag-outline" text={CATEGORIES.find((c) => c.key === category)?.label ?? ''} />
+            </SoftCard>
 
-        <Pressable accessibilityRole="button" onPress={() => void locate()} style={({ pressed }) => [styles.row, pressed && { opacity: 0.85 }]}>
-          <View style={styles.rowIcon}>
-            <Ionicons name="location" size={22} color={ec.green} />
-          </View>
-          <View style={styles.flex}>
-            <Text style={styles.rowTitle}>{coords ? 'Konum Eklendi' : 'Konum Ekle'}</Text>
-            <Text style={styles.rowSub} numberOfLines={2}>
-              {locating
-                ? 'Konumun alınıyor…'
-                : coords
-                  ? (place?.address ?? `${coords.latitude.toFixed(5)}, ${coords.longitude.toFixed(5)}`)
-                  : 'Konumun otomatik kaydedilecek.'}
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={20} color={ec.muted} />
-        </Pressable>
-
-        <View style={[styles.row, styles.aiRow]}>
-          <View style={[styles.rowIcon, styles.aiIcon]}>
-            <MaterialCommunityIcons name="chip" size={20} color={ec.green} />
-            <Text style={styles.aiText}>AI</Text>
-          </View>
-          <View style={styles.flex}>
-            <Text style={styles.rowTitle}>Yapay zekâ ile doğrulanıyor</Text>
-            <Text style={styles.rowSub}>
-              {busy && step ? step : 'Yapay zekâ fotoğraflarına bakıp kirliliği ve temizliği kontrol edecek.'}
-            </Text>
-          </View>
-          <ProgressRing active={busy} done={outcome?.tone === 'success'} />
-        </View>
+            {busy || detected ? (
+              <SoftCard style={styles.row}>
+                {busy ? (
+                  <ActivityIndicator color={ds.gradTo} />
+                ) : (
+                  <Ionicons name={detected?.category ? 'checkmark-circle' : 'alert-circle'} size={30} color={detected?.category ? ds.gradFrom : ec.warning} />
+                )}
+                <View style={styles.flex}>
+                  <Text style={styles.rowTitle}>{busy ? 'Yapay zekâ çalışıyor' : detected?.category ? 'Kirlilik tespit edildi' : 'Yapay zekâ sonucu'}</Text>
+                  <Text style={styles.rowSub}>
+                    {busy
+                      ? progress
+                      : detected?.category
+                        ? `${t(`category.${detected.category}` as never)}${detected.severity ? ` · ${t(`severity.${detected.severity}` as never)}` : ''}${detected.hazardous ? ' · Dikkat: tehlikeli olabilir' : ''}`
+                        : 'Sonuç bekleniyor'}
+                  </Text>
+                </View>
+              </SoftCard>
+            ) : null}
+          </>
+        ) : null}
 
         {error ? <EcNotice tone="danger" text={error} /> : null}
         {outcome ? <EcNotice tone={outcome.tone} text={outcome.text} /> : null}
@@ -280,82 +320,97 @@ export default function ContributeScreen() {
           />
         ) : null}
 
-        <PrimaryButton label="Gönder" icon="paper-plane-outline" onPress={() => void send()} loading={busy} disabled={!before || !after} />
+        <View style={styles.actions}>
+          {step > 1 && !busy && !done ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="Önceki adım" onPress={() => setStep((s) => s - 1)} style={styles.backBtn}>
+              <Ionicons name="chevron-back" size={22} color={ds.ink} />
+            </Pressable>
+          ) : null}
+          {step < 4 ? (
+            <GradientButton label="Devam Et" onPress={next} style={styles.flex} />
+          ) : done ? (
+            <GradientButton label="Yeni katkı bildir" icon="add" onPress={reset} style={styles.flex} />
+          ) : (
+            <GradientButton label="Gönder" icon="paper-plane-outline" onPress={() => void send()} loading={busy} style={styles.flex} />
+          )}
+        </View>
       </EcScroll>
     </View>
   );
 }
 
+function PhotoFrame({ photo, label, hint, onPress, small = false }: { photo: PickedPhoto | null; label: string; hint: string; onPress: () => void; small?: boolean }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={[styles.frame, small && { aspectRatio: 1.9 }]}>
+      {photo ? (
+        <Image source={{ uri: photo.uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
+      ) : (
+        <View style={styles.framePlaceholder}>
+          <View style={styles.cameraCircle}>
+            <Ionicons name="camera" size={30} color="#fff" />
+          </View>
+          <Text style={styles.frameLabel}>{label}</Text>
+          <Text style={styles.frameHint}>{hint}</Text>
+        </View>
+      )}
+      {/* viewfinder corners */}
+      <View style={[styles.corner, styles.cTL]} />
+      <View style={[styles.corner, styles.cTR]} />
+      <View style={[styles.corner, styles.cBL]} />
+      <View style={[styles.corner, styles.cBR]} />
+      {photo ? (
+        <View style={styles.retake}>
+          <Ionicons name="camera-reverse-outline" size={16} color={ds.ink} />
+          <Text style={styles.retakeText}>Yeniden çek</Text>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+function Summary({ icon, text }: { icon: ComponentProps<typeof Ionicons>['name']; text: string }) {
+  return (
+    <View style={styles.summary}>
+      <Ionicons name={icon} size={18} color={ds.gradTo} />
+      <Text style={styles.summaryText} numberOfLines={2}>
+        {text}
+      </Text>
+    </View>
+  );
+}
+
+const C = 26;
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  mainCard: { gap: 14, borderWidth: 1, borderColor: ec.line },
-  titleRow: { flexDirection: 'row', gap: 12, alignItems: 'center' },
-  titleIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: 14,
-    backgroundColor: ec.mint,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: ec.mintBorder,
-  },
-  titleLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  title: { fontWeight: '700', color: ec.ink, fontSize: 19 },
-  desc: { fontWeight: '400', color: ec.text, fontSize: 13, lineHeight: 18, marginTop: 2 },
-  drop: {
-    alignItems: 'center',
-    paddingVertical: 18,
-    borderRadius: ecRadius.lg,
-    borderWidth: 1.6,
-    borderStyle: 'dashed',
-    borderColor: ec.dashed,
-    backgroundColor: ec.mint,
-  },
-  dropTitle: { fontWeight: '700', color: ec.green, fontSize: 16, marginTop: 4 },
-  dropSub: { fontWeight: '400', color: ec.muted, fontSize: 12.5 },
-  pair: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  slot: { flex: 1 },
-  slotImage: { aspectRatio: 1.25, borderRadius: ecRadius.md },
-  slotDim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(255,255,255,0.35)' },
-  slotTag: {
-    position: 'absolute',
-    top: 6,
-    left: 6,
-    backgroundColor: ec.white,
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  slotTagText: { fontWeight: '600', color: ec.ink, fontSize: 11.5 },
-  camBadge: {
-    position: 'absolute',
-    right: 6,
-    bottom: 6,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: ec.green,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: ec.white,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: ec.card,
-    borderRadius: ecRadius.lg,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: ec.line,
-    ...cardShadow,
-  },
-  rowIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: ec.mint, alignItems: 'center', justifyContent: 'center' },
-  rowTitle: { fontWeight: '600', color: ec.ink, fontSize: 15 },
-  rowSub: { fontWeight: '400', color: ec.muted, fontSize: 12.5, lineHeight: 17 },
-  aiRow: { backgroundColor: ec.mint, borderColor: ec.mintBorder },
-  aiIcon: { backgroundColor: ec.white, borderRadius: 10, width: 44, height: 44, flexDirection: 'row', gap: 0 },
-  aiText: { fontWeight: '700', color: ec.green, fontSize: 10, marginLeft: -2 },
+  frame: { width: '100%', aspectRatio: 1.25, borderRadius: 24, overflow: 'hidden', backgroundColor: '#DDEFE8', ...softShadow },
+  framePlaceholder: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 8 },
+  cameraCircle: { width: 64, height: 64, borderRadius: 32, backgroundColor: ds.gradTo, alignItems: 'center', justifyContent: 'center' },
+  frameLabel: { fontSize: 16.5, fontWeight: '800', color: ds.ink, textAlign: 'center' },
+  frameHint: { fontSize: 13, color: ds.sub, textAlign: 'center', lineHeight: 18 },
+  corner: { position: 'absolute', width: C, height: C, borderColor: '#fff' },
+  cTL: { top: 16, left: 16, borderTopWidth: 4, borderLeftWidth: 4, borderTopLeftRadius: 10 },
+  cTR: { top: 16, right: 16, borderTopWidth: 4, borderRightWidth: 4, borderTopRightRadius: 10 },
+  cBL: { bottom: 16, left: 16, borderBottomWidth: 4, borderLeftWidth: 4, borderBottomLeftRadius: 10 },
+  cBR: { bottom: 16, right: 16, borderBottomWidth: 4, borderRightWidth: 4, borderBottomRightRadius: 10 },
+  retake: { position: 'absolute', right: 14, top: 14, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
+  retakeText: { fontSize: 12, fontWeight: '700', color: ds.ink },
+  aiChip: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#fff', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7, marginTop: -30, borderWidth: 1, borderColor: ds.cardBorder, ...softShadow },
+  aiChipText: { fontWeight: '800', color: ds.gradTo, fontSize: 13.5 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  rowInline: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  rowIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: '#E3F7E9', alignItems: 'center', justifyContent: 'center' },
+  rowTitle: { fontWeight: '800', color: ds.ink, fontSize: 15.5 },
+  rowSub: { color: ds.sub, fontSize: 13, lineHeight: 18, marginTop: 2 },
+  section: { fontSize: 17, fontWeight: '800', color: ds.ink },
+  cats: { flexDirection: 'row', gap: 10 },
+  cat: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: 12, paddingHorizontal: 4, borderRadius: 18, backgroundColor: '#fff', borderWidth: 1.5, borderColor: ds.cardBorder },
+  catOn: { borderColor: ds.gradFrom, backgroundColor: '#ECFBF1' },
+  catText: { fontSize: 12, fontWeight: '700', color: '#6B7F77', textAlign: 'center' },
+  catTextOn: { color: ds.gradTo },
+  thumbs: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  thumb: { flex: 1, aspectRatio: 1.3, borderRadius: 16 },
+  summary: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  summaryText: { flex: 1, color: ds.ink, fontSize: 14, fontWeight: '600' },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
+  backBtn: { width: 58, height: 58, borderRadius: 29, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: ds.cardBorder, ...softShadow },
 });

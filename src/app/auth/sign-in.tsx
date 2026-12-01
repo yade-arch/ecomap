@@ -1,3 +1,5 @@
+// Sign-in screen (email + password through Supabase Auth).
+
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text } from 'react-native';
@@ -18,6 +20,7 @@ export default function SignInScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const submit = async () => {
+    // Quick local check before calling the server.
     if (!email.includes('@') || password.length < 1) {
       setError(t('auth.fillAll'));
       return;
@@ -26,6 +29,7 @@ export default function SignInScreen() {
     setError(null);
     try {
       await signIn(email.trim(), password);
+      // Go back to where the user came from (e.g. the new report screen).
       if (router.canGoBack()) router.back();
       else router.replace('/map');
     } catch (e) {

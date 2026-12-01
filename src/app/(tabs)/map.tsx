@@ -1,3 +1,6 @@
+// Map tab (home screen): every report as a coloured pin, filters, "nearest open report",
+// live Gizli Hazine zones and the button for a new report. Updates live through Supabase Realtime.
+
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -5,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ds, softShadow } from '@/earthcare/components/design';
 import { ECOPUAN_HOME } from '@/earthcare/components/ui';
 import { dropEnd, dropLabel, formatRemaining, useDrops } from '@/earthcare/mystery';
 import { useEcPoints } from '@/earthcare/points-context';
@@ -16,11 +20,14 @@ import type { Report } from '@/lib/types';
 import PollutionMap from '@/map/PollutionMap';
 import type { MapFocus, MapMarker, MapZone, MarkerKind } from '@/map/types';
 import { useAuth } from '@/providers/auth';
-import { Button, Chip, Notice, SeverityBadge, StatusBadge } from '@/ui/components';
+import { Button, Notice, SeverityBadge, StatusBadge } from '@/ui/components';
 import { colors, font, radius, shadow, spacing } from '@/ui/theme';
 
-type Filter = 'all' | 'active' | 'cleaned';
+type Filter = 'all' | 'active' | 'resolved' | 'cleaned';
 
+const isResolved = (r: Report) => r.muni_status === 'resolved' || r.muni_status === 'verified';
+
+// Pin colour: cleaned / waiting for review, otherwise the severity (low, medium, high).
 function markerKind(report: Report): MarkerKind {
   if (report.report_status === 'cleaned') return 'cleaned';
   if (report.report_status === 'pending_review') return 'pending';
@@ -44,6 +51,7 @@ export default function MapScreen() {
   const [focus, setFocus] = useState<MapFocus | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
+  // Gizli Hazine zones drawn as circles on the map.
   const zones = useMemo<MapZone[]>(
     () =>
       drops.map((d) => ({
@@ -111,10 +119,17 @@ export default function MapScreen() {
     return coords;
   }, [t]);
 
+  // Apply the filter chips (all / open / cleaned).
   const visible = useMemo(
     () =>
       reports.filter((r) =>
-        filter === 'all' ? true : filter === 'cleaned' ? r.report_status === 'cleaned' : r.report_status !== 'cleaned',
+        filter === 'all'
+          ? true
+          : filter === 'cleaned'
+            ? r.report_status === 'cleaned'
+            : filter === 'resolved'
+              ? r.report_status !== 'cleaned' && isResolved(r)
+              : r.report_status !== 'cleaned' && !isResolved(r),
       ),
     [reports, filter],
   );
@@ -131,6 +146,7 @@ export default function MapScreen() {
     if (coords) moveTo(coords, false);
   };
 
+  // Find the closest report that still needs cleaning and zoom to it.
   const findNearest = async () => {
     const coords = me ?? (await locate());
     if (!coords) return;
@@ -166,6 +182,7 @@ export default function MapScreen() {
     })();
   }, [moveTo]);
 
+  // Reporting needs an account, so guests are sent to sign in first.
   const openNew = () => {
     if (!userId) router.push('/auth/sign-in');
     else router.push('/report/new');
@@ -188,20 +205,13 @@ export default function MapScreen() {
       />
 
       <View style={[styles.top, { paddingTop: insets.top + spacing.sm }]} pointerEvents="box-none">
-        <View style={styles.topRow} pointerEvents="box-none">
-          <Pressable
-            accessibilityRole="button"
-            onPress={findNearest}
-            style={({ pressed }) => [styles.nearest, pressed && styles.pressed]}>
-            {locating ? (
-              <ActivityIndicator color={colors.textOnPrimary} />
-            ) : (
-              <Ionicons name="navigate" size={18} color={colors.textOnPrimary} />
-            )}
-            <Text style={styles.nearestLabel} numberOfLines={1}>
-              {t('map.findNearest')}
-            </Text>
+        <View style={styles.headerCard}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Ana ekrana dön" onPress={() => router.navigate(ECOPUAN_HOME)} hitSlop={8} style={styles.headerBack}>
+            <Ionicons name="chevron-back" size={22} color={ds.ink} />
           </Pressable>
+          <Text style={styles.headerTitle} numberOfLines={1} accessibilityRole="header">
+            {t('map.title')}
+          </Text>
           {profile ? (
             // Live EcoPuan balance; opens the EARTHCARE points & rewards module.
             <Pressable
@@ -210,16 +220,33 @@ export default function MapScreen() {
               accessibilityHint="EcoPuan ve ödüller"
               onPress={() => router.navigate(ECOPUAN_HOME)}
               style={({ pressed }) => [styles.points, pressed && styles.pressed]}>
-              <Ionicons name="leaf" size={16} color={colors.primary} />
+              <Ionicons name="leaf" size={15} color={ds.gradTo} />
               <Text style={styles.pointsLabel}>{liveBalance ?? profile.total_points}</Text>
-              <Ionicons name="chevron-forward" size={14} color={colors.textMuted} />
             </Pressable>
-          ) : null}
+          ) : (
+            <View style={styles.headerBack} />
+          )}
         </View>
         <View style={styles.filters} pointerEvents="box-none">
-          <Chip label={t('map.filterAll')} selected={filter === 'all'} onPress={() => setFilter('all')} />
-          <Chip label={t('map.filterActive')} selected={filter === 'active'} onPress={() => setFilter('active')} />
-          <Chip label={t('map.filterCleaned')} selected={filter === 'cleaned'} onPress={() => setFilter('cleaned')} />
+          {(
+            [
+              ['all', t('map.filterAll')],
+              ['active', t('map.filterActive')],
+              ['resolved', t('map.filterResolved')],
+              ['cleaned', t('map.filterCleaned')],
+            ] as [Filter, string][]
+          ).map(([key, label]) => (
+            <Pressable
+              key={key}
+              accessibilityRole="button"
+              accessibilityState={{ selected: filter === key }}
+              onPress={() => setFilter(key)}
+              style={[styles.filterChip, filter === key && styles.filterChipOn]}>
+              <Text style={[styles.filterText, filter === key && styles.filterTextOn]} numberOfLines={1}>
+                {label}
+              </Text>
+            </Pressable>
+          ))}
           {loading ? <ActivityIndicator color={colors.primary} /> : null}
         </View>
         {drops.slice(0, 2).map((d) => (
@@ -261,7 +288,14 @@ export default function MapScreen() {
         <View style={styles.fabs} pointerEvents="box-none">
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="My location"
+            accessibilityLabel={t('map.findNearest')}
+            onPress={findNearest}
+            style={({ pressed }) => [styles.fabSmall, pressed && styles.pressed]}>
+            {locating ? <ActivityIndicator color={ds.gradTo} /> : <Ionicons name="navigate" size={21} color={ds.gradTo} />}
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Konumum"
             onPress={centreOnMe}
             style={({ pressed }) => [styles.fabSmall, pressed && styles.pressed]}>
             <Ionicons name="locate" size={22} color={colors.text} />
@@ -288,19 +322,27 @@ export default function MapScreen() {
             />
             <View style={styles.cardBody}>
               <View style={styles.cardBadges}>
-                <SeverityBadge severity={selected.severity} t={t} />
                 <StatusBadge status={selected.report_status} t={t} />
+                <SeverityBadge severity={selected.severity} t={t} />
               </View>
               <Text style={styles.cardTitle} numberOfLines={1}>
                 {t(`category.${selected.ai_category ?? 'unknown'}`)}
               </Text>
-              <Text style={styles.cardMeta} numberOfLines={1}>
-                {[selected.address ?? selected.city, me ? t('map.away', { d: formatDistance(distanceMeters(me, selected)) }) : null]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </Text>
+              {selected.address ?? selected.city ? (
+                <Text style={styles.cardMeta} numberOfLines={1}>
+                  {selected.address ?? selected.city}
+                </Text>
+              ) : null}
+              {me ? (
+                <View style={styles.cardDistance}>
+                  <Ionicons name="location" size={13} color={ds.gradTo} />
+                  <Text style={styles.cardDistanceText}>{formatDistance(distanceMeters(me, selected))}</Text>
+                </View>
+              ) : null}
             </View>
-            <Ionicons name="chevron-forward" size={22} color={colors.textMuted} />
+            <View style={styles.cardGo}>
+              <Ionicons name="chevron-forward" size={18} color="#fff" />
+            </View>
           </Pressable>
         ) : null}
       </View>
@@ -327,32 +369,33 @@ const styles = StyleSheet.create({
   dropSub: { fontSize: font.small, color: '#78350F' },
   screen: { flex: 1, backgroundColor: colors.surface },
   top: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: spacing.md, gap: spacing.sm },
-  topRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
-  nearest: {
-    flex: 1,
-    minHeight: 48,
-    borderRadius: radius.pill,
-    backgroundColor: colors.primary,
+  headerCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
     gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    ...shadow,
+    backgroundColor: 'rgba(255,255,255,0.96)',
+    borderRadius: 22,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+    ...softShadow,
   },
-  nearestLabel: { color: colors.textOnPrimary, fontSize: font.body, fontWeight: '700', flexShrink: 1 },
+  headerBack: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { flex: 1, textAlign: 'center', fontSize: 17, fontWeight: '800', color: ds.ink },
   points: {
-    minHeight: 48,
-    paddingHorizontal: spacing.md,
+    minHeight: 36,
+    paddingHorizontal: 10,
     borderRadius: radius.pill,
-    backgroundColor: colors.background,
+    backgroundColor: '#ECFBF1',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
-    ...shadow,
+    gap: 4,
   },
-  pointsLabel: { fontSize: font.body, fontWeight: '700', color: colors.text },
-  filters: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
+  pointsLabel: { fontSize: font.small, fontWeight: '800', color: ds.ink },
+  filters: { flexDirection: 'row', gap: 6, alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.96)', borderRadius: 999, padding: 5, alignSelf: 'flex-start', maxWidth: '100%', ...softShadow },
+  filterChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: '#DCEAE3', backgroundColor: '#fff' },
+  filterChipOn: { backgroundColor: ds.gradTo, borderColor: ds.gradTo },
+  filterText: { fontSize: 13, fontWeight: '700', color: ds.ink },
+  filterTextOn: { color: '#fff' },
   banner: { gap: spacing.sm },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: spacing.md, gap: spacing.md },
   fabs: { alignItems: 'flex-end', gap: spacing.md },
@@ -363,13 +406,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
     alignItems: 'center',
     justifyContent: 'center',
-    ...shadow,
+    ...softShadow,
   },
   fab: {
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: colors.primary,
+    backgroundColor: ds.gradTo,
     alignItems: 'center',
     justifyContent: 'center',
     ...shadow,
@@ -378,15 +421,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    padding: spacing.sm,
-    borderRadius: radius.lg,
-    backgroundColor: colors.background,
-    ...shadow,
+    padding: 10,
+    borderRadius: 24,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: ds.cardBorder,
+    ...softShadow,
   },
-  cardPhoto: { width: 72, height: 72, borderRadius: radius.md, backgroundColor: colors.surface },
-  cardBody: { flex: 1, gap: 4 },
+  cardPhoto: { width: 84, height: 84, borderRadius: 18, backgroundColor: colors.surface },
+  cardBody: { flex: 1, gap: 3 },
   cardBadges: { flexDirection: 'row', gap: spacing.xs, flexWrap: 'wrap' },
-  cardTitle: { fontSize: font.body, fontWeight: '700', color: colors.text },
-  cardMeta: { fontSize: font.small, color: colors.textMuted },
+  cardTitle: { fontSize: 16, fontWeight: '800', color: ds.ink },
+  cardMeta: { fontSize: font.small, color: ds.sub },
+  cardDistance: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  cardDistanceText: { fontSize: font.small, fontWeight: '700', color: ds.gradTo },
+  cardGo: { width: 34, height: 34, borderRadius: 17, backgroundColor: ds.gradTo, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.8 },
 });

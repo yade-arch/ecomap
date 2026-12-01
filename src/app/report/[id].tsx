@@ -1,3 +1,6 @@
+// Report detail screen: photo and status, volunteers (join / leave), cleanup proof with an
+// "after" photo, support / flag buttons, the report's chat and the municipality section.
+
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -50,6 +53,7 @@ export default function ReportDetailScreen() {
   const [notice, setNotice] = useState<{ tone: Tone; text: string } | null>(null);
   const [supported, setSupported] = useState(false);
 
+  // Report + volunteer list together; a failing volunteer list just shows empty.
   const load = useCallback(async () => {
     try {
       const [r, p] = await Promise.all([fetchReport(id), fetchParticipants(id).catch(() => [] as Participant[])]);
@@ -136,6 +140,7 @@ export default function ReportDetailScreen() {
   if (loading) return <LoadingView label={t('common.loading')} />;
   if (!report) return <EmptyView icon="help-circle-outline" text={t('detail.notFound')} />;
 
+  // Volunteers can join only while the report is open, and never for hazardous waste.
   const open = report.report_status === 'active' || report.report_status === 'cleanup_in_progress';
   const joined = !!userId && participants.some((p) => p.user_id === userId);
   const canVolunteer = open && !report.is_hazardous;
@@ -146,6 +151,7 @@ export default function ReportDetailScreen() {
     return false;
   };
 
+  // Joining needs the activist role (checked again on the server).
   const toggleJoin = async () => {
     if (!requireSignIn()) return;
     if (!joined && !access.roles.includes('activist')) {
@@ -165,6 +171,8 @@ export default function ReportDetailScreen() {
     }
   };
 
+  // Cleanup proof: after-photo + GPS. The server checks distance to the report and
+  // compares before/after photos with AI -> approved, manual_review or rejected.
   const sendCleanup = async () => {
     if (!requireSignIn() || !userId) return;
     setNotice(null);
@@ -197,6 +205,7 @@ export default function ReportDetailScreen() {
       } else {
         setNotice({ tone: 'danger', text: t(errorKey(result.status)) });
       }
+      // Reload the report and the user's points (they may have just earned some).
       await Promise.all([load(), refresh()]);
     } catch (error) {
       setNotice({ tone: 'danger', text: t(errorKey(error)) });
@@ -222,6 +231,7 @@ export default function ReportDetailScreen() {
     }
   };
 
+  // "I saw this too": one support per user, makes the report more trusted.
   const support = async () => {
     if (!requireSignIn()) return;
     setNotice(null);
@@ -234,6 +244,7 @@ export default function ReportDetailScreen() {
     }
   };
 
+  // Report a fake or wrong report to the moderators.
   const flag = async () => {
     if (!requireSignIn() || !userId) return;
     if (!(await confirm(t('detail.flagConfirm'), t('common.ok'), t('common.cancel')))) return;

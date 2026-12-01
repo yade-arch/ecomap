@@ -1,3 +1,6 @@
+// Moderation screen (staff only): cleanups and reports the AI was not sure about.
+// A human approves or rejects them; points are paid by the server on approval.
+
 import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -25,6 +28,7 @@ export default function ModerationScreen() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ tone: 'success' | 'danger' | 'info'; text: string } | null>(null);
 
+  // Both queues at once: cleanups waiting for verification and reports waiting for review.
   const load = useCallback(async () => {
     if (!access.is_staff) {
       setLoading(false);
@@ -48,6 +52,7 @@ export default function ModerationScreen() {
     }, [load]),
   );
 
+  // Run one approve/reject action, then reload the queues.
   const act = async (id: string, work: () => Promise<unknown>) => {
     setBusyId(id);
     setNotice(null);
@@ -61,6 +66,7 @@ export default function ModerationScreen() {
     }
   };
 
+  // Re-send reports that were saved while the AI was down.
   const recheck = () =>
     act('recheck', async () => {
       const result = await reanalyzePending();

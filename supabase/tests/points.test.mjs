@@ -286,5 +286,187 @@ ok(r.rows[0].n === 0, 'other citizens cannot read capture metadata');
 r = await as(ADMIN, 'select latitude, server_recorded_at from public.photo_captures');
 ok(r.rows?.length === 1 && r.rows[0].server_recorded_at, 'municipal staff see GPS + server timestamp');
 
+// ---------------------------------------------------------------------------
+// My World (personal 3D ecosystem)
+// ---------------------------------------------------------------------------
+console.log('\n[my world]');
+const FETHIYE = { lat: 36.62, lng: 29.11 }; // outside every mystery drop
+let seq = 0;
+async function approvedReport(userId) {
+  seq++;
+  const res = await db.query(
+    `insert into public.pollution_reports (reporter_id, photo_path, latitude, longitude, ai_analysis_status, user_severity)
+     values ($1::uuid, $1::text || '/world' || $4::text || '.jpg', $2, $3, 'completed', 'low') returning id`,
+    [userId, FETHIYE.lat + seq * 0.001, FETHIYE.lng, String(seq)]);
+  // the same call the AI approval path makes (report_accepted)
+  await db.query(`select private.award_points($1, 'report_reward', 10, $2, null, 'report_accepted')`, [userId, res.rows[0].id]);
+  return res.rows[0];
+}
+const myWorld = async (uid) => (await as(uid, 'select public.get_my_world() w')).rows?.[0]?.w;
+const addContributions = async (uid, n) => { for (let i = 0; i < n; i++) await approvedReport(uid); };
+
+r = await db.query(`select count(*)::int n from public.profiles p where not exists (select 1 from public.user_worlds w where w.user_id = p.id)`);
+ok(r.rows[0].n === 0, 'every existing profile has a world');
+r = await as(MEHMET, 'select public.get_my_world() w');
+const mehmetStart = r.rows?.[0].w;
+ok(mehmetStart.approved_contributions >= 3 && mehmetStart.current_level === 2, 'existing user starts at the level of past approved contributions: ' + mehmetStart.approved_contributions);
+
+// a brand-new citizen walks through all four levels
+const NEWBIE = 'c0000000-0000-4000-8000-0000000000a1';
+await db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, 'world@test.local', '{"full_name":"World Test"}')`, [NEWBIE]);
+r = await db.query('select current_level from public.user_worlds where user_id = $1', [NEWBIE]);
+ok(r.rows[0]?.current_level === 1, 'new user gets a level 1 world on sign-up');
+let w = await myWorld(NEWBIE);
+ok(w.approved_contributions === 0 && w.current_level === 1 && w.contributions_to_next === 3, '0 contributions: level 1 (Kirli Dünya), 3 to go');
+ok(!w.unlocked_elements.includes('seagrass') && w.unlocked_elements.includes('sea'), 'level 1 elements: sea and shore only');
+await addContributions(NEWBIE, 1);
+w = await myWorld(NEWBIE);
+ok(w.approved_contributions === 1 && w.current_level === 1 && w.contributions_to_next === 2, '1 contribution (AI approval): counted, still level 1');
+await addContributions(NEWBIE, 1);
+w = await myWorld(NEWBIE);
+ok(w.approved_contributions === 2 && w.current_level === 1 && w.contributions_to_next === 1, '2 contributions: still level 1, 1 to go');
+await addContributions(NEWBIE, 1);
+w = await myWorld(NEWBIE);
+ok(w.current_level === 2 && w.next_level_at === 7 && w.contributions_to_next === 4, '3 contributions: level 2 (Temizlenmeye Başlayan), 4 to go');
+ok(w.unlocked_elements.includes('seagrass') && !w.unlocked_elements.includes('fish'), 'level 2 unlocks seagrass, not fish');
+ok(w.last_level_up_at !== null, 'level-up time recorded');
+await addContributions(NEWBIE, 3);
+w = await myWorld(NEWBIE);
+ok(w.approved_contributions === 6 && w.current_level === 2, '6 contributions: still level 2');
+await addContributions(NEWBIE, 1);
+w = await myWorld(NEWBIE);
+ok(w.current_level === 3 && w.unlocked_elements.includes('fish') && w.unlocked_elements.includes('seagulls'), '7 contributions: level 3 (Canlanan Dünya) with fish and seagulls');
+await addContributions(NEWBIE, 7);
+w = await myWorld(NEWBIE);
+ok(w.approved_contributions === 14 && w.current_level === 3 && w.contributions_to_next === 1, '14 contributions: still level 3, 1 to go');
+await addContributions(NEWBIE, 1);
+w = await myWorld(NEWBIE);
+ok(w.current_level === 4 && w.contributions_to_next === 0 && w.next_level_at === null, '15 contributions: level 4 (Sağlıklı Ekosistem)');
+ok(['sea_turtle', 'sailboat', 'sun_rays'].every((e) => w.unlocked_elements.includes(e)), 'level 4 unlocks the sea turtle, sailboat and sun rays');
+r = await db.query(`select count(*)::int n from public.notifications where user_id = $1 and type = 'system' and data->>'kind' = 'world_level'`, [NEWBIE]);
+ok(r.rows[0].n === 3, 'one in-app notification per level reached (2, 3, 4)');
+
+// persistence: reading again changes nothing (reopening the app loads the same world)
+const again = await myWorld(NEWBIE);
+ok(again.current_level === 4 && again.approved_contributions === 15 && again.last_updated_at === w.last_updated_at, 'reopening loads the same state without rewriting it');
+
+// reversal removes the contribution
+const lastReport = (await db.query(`select report_id from public.points_transactions where user_id = $1 and transaction_type = 'report_reward' order by created_at desc limit 1`, [NEWBIE])).rows[0].report_id;
+await db.query(`select private.reverse_report_reward($1, 'test')`, [lastReport]);
+w = await myWorld(NEWBIE);
+ok(w.approved_contributions === 14 && w.current_level === 3, 'a reversed approval leaves My World (back to level 3)');
+
+// security
+r = await as(MEHMET, 'select count(*)::int n from public.user_worlds');
+ok(r.rows[0].n === 1, 'a citizen sees only their own world');
+r = await as(ADMIN, 'select count(*)::int n from public.user_worlds');
+ok(r.rows[0].n > 1, 'municipal admin sees all worlds');
+r = await as(NEWBIE, `update public.user_worlds set current_level = 4 where user_id = $1`, [NEWBIE]);
+ok(!!r.error || r.rowCount === 0 || r.affectedRows === 0, 'world cannot be edited from the app');
+w = await myWorld(NEWBIE);
+ok(w.current_level === 3, 'level unchanged after the attempt');
+r = await as(NEWBIE, `insert into public.points_transactions (user_id, points, transaction_type) values ($1, 10, 'report_reward')`, [NEWBIE]);
+ok(!!r.error, 'contributions cannot be faked from the app');
+r = await as('anon', 'select public.get_my_world()');
+ok(!!r.error, 'anon cannot read a world');
+r = await db.query(`select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'user_worlds'`);
+ok(r.rows.length === 1, 'user_worlds is published over Realtime');
+
+// ---------------------------------------------------------------------------
+// World Coins + World Shop (My World's own currency, separate from EcoPuan)
+// ---------------------------------------------------------------------------
+console.log('\n[world coins + shop]');
+const coins = async (uid) => (await db.query('select balance from public.world_wallets where user_id = $1', [uid])).rows[0]?.balance ?? null;
+const ecoPuan = bal;
+
+r = await db.query(`select count(*)::int n from public.profiles p where not exists (select 1 from public.world_wallets w where w.user_id = p.id)`);
+ok(r.rows[0].n === 0, 'every profile has a World Coins wallet');
+
+// earning: 25 per approved report; a reversal takes the coins back
+ok((await coins(NEWBIE)) === 14 * 25, 'World Coins earned from approved contributions (15 x 25 - 25 reversed = 350): ' + (await coins(NEWBIE)));
+r = await db.query(`select kind, count(*)::int n from public.world_coin_transactions where user_id = $1 group by kind order by kind`, [NEWBIE]);
+ok(JSON.stringify(r.rows) === JSON.stringify([{ kind: 'contribution', n: 15 }, { kind: 'reversal', n: 1 }]), 'coin history: 15 contributions + 1 reversal');
+const mehmetRewards = (await db.query(`select count(*)::int n from public.points_transactions pt where pt.user_id = $1 and pt.transaction_type = 'report_reward' and pt.points > 0 and not exists (select 1 from public.points_transactions x where x.related_transaction_id = pt.id and x.transaction_type = 'reversal')`, [MEHMET])).rows[0].n;
+const mehmetCleanups = (await db.query(`select count(*)::int n from public.points_transactions pt where pt.user_id = $1 and pt.transaction_type = 'cleanup_reward' and pt.points > 0 and not exists (select 1 from public.points_transactions x where x.related_transaction_id = pt.id and x.transaction_type = 'reversal')`, [MEHMET])).rows[0].n;
+ok((await coins(MEHMET)) === mehmetRewards * 25 + mehmetCleanups * 40, `existing user's coins match past approvals (${mehmetRewards} reports, ${mehmetCleanups} cleanups)`);
+
+// EcoPuan changes never touch World Coins
+let c0 = await coins(NEWBIE);
+await as(ADMIN, `select public.muni_adjust_points($1, 'add', 500, 'Test') x`, [NEWBIE]);
+ok((await coins(NEWBIE)) === c0, 'municipal EcoPuan adjustment does not change World Coins');
+
+// shop catalogue
+r = await as('anon', 'select public.get_world_shop() s');
+const shop = r.rows?.[0].s;
+ok(shop && shop.items.length >= 12 && shop.signed_in === false && shop.balance === 0, 'anyone can browse the catalogue (' + shop?.items.length + ' items)');
+ok(['sea', 'coast', 'decor'].every((c) => shop.items.some((i) => i.category === c)), 'items in all three categories');
+
+// buying spends ONLY World Coins
+const eco0 = await ecoPuan(NEWBIE);
+const ledgerRows = async () => (await db.query('select count(*)::int n from public.points_transactions')).rows[0].n;
+const ledger0 = await ledgerRows();
+const level0 = (await myWorld(NEWBIE)).current_level;
+r = await as(NEWBIE, `select public.buy_world_item('fish_school') x`);
+ok(r.rows?.[0].x.status === 'ok' && r.rows[0].x.balance === 350 - 80, 'buy "Balık sürüsü": 350 -> 270 World Coins');
+ok((await coins(NEWBIE)) === 270, 'wallet balance stored');
+ok((await ecoPuan(NEWBIE)) === eco0, 'EcoPuan balance unchanged by the purchase: ' + eco0);
+ok((await ledgerRows()) === ledger0, 'no EcoPuan ledger entry written by the purchase');
+w = await myWorld(NEWBIE);
+ok(w.items.fish_school === 1 && w.world_coins === 270, 'My World returns the owned item and the coins');
+ok(w.current_level === level0, 'buying does not change the cleanliness level');
+await as(NEWBIE, `select public.buy_world_item('fish_school') x`);
+await as(NEWBIE, `select public.buy_world_item('fish_school') x`);
+ok((await myWorld(NEWBIE)).items.fish_school === 3 && (await coins(NEWBIE)) === 110, '3 schools bought: 110 coins left');
+r = await as(NEWBIE, `select public.buy_world_item('fish_school') x`);
+ok(r.error?.message === 'item_limit_reached', 'item limit enforced (max 3)');
+r = await as(NEWBIE, `select public.buy_world_item('dolphins') x`);
+ok(r.error?.message === 'insufficient_world_coins' && (await coins(NEWBIE)) === 110, 'not enough World Coins: refused, nothing spent');
+r = await as(NEWBIE, `select public.buy_world_item('golden_yacht') x`);
+ok(r.error?.message === 'item_not_found', 'unknown item refused');
+r = await as('anon', `select public.buy_world_item('seagulls') x`);
+ok(!!r.error, 'anon cannot buy');
+
+// no back doors
+r = await as(NEWBIE, `update public.world_wallets set balance = 99999 where user_id = $1`, [NEWBIE]);
+ok((await coins(NEWBIE)) === 110, 'wallet cannot be edited from the app');
+r = await as(NEWBIE, `insert into public.user_world_items (user_id, item_id) values ($1, 'dolphins')`, [NEWBIE]);
+ok(!!r.error, 'items cannot be inserted from the app');
+r = await as(NEWBIE, `insert into public.world_coin_transactions (user_id, amount, kind, balance_after) values ($1, 500, 'contribution', 500)`, [NEWBIE]);
+ok(!!r.error, 'coin history cannot be written from the app');
+r = await db.query(`select count(*)::int n from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname ~* '(convert|exchange|transfer).*(coin|point|eco)|(coin|point|eco).*(convert|exchange|transfer)'`);
+ok(r.rows[0].n === 0, 'no conversion / transfer function between EcoPuan and World Coins');
+r = await as(MEHMET, 'select count(*)::int n from public.world_coin_transactions');
+ok(r.rows[0].n === (await db.query('select count(*)::int n from public.world_coin_transactions where user_id = $1', [MEHMET])).rows[0].n, 'a citizen sees only their own coin history');
+
+// spending EcoPuan on a municipal reward does not touch World Coins
+const cAyse = await coins(AYSE);
+r = await as(AYSE, 'select public.redeem_reward($1) x', [cafe]);
+ok(!r.error && (await coins(AYSE)) === cAyse, 'redeeming EcoPuan for a reward leaves World Coins as they were');
+
+// sky themes: must be owned
+r = await as(NEWBIE, `select public.set_world_sky('sunset') x`);
+ok(r.error?.code === '42501', 'sky theme not owned: refused');
+await addContributions(NEWBIE, 4); // +100 -> 210
+r = await as(NEWBIE, `select public.buy_world_item('sky_sunset') x`);
+ok(r.rows?.[0].x.balance === 10, 'buy "Gün batımı gökyüzü": 210 -> 10');
+r = await as(NEWBIE, `select public.set_world_sky('sunset') x`);
+ok(r.rows?.[0].x.sky_theme === 'sunset' && (await myWorld(NEWBIE)).sky_theme === 'sunset', 'owned theme applied and saved');
+r = await as(NEWBIE, `select public.set_world_sky('day') x`);
+ok(r.rows?.[0].x.sky_theme === 'day', 'default sky is always free');
+
+// history for the shop screen
+r = await as(NEWBIE, 'select public.get_world_shop() s');
+const mine = r.rows?.[0].s;
+ok(mine.signed_in && mine.balance === 10 && mine.items.find((i) => i.id === 'fish_school').owned === 3, 'shop shows my balance and owned counts');
+ok(mine.history[0].kind === 'contribution' || mine.history[0].kind === 'purchase', 'shop shows the coin history');
+ok(mine.history.some((h) => h.kind === 'purchase' && h.amount === -80 && h.item_id === 'fish_school'), 'purchase recorded with -80 and the item');
+
+// the migration is idempotent and backfills users who have no coins yet
+await db.exec(`delete from public.world_coin_transactions where user_id = '${MEHMET}'; update public.world_wallets set balance = 0, lifetime_earned = 0 where user_id = '${MEHMET}';`);
+const coinsBeforeRerun = await coins(NEWBIE);
+await db.exec('begin;\n' + fs.readFileSync(path.join(migDir, '20261202090000_world_coins_shop.sql'), 'utf8') + '\ncommit;');
+ok((await coins(MEHMET)) === mehmetRewards * 25 + mehmetCleanups * 40, 'backfill restores coins for past approvals');
+ok((await coins(NEWBIE)) === coinsBeforeRerun, 're-running the migration pays nobody twice');
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

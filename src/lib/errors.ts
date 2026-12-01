@@ -1,3 +1,5 @@
+// Error handling: server error codes -> translation keys, so every screen shows a friendly message.
+
 import type { StringKey } from '@/i18n';
 
 /** Error that carries a short machine-readable code from the server (e.g. 'too_far'). */

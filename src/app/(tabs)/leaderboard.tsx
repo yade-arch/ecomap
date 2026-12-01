@@ -1,3 +1,6 @@
+// Leaderboard tab: users ranked by total points, filterable by all / my country / one city.
+// Users who chose to hide themselves are filtered out in the query.
+
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -11,6 +14,7 @@ import { useAuth } from '@/providers/auth';
 import { Button, Chip, EmptyView, LoadingView, Notice } from '@/ui/components';
 import { colors, font, radius, spacing } from '@/ui/theme';
 
+// Gold, silver, bronze for the top three rows.
 const MEDALS = ['#F59E0B', '#9CA3AF', '#B45309'];
 
 type ScopeMode = 'all' | 'country' | 'city';
@@ -27,6 +31,7 @@ export default function LeaderboardScreen() {
   const [selectedCity, setSelectedCity] = useState<string | null>(profile?.city ?? null);
   const [showCityPicker, setShowCityPicker] = useState(false);
 
+  // List and my own rank are fetched in parallel; a failing rank call should not break the list.
   const load = useCallback(async () => {
     try {
       const city = scopeMode === 'city' ? selectedCity : null;
@@ -46,12 +51,14 @@ export default function LeaderboardScreen() {
     }
   }, [userId, profile, scopeMode, selectedCity]);
 
+  // Refresh every time the tab is opened, so new points show up right away.
   useFocusEffect(
     useCallback(() => {
       void load();
     }, [load]),
   );
 
+  // Observer = reports pollution, activist = cleans it up. A user can be both.
   const roleLabel = (entry: LeaderboardEntry) => {
     const roles = (entry.user_roles ?? []).map((r) => r.role);
     if (roles.includes('observer') && roles.includes('activist')) return t('board.roleBoth');

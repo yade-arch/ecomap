@@ -18,8 +18,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { cardShadow, ec, ecRadius, ecSpace, formatPoints, liftShadow, MAX_CONTENT_WIDTH, rewardTints } from '../theme';
-import { EarthcareWordmark, HeaderLeaves, LeafMark } from './logos';
+import { cardShadow, ec, ecRadius, ecSpace, formatPoints, MAX_CONTENT_WIDTH, rewardTints } from '../theme';
+import { ds, GradientButton, softShadow, SoftBackground } from './design';
 
 export type IonName = ComponentProps<typeof Ionicons>['name'];
 
@@ -38,15 +38,18 @@ export function EcScroll({
   contentStyle?: StyleProp<ViewStyle>;
 }) {
   return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={[styles.scrollContent, { maxWidth }, contentStyle]}
-      refreshControl={refreshControl}
-      keyboardShouldPersistTaps="handled"
-      automaticallyAdjustKeyboardInsets
-      keyboardDismissMode="interactive">
-      {children}
-    </ScrollView>
+    <View style={styles.screen}>
+      <SoftBackground />
+      <ScrollView
+        style={styles.transparent}
+        contentContainerStyle={[styles.scrollContent, { maxWidth }, contentStyle]}
+        refreshControl={refreshControl}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+        keyboardDismissMode="interactive">
+        {children}
+      </ScrollView>
+    </View>
   );
 }
 
@@ -74,7 +77,6 @@ function AppMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
       <Pressable style={styles.menuBackdrop} onPress={onClose} accessibilityLabel="Menüyü kapat">
         <Pressable style={[styles.menuPanel, { paddingTop: insets.top + 16 }]} onPress={() => {}}>
           <View style={styles.menuHead}>
-            <LeafMark size={28} />
             <Text style={styles.menuTitle}>EcoMap</Text>
           </View>
           {MENU.map((item) => (
@@ -96,40 +98,33 @@ function AppMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
   );
 }
 
-/** Green EARTHCARE header (EcoMap primary colours) with decorative leaves. */
+/** Light EARTHCARE header: menu · EARTHCARE · bell on the home screen; back · title · (bell) on sub screens. */
 export function EcHeader({
   variant,
+  title,
   showBell = true,
   bellDot = false,
 }: {
   variant: 'home' | 'sub';
+  title?: string;
   showBell?: boolean;
   bellDot?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
-  // White status-bar icons on the green header while this screen is in front; dark again when it leaves.
+  // dark status-bar icons on the light header
   useFocusEffect(
     useCallback(() => {
-      setStatusBarStyle('light');
-      return () => setStatusBarStyle('dark');
+      setStatusBarStyle('dark');
     }, []),
   );
   return (
-    <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
-      <View style={styles.leavesRight} pointerEvents="none">
-        <HeaderLeaves width={130} height={80} />
-      </View>
+    <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
       <View style={[styles.headerRow, { maxWidth: MAX_CONTENT_WIDTH }]}>
         {variant === 'home' ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Menü"
-            onPress={() => setMenuOpen(true)}
-            hitSlop={10}
-            style={styles.headerBtn}>
-            <Ionicons name="menu" size={26} color={ec.white} />
+          <Pressable accessibilityRole="button" accessibilityLabel="Menü" onPress={() => setMenuOpen(true)} hitSlop={10} style={styles.headerBtn}>
+            <Ionicons name="menu" size={27} color={ds.ink} />
           </Pressable>
         ) : (
           <Pressable
@@ -137,21 +132,24 @@ export function EcHeader({
             accessibilityLabel="Geri"
             onPress={() => (router.canGoBack() ? router.back() : router.replace(ECOPUAN_HOME))}
             hitSlop={10}
-            style={styles.headerBtn}>
-            <Ionicons name="chevron-back" size={26} color={ec.white} />
+            style={[styles.headerBtn, styles.backBtn]}>
+            <Ionicons name="chevron-back" size={22} color={ds.ink} />
           </Pressable>
         )}
         <View style={styles.headerCenter}>
-          <EarthcareWordmark tone="light" tagline={variant === 'sub'} />
+          {variant === 'sub' && title ? (
+            <Text style={styles.headerTitle} numberOfLines={1} accessibilityRole="header">
+              {title}
+            </Text>
+          ) : (
+            <View style={styles.brandRow}>
+              <Text style={styles.brand}>EARTHCARE</Text>
+            </View>
+          )}
         </View>
         {showBell ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Bildirimler"
-            onPress={() => router.push('/notifications')}
-            hitSlop={10}
-            style={styles.headerBtn}>
-            <Ionicons name="notifications-outline" size={24} color={ec.white} />
+          <Pressable accessibilityRole="button" accessibilityLabel="Bildirimler" onPress={() => router.push('/notifications')} hitSlop={10} style={styles.headerBtn}>
+            <Ionicons name="notifications-outline" size={25} color={ds.ink} />
             {bellDot ? <View style={styles.bellDot} /> : null}
           </Pressable>
         ) : (
@@ -196,7 +194,7 @@ export function BalanceCard({
   return (
     <Animated.View style={[styles.balance, compact && styles.balanceCompact, { backgroundColor: bg }]}>
       <View style={[styles.balanceLeaf, compact && { width: 54, height: 54 }]}>
-        <LeafMark size={compact ? 32 : 40} />
+        <MaterialCommunityIcons name="hand-coin-outline" size={compact ? 30 : 36} color={ec.green} />
       </View>
       <View style={{ flex: 1 }}>
         <Text style={styles.balanceLabel}>EcoPuan Bakiyeniz:</Text>
@@ -264,6 +262,9 @@ export function PrimaryButton({
 }) {
   const inactive = !!(disabled || loading);
   const fg = tone === 'outline' ? ec.green : ec.white;
+  if (tone === 'green') {
+    return <GradientButton label={label} icon={icon} onPress={onPress} loading={loading} disabled={disabled} chevron={false} style={style} height={56} />;
+  }
   return (
     <Pressable
       accessibilityRole="button"
@@ -273,7 +274,6 @@ export function PrimaryButton({
       onPress={onPress}
       style={({ pressed }) => [
         styles.primary,
-        tone === 'green' && liftShadow,
         tone === 'danger' && { backgroundColor: ec.danger },
         tone === 'outline' && styles.outline,
         inactive && { opacity: 0.55 },
@@ -346,19 +346,18 @@ export function LiveBadge({ live }: { live: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: ec.bg },
+  screen: { flex: 1, backgroundColor: ds.bgMid },
+  transparent: { flex: 1, backgroundColor: 'transparent' },
   scrollContent: { width: '100%', alignSelf: 'center', padding: ecSpace.lg, paddingBottom: 32, gap: ecSpace.lg },
 
-  header: {
-    backgroundColor: ec.header,
-    paddingBottom: 16,
-    paddingHorizontal: ecSpace.lg,
-    overflow: 'hidden',
-  },
-  leavesRight: { position: 'absolute', right: 34, top: 0, opacity: 0.45 },
+  header: { backgroundColor: ds.bgTop, paddingBottom: 10, paddingHorizontal: ecSpace.lg },
   headerRow: { width: '100%', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8 },
-  headerBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  headerBtn: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
+  backBtn: { borderRadius: 21, backgroundColor: '#fff', ...softShadow },
   headerCenter: { flex: 1, alignItems: 'center' },
+  headerTitle: { fontWeight: '800', fontSize: 19, color: ds.ink },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  brand: { fontWeight: '900', fontSize: 22, letterSpacing: 0.8, color: '#0B5C3B' },
   bellDot: {
     position: 'absolute',
     top: 8,
@@ -368,10 +367,10 @@ const styles = StyleSheet.create({
     borderRadius: 5,
     backgroundColor: ec.notifyDot,
     borderWidth: 1.5,
-    borderColor: ec.header,
+    borderColor: ds.bgTop,
   },
 
-  card: { backgroundColor: ec.card, borderRadius: ecRadius.lg, padding: ecSpace.lg, ...cardShadow },
+  card: { backgroundColor: ec.card, borderRadius: 22, padding: ecSpace.lg, borderWidth: 1, borderColor: ds.cardBorder, ...softShadow },
 
   balance: {
     flexDirection: 'row',

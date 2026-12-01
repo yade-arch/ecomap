@@ -1,3 +1,6 @@
+// Notifications screen: in-app messages (report status, points, Gizli Hazine zones...).
+// The server stores only a type + data; the text is built here in the user's language.
+
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -38,6 +41,7 @@ export default function NotificationsScreen() {
   if (!userId) return <EmptyView icon="notifications-outline" text={t('err.notAuthenticated')} />;
   if (loading) return <LoadingView label={t('common.loading')} />;
 
+  // Turn a stored notification (type + data) into a translated sentence.
   const text = (n: AppNotification): string => {
     const code = typeof n.data?.code === 'string' ? n.data.code : '';
     if (n.type === 'report_status') {
@@ -45,6 +49,7 @@ export default function NotificationsScreen() {
       return t('notif.report_status', { c: code, s: status });
     }
     const str = (k: string) => (typeof n.data?.[k] === 'string' || typeof n.data?.[k] === 'number' ? String(n.data[k]) : '');
+    if (n.type === 'system' && n.data?.kind === 'world_level') return t('notif.world_level', { l: str('level') });
     if (n.type === 'mystery_drop') return t('notif.mystery_drop', { l: str('label'), t: str('title') });
     if (n.type === 'points_adjusted') {
       const delta = Number(n.data?.delta ?? 0);
@@ -52,9 +57,11 @@ export default function NotificationsScreen() {
     }
     const key = `notif.${n.type}` as StringKey;
     const value = t(key, { c: code });
+    // Unknown type -> generic text instead of a raw key.
     return value === key ? t('notif.generic') : value;
   };
 
+  // Show "mark all read" only when there is something unread.
   const unread = items.some((n) => !n.read_at);
 
   return (

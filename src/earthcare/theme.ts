@@ -48,7 +48,7 @@ export const rewardTints: Record<string, { fg: string; bg: string; btn: string }
 export const ecRadius = { sm: 8, md: 12, lg: 16, xl: 20, xxl: 28, pill: 999 } as const;
 export const ecSpace = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28 } as const;
 
-/** Soft card shadow used on every white card in the references. */
+/** Soft card shadow. */
 export const cardShadow: ViewStyle = Platform.select<ViewStyle>({
   web: { boxShadow: '0 1px 4px rgba(17, 24, 39, 0.08)' } as ViewStyle,
   default: {
@@ -76,7 +76,7 @@ export const liftShadow: ViewStyle = Platform.select<ViewStyle>({
 export const MAX_CONTENT_WIDTH = 560;
 export const MAX_ADMIN_WIDTH = 1180;
 
-/** 1250 -> "1.250" (Turkish thousands separator, as in the references). */
+/** 1250 -> "1.250" (Turkish thousands separator). */
 export function formatPoints(n: number | null | undefined): string {
   if (n == null || Number.isNaN(n)) return '—';
   const sign = n < 0 ? '-' : '';

@@ -1,3 +1,5 @@
+// Location helpers: current GPS position, distance between two points and address lookup.
+
 import * as Location from 'expo-location';
 
 export interface Coords {

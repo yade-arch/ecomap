@@ -1,3 +1,6 @@
+// Root layout: wraps the whole app in its providers (language, sign-in, live EcoPuan)
+// and declares every screen outside the bottom tab bar.
+
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -13,6 +16,7 @@ import { AuthProvider, useAuth } from '@/providers/auth';
 import { EmptyView } from '@/ui/components';
 import { colors } from '@/ui/theme';
 
+// Keep the splash screen up until we know whether someone is signed in.
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function Navigation() {
@@ -23,6 +27,7 @@ function Navigation() {
     if (ready) SplashScreen.hideAsync().catch(() => {});
   }, [ready]);
 
+  // Missing Supabase URL/key in .env -> show a clear message instead of a broken app.
   if (!isConfigured) return <EmptyView icon="cloud-offline-outline" text={t('err.notConfigured')} />;
   if (!ready) return null;
 

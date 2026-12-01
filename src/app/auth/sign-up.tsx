@@ -1,3 +1,6 @@
+// Sign-up screen: name, city, email, password and the user's roles
+// (observer = reports pollution, activist = joins cleanups).
+
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -29,10 +32,12 @@ export default function SignUpScreen() {
   const submit = async () => {
     const name = displayName.trim();
     const roles: AppRole[] = [...(observer ? (['observer'] as const) : []), ...(activist ? (['activist'] as const) : [])];
+    // Same limits as the database: name 2-40 chars, password at least 8.
     if (name.length < 2 || name.length > 40 || !email.includes('@') || password.length < 8) {
       setError(t('auth.fillAll'));
       return;
     }
+    // At least one role is required, otherwise the user could do nothing in the app.
     if (roles.length === 0) {
       setError(t('profile.oneRole'));
       return;
@@ -41,6 +46,7 @@ export default function SignUpScreen() {
     setError(null);
     try {
       const outcome = await signUp({ email: email.trim(), password, displayName: name, city: city.trim(), roles });
+      // If email confirmation is on in Supabase, the user has to check their inbox first.
       if (outcome === 'confirm_email') {
         setConfirmEmail(true);
       } else if (router.canGoBack()) {

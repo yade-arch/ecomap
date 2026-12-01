@@ -142,7 +142,7 @@ function BikeCard() {
 
   return (
     <Card style={styles.card}>
-      <SectionHeader icon="bicycle-outline" title="Belediye Bisikleti" />
+      <SectionHeader icon="bicycle-outline" title="Paylaşımlı Bisiklet" />
       <Text style={styles.rule}>Her 15 dakika veya 3 km sürüşte +{BIKE_PTS} EC · günde en fazla {BIKE_CAP} EC</Text>
 
       {bike.active ? (
