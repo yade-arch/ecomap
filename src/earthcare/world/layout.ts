@@ -246,7 +246,7 @@ function fitToWorld(d: ReturnType<typeof draft>) {
   const thin = <V,>(list: V[], part: number) => list.filter((_, i) => Math.floor((i + 1) * part) > Math.floor(i * part));
 
   d.houses = thin(d.houses, 0.45);
-  d.pines = thin(d.pines, 0.6);
+  d.pines = thin(d.pines, 0.4);
   d.bushes = thin(d.bushes, 0.3);
   d.rocks = thin(d.rocks, 0.4);
   d.pebbleColors = thin(d.pebbleColors, 0.3);
@@ -291,6 +291,7 @@ function fitToWorld(d: ReturnType<typeof draft>) {
     [reef.corals, reef.sponges, reef.starfish, reef.urchins].forEach((list) => move(list, 0.85));
   });
   s.arches.forEach((a) => toWorld(a.pos));
+  s.groves = s.groves.map((g) => thin(g, 0.65));
   s.groves.forEach((g) => move(g, 0.6));
   s.flowers.forEach((f) => move(f, 0.7));
   s.shoreRocks.forEach((g) => move(g, 0.6));

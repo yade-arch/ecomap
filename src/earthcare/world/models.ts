@@ -525,13 +525,13 @@ export function islandBaseGeometry(radius: number, center: THREE.Vector3, h: Hei
     const rz = Math.cos(a);
     const top = Math.max(h(center.x + rx * radius, center.z + rz * radius), 0) + 0.05;
     // roughness only inwards: anything beyond the radius would be cut away by the clipping planes (holes)
-    const jag = row >= 2 ? 1 - 0.05 * (0.5 + 0.5 * Math.sin(a * 7 + row * 1.7)) - 0.04 * (0.5 + 0.5 * Math.sin(a * 17 + row)) : 1;
-    const r = radius * rf[row] * jag * 0.995;
-    const y = row === 0 ? top : row === 1 ? Math.min(top - 1.6, -1.2) : ys[row] + Math.sin(a * 5 + row) * 1.5 * depth;
+    const jag = row >= 3 ? 1 - 0.05 * (0.5 + 0.5 * Math.sin(a * 7 + row * 1.7)) - 0.04 * (0.5 + 0.5 * Math.sin(a * 17 + row)) : 1;
+    const r = radius * rf[row] * jag * 0.999;
+    const y = row === 0 ? top : row === 1 ? (top > 0.3 ? top - 0.6 : -1.2) : ys[row] + Math.sin(a * 5 + row) * 1.5 * depth;
     return { p: new THREE.Vector3(center.x + rx * r, y, center.z + rz * r), water: top < 0.2 };
   };
   const colors = (row: number, water: boolean) =>
-    row === 0 ? (water ? '#3aa7c9' : '#5d9a3e') : row === 1 ? (water ? '#2f8fb0' : '#7a5b3a') : row <= 3 ? '#8b6b46' : row <= 5 ? '#7d746a' : '#625b54';
+    row === 0 ? (water ? '#3aa7c9' : '#5d9a3e') : row === 1 ? (water ? '#2f8fb0' : '#7a5b3a') : row <= 3 ? '#8b6b46' : row <= 5 ? '#74604c' : '#5a4c40';
   const pos: number[] = [];
   const col: number[] = [];
   const c = new THREE.Color();
