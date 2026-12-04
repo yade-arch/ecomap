@@ -5,6 +5,163 @@ export type Faq = { keys: string[]; answer: string };
 
 export const FAQ: Faq[] = [
   {
+    keys: ['nasılsın', 'nasılsınız', 'naber', 'ne haber', 'iyi misin', 'napıyorsun', 'ne yapıyorsun'],
+    answer: 'İyiyim, teşekkür ederim! Bugün dünyayı biraz daha temiz yapmak için buradayım. Sen nasılsın? Puanların, ödüllerin ya da Dünyam hakkında yardımcı olabilirim.',
+  },
+  {
+    keys: ['kimsin', 'sen kimsin', 'adın ne', 'robot musun', 'yapay zeka mısın', 'insan mısın'],
+    answer: 'Ben EcoMap asistanıyım; uygulamayı kullanman ve çevre konularında sana yardım etmek için buradayım. Bir yapay zekâ asistanıyım, insan değilim.',
+  },
+  {
+    keys: ['günaydın'],
+    answer: 'Günaydın! Güzel bir gün olsun. Bugün yürüyüşe çıkarsan Eko-Ulaşım ile puan da kazanabilirsin.',
+  },
+  {
+    keys: ['iyi akşamlar', 'iyi geceler'],
+    answer: 'Sana da iyi akşamlar! Yarın için küçük bir hedef: bir kirlilik bildirmek ya da bir temizliğe katılmak ister misin?',
+  },
+  {
+    keys: ['iyiyim', 'ben de iyiyim', 'fena değil'],
+    answer: 'Buna sevindim! Bir şey sormak istersen buradayım.',
+  },
+  {
+    keys: ['canım sıkılıyor', 'sıkıldım', 'ne yapsam'],
+    answer: 'Kısa bir yürüyüşe çıkıp Eko-Ulaşım ile puan toplayabilir, haritada yakındaki bir kirliliğe bakabilir ya da Dünyam’ını süsleyebilirsin.',
+  },
+  {
+    keys: ['seni seviyorum', 'harikasın', 'süpersin', 'çok iyisin'],
+    answer: 'Çok naziksin, teşekkürler! Asıl harika olan doğaya yaptığın katkılar.',
+  },
+  {
+    keys: ['görüşürüz', 'hoşça kal', 'bay bay', 'güle güle'],
+    answer: 'Görüşmek üzere! Temiz kalan her köşe senin sayende.',
+  },
+  {
+    keys: ['şaka', 'fıkra', 'komik'],
+    answer: 'Neden geri dönüşüm kutusu hiç üzülmez? Çünkü her şey ona yeniden başlama şansı verir! ♻️',
+  },
+  {
+    keys: ['kod süresi', 'süresi doldu', 'kod geçersiz', 'kod çalışmıyor'],
+    answer: 'Kodun süresi dolduysa ya da daha önce kullanıldıysa geçersiz olur. Süresi dolmuş kodlar için harcanan puan iade edilmez; bu yüzden kodu almadan önce kullanacağın yere gitmeye hazır olduğundan emin ol. Bir sorun varsa bildirimler bölümünden bize yaz.',
+  },
+  {
+    keys: ['hangi ödül', 'ödüller neler', 'ne alabilirim', 'bisiklet', 'otopark', 'kafe'],
+    answer: 'EcoRewards ekranında şu an geçerli ödülleri görürsün: bisiklet kiralama, otopark, kafe ve benzeri anlaşmalı hizmetler. Her ödülün yanında kaç EcoPuan gerektiği yazar; puanın yetmeyen ödüller soluk görünür.',
+  },
+  {
+    keys: ['puan gelmedi', 'puanım gelmedi', 'puan eklenmedi', 'neden puan'],
+    answer: 'Puanlar bildirim ya da temizlik onaylandıktan sonra eklenir. Otomatik kontrol emin olamazsa moderatör inceler; bu biraz sürebilir. Bildirimlerin durumunu zil simgesinden takip edebilirsin.',
+  },
+  {
+    keys: ['reddedildi', 'red', 'neden reddedildi', 'kabul edilmedi'],
+    answer: 'Fotoğraf kirlilik göstermiyorsa, çok karanlık/bulanıksa, aynı yer daha önce bildirildiyse ya da konum uyuşmuyorsa bildirim reddedilebilir. Yeni ve net bir fotoğrafla tekrar deneyebilirsin.',
+  },
+  {
+    keys: ['konum', 'gps', 'konum izni', 'konum açık'],
+    answer: 'Bildirim yaparken ve en yakın kirliliği bulurken konum gerekir. Telefonunun ayarlarından EcoMap için konum iznini "uygulamayı kullanırken" olarak aç. Profil ekranında "Konum izni ayarları" kısayolu da var.',
+  },
+  {
+    keys: ['kamera', 'kamera açılmıyor', 'kamera izni'],
+    answer: 'Kamera açılmıyorsa telefon ayarlarından EcoMap için kamera iznini aç. Bildirimlerde sadece canlı kamera fotoğrafı kabul edilir.',
+  },
+  {
+    keys: ['profil fotoğrafı', 'fotoğrafımı', 'avatar', 'resmimi'],
+    answer: 'Profil ekranında yuvarlak resmine dokun; galeriden seçebilir ya da kamerayla çekebilirsin. Fotoğraf kare kırpılır ve liderlikte de görünür.',
+  },
+  {
+    keys: ['hakkımda', 'açıklama', 'biyografi', 'bio'],
+    answer: 'Profilinde "Hakkımda" kutusuna en fazla 160 karakterlik bir açıklama yazıp "Açıklamayı kaydet"e basabilirsin.',
+  },
+  {
+    keys: ['koyu mod', 'karanlık', 'gece modu', 'açık mod', 'tema'],
+    answer: 'Profil ekranında dil seçiminin altındaki Açık / Koyu butonlarıyla görünümü değiştirebilirsin.',
+  },
+  {
+    keys: ['isim değiştir', 'adımı değiştir', 'kullanıcı adı', 'görünen ad'],
+    answer: 'Profil ekranında "Görünen ad" alanını düzenleyip Kaydet’e bas. Ad 2–40 karakter olmalı ve herkese görünür.',
+  },
+  {
+    keys: ['gizle', 'görünmesin', 'gizlilik', 'sıralamada görünme'],
+    answer: 'Profilde "Beni sıralamada gösterme" seçeneğini açarsan liderlik tablosunda görünmezsin. Bildirimlerin haritada kalır.',
+  },
+  {
+    keys: ['rol', 'gözlemci', 'aktivist'],
+    answer: 'Gözlemci kirlilik bildirir, Aktivist temizliklere katılır. Profilde ikisini birden açabilirsin; en az bir rol açık kalmalı.',
+  },
+  {
+    keys: ['sohbet', 'mesaj', 'chat'],
+    answer: 'Her bildirimin altında bir sohbet bölümü var. Temizliği planlamak için diğer gönüllülerle orada yazışabilirsin (giriş yapmış olman gerekir).',
+  },
+  {
+    keys: ['ben de gördüm', 'destekle', 'destek'],
+    answer: 'Bir bildirimde "Ben de gördüm"e basarak onu destekleyebilirsin. Destek sayısı arttıkça sorun daha öncelikli görünür. Kendi bildirimini destekleyemezsin.',
+  },
+  {
+    keys: ['takip kodu', 'durum', 'ne aşamada'],
+    answer: 'Her bildirimin bir takip kodu ve geçmişi vardır: Alındı, Kabul edildi, Ekibe atandı, Çalışılıyor, Çözüldü gibi. Bildirime dokunup "Geçmiş" kısmından görebilirsin.',
+  },
+  {
+    keys: ['seviye atla', 'seviye nasıl', 'seviye artır'],
+    answer: 'Dünyam seviyesi sadece onaylanan katkılarla artar: 3 katkıda İyileşen Dünya, 7’de Dengeli Dünya, 15’te Sağlıklı Ekosistem. Mağazadan eşya almak seviyeyi değiştirmez.',
+  },
+  {
+    keys: ['world coin kazan', 'coin nasıl', 'coin kazan'],
+    answer: 'World Coins, onaylanan her katkıdan otomatik kazanılır. EcoPuan’dan ayrıdır ve sadece Dünyam mağazasında harcanır.',
+  },
+  {
+    keys: ['internet', 'çevrimdışı', 'offline', 'bağlantı'],
+    answer: 'Bildirim göndermek ve puanları görmek için internet gerekir. Dünyam son görülen haliyle çevrimdışı da açılır.',
+  },
+  {
+    keys: ['ücretli', 'para', 'ücret', 'bedava'],
+    answer: 'EcoMap’in kullanımı ücretsizdir. Puanlar ve World Coins gerçek parayla alınmaz, sadece katkılarla kazanılır.',
+  },
+  {
+    keys: ['hata', 'çalışmıyor', 'sorun bildir', 'destek al'],
+    answer: 'Bir şey çalışmıyorsa uygulamayı kapatıp aç ve internetini kontrol et. Bir bildirimde sorun varsa bildirimin altındaki "Bu bildirimle ilgili sorun bildir" bağlantısını kullanabilirsin.',
+  },
+  {
+    keys: ['mikroplastik'],
+    answer: 'Mikroplastikler 5 mm’den küçük plastik parçacıklarıdır; büyük plastiklerin parçalanmasıyla oluşur ve deniz canlılarından insanlara kadar ulaşabilir. Tek kullanımlık plastiği azaltmak en etkili önlemdir.',
+  },
+  {
+    keys: ['kompost', 'organik atık', 'yemek artığı'],
+    answer: 'Kompost için meyve-sebze kabukları, çay-kahve posası ve kuru yaprakları bir kutuda katmanlar halinde biriktir; ara sıra karıştır ve nemli tut. Et, süt ve yağlı yiyecekleri ekleme. Birkaç ayda verimli toprağa dönüşür.',
+  },
+  {
+    keys: ['elektronik atık', 'e-atık', 'telefon atık', 'ampul'],
+    answer: 'Eski telefon, şarj aleti, ampul gibi elektronik atıkları çöpe atma; elektronik mağazalarındaki ya da belediyelerdeki e-atık toplama noktalarına bırak.',
+  },
+  {
+    keys: ['yağ', 'kızartma yağı', 'atık yağ'],
+    answer: 'Kullanılmış kızartma yağını lavaboya dökme; şişede biriktirip atık yağ toplama noktalarına ver. 1 litre atık yağ binlerce litre suyu kirletebilir.',
+  },
+  {
+    keys: ['su tasarrufu', 'su israfı'],
+    answer: 'Diş fırçalarken musluğu kapat, kısa duş al, çamaşır ve bulaşık makinesini tam dolu çalıştır. Damlayan bir musluk yılda binlerce litre su israf eder.',
+  },
+  {
+    keys: ['karbon', 'iklim', 'küresel ısınma'],
+    answer: 'Karbon ayak izini azaltmak için yürü veya bisiklet kullan, toplu taşımayı tercih et, enerji tasarrufu yap ve tek kullanımlık ürünleri azalt. Eko-Ulaşım ile yürüyüşlerin puana da dönüşür.',
+  },
+  {
+    keys: ['hayvan', 'yaralı hayvan', 'kuş', 'kaplumbağa'],
+    answer: 'Yaralı ya da tehlikedeki bir yaban hayvanı görürsen ona dokunmadan 112’yi veya yerel doğa koruma birimini ara. Habitat tehdidini uygulamadan "Yaban hayatına tehdit" olarak bildirebilirsin.',
+  },
+  {
+    keys: ['merhaba', 'selam'],
+    answer: 'Merhaba! Ben EcoMap asistanıyım. Puanlar, ödüller, bildirim yapma, Dünyam ya da çevre hakkında ne sormak istersin?',
+  },
+  {
+    keys: ['teşekkür', 'sağol', 'sağ ol', 'eyvallah'],
+    answer: 'Rica ederim! Daha temiz bir çevre için yaptığın her katkı önemli.',
+  },
+  {
+    keys: ['kod', 'qr kod', 'kodu', 'kod aldım', 'kodu aldıktan', 'nerede kullan', 'nasıl kullan', 'okut', 'anlaşmalı'],
+    answer:
+      'QR kodu aldıktan sonra ödülün geçerli olduğu anlaşmalı noktaya git (ör. bisiklet kiralama, otopark, kafe) ve kodu görevliye göster ya da okut. Kod tek kullanımlıktır ve süresi dolmadan kullanmalısın. Kullanılmamış kodlarını EcoRewards ekranında "Kullanıma hazır kodlarım" bölümünde görebilirsin.',
+  },
+  {
     keys: ['nedir', 'ne işe', 'uygulama', 'earthcare', 'ecomap', 'amaç', 'ne yapar'],
     answer:
       'EARTHCARE / EcoMap, çevre kirliliğini fotoğrafla bildirip haritada takip ettiğin, temizliklere katılıp EcoPuan kazandığın ve katkılarınla kendi 3D dünyanı (Dünyam) temizlediğin bir uygulamadır.',
@@ -131,6 +288,9 @@ const norm = (s: string) =>
     .replace(/\s+/g, ' ')
     .trim();
 
+/** Question words that must not pull in a topic on their own. */
+const COMMON = new Set(['nasıl', 'neden', 'nered', 'nerey', 'hangi', 'yapıy', 'ediyo']);
+
 /** Best built-in answer for a question, or null when nothing fits. Matches whole phrases and,
  *  for single words, Turkish word stems (first 4+ letters), so "puanlarımı" finds "puan". */
 export function matchFaq(question: string): string | null {
@@ -140,11 +300,13 @@ export function matchFaq(question: string): string | null {
   for (const f of FAQ) {
     let score = 0;
     for (const k of f.keys) {
-      if (q.includes(k)) score += k.length * 2;
-      else if (!k.includes(' ')) {
-        const stem = k.slice(0, Math.max(4, Math.min(k.length, 5)));
-        if (words.some((w) => w.startsWith(stem) || (w.length >= 4 && k.startsWith(w)))) score += stem.length;
+      if (k.includes(' ')) {
+        if (q.includes(k)) score += k.length * 2;
+        continue;
       }
+      // single words: a question word must start with the key (or the key with a 4+ letter word)
+      if (words.some((w) => w === k || w.startsWith(k) || (w.length >= 6 && k.startsWith(w)))) score += k.length * 2;
+      else if (k.length >= 5 && !COMMON.has(k.slice(0, 5)) && words.some((w) => w.startsWith(k.slice(0, 5)))) score += 5;
     }
     if (score > 0 && (!best || score > best.score)) best = { score, answer: f.answer };
   }

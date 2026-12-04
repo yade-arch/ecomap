@@ -25,12 +25,8 @@ export function BrandMark({ size = 32 }: { size?: number }) {
         </LinearGradient>
       </Defs>
       <Circle cx={32} cy={32} r={29} fill={`url(#${id})`} />
-      <Path d="M7 38c6-4 12-4 18 0s12 4 18 0 10-3 14-1" stroke="#fff" strokeWidth={3.2} strokeLinecap="round" fill="none" opacity={0.95} />
-      <Path d="M10 46c5-3 10-3 15 0s10 3 15 0 9-3 13-1" stroke="#fff" strokeWidth={2.6} strokeLinecap="round" fill="none" opacity={0.7} />
-      <Path d="M20 24L32 15L44 24M20 24L44 24" stroke="#fff" strokeWidth={2.2} strokeLinecap="round" fill="none" opacity={0.9} />
-      <Circle cx={20} cy={24} r={4} fill="#fff" />
-      <Circle cx={32} cy={15} r={4} fill="#fff" />
-      <Circle cx={44} cy={24} r={4} fill="#fff" />
+      <Path d="M7 30c6-4 12-4 18 0s12 4 18 0 10-3 14-1" stroke="#fff" strokeWidth={3.2} strokeLinecap="round" fill="none" opacity={0.95} />
+      <Path d="M10 39c5-3 10-3 15 0s10 3 15 0 9-3 13-1" stroke="#fff" strokeWidth={2.6} strokeLinecap="round" fill="none" opacity={0.7} />
     </Svg>
   );
 }
