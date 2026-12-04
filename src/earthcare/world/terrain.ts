@@ -3,12 +3,31 @@
 // a beach on the camera side (+z) and pine-covered hills around it. Sea level is y = 0.
 import * as THREE from 'three';
 
-export const WORLD_SIZE = 240; // terrain is WORLD_SIZE x WORLD_SIZE, centred on the origin
-export const BAY_CENTER = new THREE.Vector3(0, 0, -6);
-export const ISLAND = { x: 36, z: -58 };
+// The cove is designed on a large "design" map and then squeezed into a small world: distances on the
+// ground shrink by MAP while fish, animals and other objects keep a size that is easy to see.
+/** world metres per design metre (smaller = smaller island) */
+export const MAP = 0.275;
+/** extra size factor for scenery (trees, houses, boats...), so it fits the small island */
+export const PROP = 0.6;
+export const DESIGN_CENTER = { x: 0, z: -6 };
+export const DESIGN_ISLAND = { x: 36, z: -58 };
+const DESIGN_RADIUS = 76;
+const DESIGN_SIZE = 240;
+
+export const WORLD_SIZE = DESIGN_SIZE * MAP; // terrain is WORLD_SIZE x WORLD_SIZE, centred on the origin
+export const BAY_CENTER = new THREE.Vector3(DESIGN_CENTER.x * MAP, 0, DESIGN_CENTER.z * MAP);
+export const ISLAND = { x: DESIGN_ISLAND.x * MAP, z: DESIGN_ISLAND.z * MAP };
 /** My World is drawn as a floating island: everything outside this radius (around BAY_CENTER) is cut away. */
-export const ISLAND_RADIUS = 76;
+export const ISLAND_RADIUS = DESIGN_RADIUS * MAP;
 export const insideIsland = (x: number, z: number, margin = 0) => Math.hypot(x - BAY_CENTER.x, z - BAY_CENTER.z) < ISLAND_RADIUS - margin;
+export const insideDesign = (x: number, z: number, margin = 0) => Math.hypot(x - DESIGN_CENTER.x, z - DESIGN_CENTER.z) < DESIGN_RADIUS - margin;
+
+/** Heights are squeezed too (hills a lot, the sea floor a little); the shoreline stays as designed. */
+export const worldHeight = (h: number) => (h > 1.5 ? 1.5 + (h - 1.5) * 0.35 : h < -1 ? -1 + (h + 1) * 0.6 : h);
+/** Moves a point from the design map into the world (in place). */
+export function toWorld(p: THREE.Vector3): THREE.Vector3 {
+  return p.set(p.x * MAP, worldHeight(p.y), p.z * MAP);
+}
 
 // ---------------------------------------------------------------------------------------------
 // Deterministic noise
@@ -71,8 +90,8 @@ export function rng(seed: number): () => number {
 // ---------------------------------------------------------------------------------------------
 /** "distance" from open water: < 1 is sea, > 1 is land */
 function seaDistance(x: number, z: number): number {
-  const dx = (x - BAY_CENTER.x) / 40;
-  const dz = (z - BAY_CENTER.z) / 36;
+  const dx = (x - DESIGN_CENTER.x) / 40;
+  const dz = (z - DESIGN_CENTER.z) / 36;
   const bay = Math.sqrt(dx * dx + dz * dz);
   // the channel to the open sea behind the bay, widening with distance
   const width = 22 + 0.55 * Math.max(0, -z - 18);
@@ -81,7 +100,7 @@ function seaDistance(x: number, z: number): number {
   return Math.min(bay, channel);
 }
 
-export function heightAt(x: number, z: number): number {
+export function designHeight(x: number, z: number): number {
   const d = seaDistance(x, z);
   const n = fbm(x * 0.03 + 3.1, z * 0.03 - 7.7);
   const n2 = fbm(x * 0.11 + 17, z * 0.11 - 9);
@@ -100,26 +119,31 @@ export function heightAt(x: number, z: number): number {
   let h = sea + (land - sea) * shore;
 
   // rocky headland / islet with the lighthouse
-  const ix = x - ISLAND.x;
-  const iz = z - ISLAND.z;
+  const ix = x - DESIGN_ISLAND.x;
+  const iz = z - DESIGN_ISLAND.z;
   const r2 = ix * ix + iz * iz;
   const island = -16 + 30 * Math.exp(-r2 / (2 * 11 * 11)) + (n2 - 0.5) * 3;
   h = Math.max(h, island);
   return h;
 }
 
-/** Walk from the bay centre in a direction until the ground reaches `level`. */
+/** Ground height at a world position. */
+export function heightAt(x: number, z: number): number {
+  return worldHeight(designHeight(x / MAP, z / MAP));
+}
+
+/** Walk from the bay centre in a direction until the ground reaches `level` (design map). */
 export function shorePoint(angle: number, level = 0.3): THREE.Vector3 {
   const dir = new THREE.Vector2(Math.sin(angle), Math.cos(angle));
   for (let s = 0; s < 120; s += 0.25) {
-    const x = BAY_CENTER.x + dir.x * s;
-    const z = BAY_CENTER.z + dir.y * s;
-    if (heightAt(x, z) >= level) return new THREE.Vector3(x, heightAt(x, z), z);
+    const x = DESIGN_CENTER.x + dir.x * s;
+    const z = DESIGN_CENTER.z + dir.y * s;
+    if (designHeight(x, z) >= level) return new THREE.Vector3(x, designHeight(x, z), z);
   }
-  return new THREE.Vector3(BAY_CENTER.x + dir.x * 40, 0, BAY_CENTER.z + dir.y * 40);
+  return new THREE.Vector3(DESIGN_CENTER.x + dir.x * 40, 0, DESIGN_CENTER.z + dir.y * 40);
 }
 
-/** Random points whose ground height is within [minH, maxH] (and pass an optional filter). */
+/** Random design-map points whose ground height is within [minH, maxH] (and pass an optional filter). */
 export function samplePoints(
   count: number,
   seed: number,
@@ -128,12 +152,12 @@ export function samplePoints(
   opts: { radius?: number; filter?: (x: number, z: number, h: number) => boolean } = {},
 ): THREE.Vector3[] {
   const rand = rng(seed);
-  const radius = opts.radius ?? WORLD_SIZE / 2 - 4;
+  const radius = opts.radius ?? DESIGN_SIZE / 2 - 4;
   const out: THREE.Vector3[] = [];
   for (let tries = 0; out.length < count && tries < count * 400; tries++) {
     const x = (rand() * 2 - 1) * radius;
     const z = (rand() * 2 - 1) * radius;
-    const h = heightAt(x, z);
+    const h = designHeight(x, z);
     if (h < minH || h > maxH) continue;
     if (opts.filter && !opts.filter(x, z, h)) continue;
     out.push(new THREE.Vector3(x, h, z));
@@ -175,15 +199,17 @@ export function buildTerrainGeometry(segments = 136): THREE.BufferGeometry {
     const z = pos.getZ(i);
     const h = pos.getY(i);
     const slope = 1 - normals.getY(i); // 0 flat .. 1 vertical
-    const v = fbm(x * 0.2, z * 0.2);
+    const dX = x / MAP;
+    const dZ = z / MAP;
+    const v = fbm(dX * 0.2, dZ * 0.2);
     if (h < -0.25) {
       // sea floor: muddy when dirty, pale sand when clean
       const depth = smooth(0, 9, -h);
       a.copy(MUD).lerp(SEABED_DEEP, depth * 0.5);
       b.copy(SEABED).lerp(SEABED_DEEP, depth);
       // sand ripples and darker gravel / rock patches on the sea floor
-      const ripple = 0.5 + 0.5 * Math.sin(x * 0.7 + Math.sin(z * 0.2) * 2.2 + z * 0.25);
-      const gravel = smooth(0.55, 0.75, fbm(x * 0.09 + 40, z * 0.09 - 12));
+      const ripple = 0.5 + 0.5 * Math.sin(dX * 0.7 + Math.sin(dZ * 0.2) * 2.2 + dZ * 0.25);
+      const gravel = smooth(0.55, 0.75, fbm(dX * 0.09 + 40, dZ * 0.09 - 12));
       b.multiplyScalar(0.9 + 0.14 * ripple).lerp(ROCK_DARK, gravel * 0.45);
       a.lerp(ROCK_DARK, gravel * 0.3);
     } else if (h < 1.25) {
@@ -194,7 +220,7 @@ export function buildTerrainGeometry(segments = 136): THREE.BufferGeometry {
       const grassMix = smooth(1.25, 2.2, h);
       a.copy(SAND_DIRTY).lerp(GRASS_DRY, grassMix);
       b.copy(SAND).lerp(v > 0.5 ? GRASS : GRASS_DARK, grassMix).lerp(GRASS_DARK, v * 0.3);
-      const rock = smooth(0.28, 0.5, slope) + smooth(13, 18, h) * 0.6;
+      const rock = smooth(0.38, 0.64, slope) + smooth(5.5, 7.3, h) * 0.6;
       if (rock > 0) {
         const rc = ROCK.clone().lerp(ROCK_DARK, v);
         a.lerp(rc, Math.min(1, rock));

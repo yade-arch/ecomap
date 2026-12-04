@@ -57,7 +57,6 @@ import {
   solarArrayGeometry,
   turbineBladesGeometry,
   turbineTowerGeometry,
-  waterfallGeometry,
   pebbleGeometry,
   starfishGeometry,
   urchinGeometry,
@@ -75,7 +74,7 @@ import {
   type World,
   writeInstance,
 } from './scene-utils';
-import { BAY_CENTER, buildTerrainGeometry, heightAt, insideIsland, ISLAND, ISLAND_RADIUS, rng, samplePoints, waterDepthAt } from './terrain';
+import { BAY_CENTER, buildTerrainGeometry, designHeight, heightAt, insideDesign, insideIsland, ISLAND, ISLAND_RADIUS, MAP, PROP, rng, samplePoints, toWorld, waterDepthAt } from './terrain';
 
 export interface WorldApi {
   pick: (nx: number, ny: number) => Thing | null;
@@ -137,7 +136,7 @@ function Atmosphere({ world }: { world: World }) {
 
 
 // ---------------------------------------------------------------------------------------------
-// Floating island: cut the world to a circle, rocky base under it, water pouring off the edge
+// Floating island: cut the world to a circle, rocky base under it
 // ---------------------------------------------------------------------------------------------
 function IslandClip() {
   const { gl } = useThree();
@@ -165,113 +164,6 @@ function IslandBase() {
   return <mesh geometry={geo} material={mat} raycast={() => null} />;
 }
 
-function Waterfall({ world }: { world: World }) {
-  const geo = useMemo(() => waterfallGeometry(ISLAND_RADIUS + 0.4, BAY_CENTER, heightAt), []);
-  const mat = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        uniforms: { uTime: { value: 0 }, uClarity: { value: 0 } },
-        vertexShader: /* glsl */ `
-          attribute float aEdge;
-          varying vec2 vUv;
-          varying float vEdge;
-          void main() {
-            vUv = uv;
-            vEdge = aEdge;
-            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-          }`,
-        fragmentShader: /* glsl */ `
-          uniform float uTime;
-          uniform float uClarity;
-          varying vec2 vUv;
-          varying float vEdge;
-          float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-          float noise(vec2 p) {
-            vec2 i = floor(p), f = fract(p);
-            f = f * f * (3.0 - 2.0 * f);
-            return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
-          }
-          void main() {
-            float u = vUv.x * 900.0;
-            float v = vUv.y;
-            float t = uTime;
-            // long vertical streaks sliding down at two speeds
-            float s1 = noise(vec2(u * 0.35, v * 6.0 - t * 2.4));
-            float s2 = noise(vec2(u * 0.9 + 13.0, v * 14.0 - t * 4.2));
-            float s3 = noise(vec2(u * 2.2 + 7.0, v * 30.0 - t * 7.0));
-            float streak = s1 * 0.5 + s2 * 0.32 + s3 * 0.18;
-            // white water: at the lip, in bright streaks, and spraying apart lower down
-            float foam = smoothstep(0.55, 0.85, streak) + smoothstep(0.12, 0.0, v) * 0.9 + smoothstep(0.45, 0.95, v) * 0.55;
-            vec3 deep = vec3(0.10, 0.46, 0.66);
-            vec3 mid = vec3(0.32, 0.72, 0.86);
-            vec3 white = vec3(0.96, 0.99, 1.0);
-            vec3 clean = mix(mix(deep, mid, streak), white, clamp(foam, 0.0, 1.0));
-            vec3 murky = mix(vec3(0.36, 0.38, 0.24), vec3(0.66, 0.64, 0.48), clamp(foam, 0.0, 1.0));
-            vec3 col = mix(murky, clean, uClarity);
-            // ragged bottom that breaks into mist, soft sides, thin gaps between strands
-            float bottom = 1.0 - smoothstep(0.5, 0.95, v + (s2 - 0.5) * 0.35);
-            float strands = mix(1.0, smoothstep(0.18, 0.5, streak), smoothstep(0.1, 0.6, v));
-            float alpha = bottom * strands * smoothstep(0.0, 1.0, vEdge) * (0.78 + 0.22 * foam);
-            if (alpha < 0.01) discard;
-            gl_FragColor = vec4(col, alpha);
-            #include <colorspace_fragment>
-          }`,
-        transparent: true,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-      }),
-    [],
-  );
-  // spray / mist around the foot and the lip of the fall
-  const dot = useDotTexture();
-  const mist = useMemo(() => {
-    const p = geo.attributes.position as THREE.BufferAttribute;
-    const rows = 33;
-    const seeds: number[] = [];
-    for (let c = 0; c < p.count / rows; c += 2) {
-      const top = c * rows;
-      const low = c * rows + Math.round(rows * 0.62);
-      seeds.push(p.getX(low), p.getY(low), p.getZ(low), p.getX(top), p.getY(top), p.getZ(top));
-    }
-    const n = 260;
-    const base = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) {
-      const pair = (i * 7) % Math.max(1, seeds.length / 6);
-      const atTop = i % 4 === 0;
-      const o = pair * 6 + (atTop ? 3 : 0);
-      base.set([seeds[o] ?? 0, seeds[o + 1] ?? 0, seeds[o + 2] ?? 0], i * 3);
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(base.slice(), 3));
-    return { g, base, n };
-  }, [geo]);
-  const mistMat = useMemo(
-    () => new THREE.PointsMaterial({ color: '#f4fbff', map: dot, size: 5, transparent: true, opacity: 0.55, depthWrite: false, sizeAttenuation: true }),
-    [dot],
-  );
-  useDispose(geo, mat, mist.g, mistMat);
-  useFrame(() => {
-    const t = world.shared.uTime.value;
-    mat.uniforms.uTime.value = t;
-    mat.uniforms.uClarity.value = world.cur.clarity;
-    mistMat.opacity = 0.2 + 0.4 * world.cur.clarity;
-    const pos = mist.g.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < mist.n; i++) {
-      const k = (t * 0.25 + i * 0.618) % 1; // life 0..1
-      const sx = Math.sin(i * 12.9) * 6;
-      const sz = Math.cos(i * 7.3) * 6 - 2;
-      pos.setXYZ(i, mist.base[i * 3] + sx * k, mist.base[i * 3 + 1] + (i % 4 === 0 ? 1.5 : -4) * k + Math.sin(i) * 2, mist.base[i * 3 + 2] + sz * k);
-    }
-    pos.needsUpdate = true;
-  });
-  return (
-    <group>
-      <mesh geometry={geo} material={mat} renderOrder={6} raycast={() => null} />
-      <points geometry={mist.g} material={mistMat} renderOrder={7} raycast={() => null} />
-    </group>
-  );
-}
-
 /** Soft round sprite for smoke / sparkles (DataTexture works on web and in expo-gl). */
 function useDotTexture() {
   const tex = useMemo(() => {
@@ -293,10 +185,10 @@ function useDotTexture() {
 /** A smoking factory on the coast: full at level 1, fading out as the bay gets clean. */
 function Industry({ world }: { world: World }) {
   const spot = useMemo(() => {
-    let best = { x: 30, z: 18, h: 2, score: -1 };
-    for (let x = 14; x <= 60; x += 2)
-      for (let z = -14; z <= 44; z += 2) {
-        if (!insideIsland(x, z, 16)) continue;
+    let best = { x: 30 * MAP, z: 18 * MAP, h: 2, score: -1 };
+    for (let x = 14 * MAP; x <= 60 * MAP; x += 2 * MAP)
+      for (let z = -14 * MAP; z <= 44 * MAP; z += 2 * MAP) {
+        if (!insideIsland(x, z, 16 * MAP)) continue;
         const h = heightAt(x, z);
         if (h < 1.6 || h > 9) continue;
         const slope = Math.abs(heightAt(x + 5, z) - heightAt(x - 5, z)) + Math.abs(heightAt(x, z + 4) - heightAt(x, z - 4));
@@ -315,7 +207,7 @@ function Industry({ world }: { world: World }) {
     return g;
   }, []);
   const smokeMat = useMemo(
-    () => new THREE.PointsMaterial({ color: '#5b5f63', map: dot, size: 3.2, transparent: true, opacity: 0.7, depthWrite: false, sizeAttenuation: true }),
+    () => new THREE.PointsMaterial({ color: '#5b5f63', map: dot, size: 1.3, transparent: true, opacity: 0.7, depthWrite: false, sizeAttenuation: true }),
     [dot],
   );
   useDispose(geo, mat, smokeGeo, smokeMat);
@@ -326,7 +218,7 @@ function Industry({ world }: { world: World }) {
     const f = Math.min(1, Math.max(0, (0.72 - world.cur.clarity) / 0.5));
     g.visible = f > 0.01;
     if (!g.visible) return;
-    g.scale.setScalar(easeOutBack(f));
+    g.scale.setScalar(0.4 * easeOutBack(f));
     smokeMat.opacity = 0.75 * f;
     const t = world.shared.uTime.value;
     const pos = smokeGeo.attributes.position as THREE.BufferAttribute;
@@ -349,10 +241,10 @@ function Industry({ world }: { world: World }) {
 function BareTrees({ world }: { world: World }) {
   const places = useMemo(() => {
     const r = rng(53);
-    return samplePoints(22, 54, 2.4, 14, { radius: 76, filter: (x, z) => insideIsland(x, z, 6) }).map((pos) => ({
-      pos: pos.setY(pos.y - 0.1),
+    return samplePoints(22, 54, 2.4, 14, { radius: 76, filter: (x, z) => insideDesign(x, z, 6) }).map((pos) => ({
+      pos: toWorld(pos.setY(pos.y - 0.1)),
       rotY: r() * 6.28,
-      scale: 0.9 + r() * 0.6,
+      scale: (0.55 + r() * 0.35) * PROP,
     }));
   }, []);
   const geo = useMemo(() => bareTreeGeometry(), []);
@@ -371,15 +263,16 @@ function EcoTech({ world }: { world: World }) {
     const flat: { x: number; z: number; h: number }[] = [];
     for (let x = -70; x <= 70; x += 3)
       for (let z = -76; z <= 64; z += 3) {
-        if (!insideIsland(x, z, 12)) continue;
-        const h = heightAt(x, z);
+        if (!insideDesign(x, z, 12)) continue;
+        const h = designHeight(x, z);
         if (x < -18 && h > left.h) left = { x, z, h };
-        if (x > 18 && z > -30 && h > right.h && Math.hypot(x - ISLAND.x, z - ISLAND.z) > 18) right = { x, z, h };
-        const slope = Math.abs(heightAt(x + 1.5, z) - heightAt(x - 1.5, z)) + Math.abs(heightAt(x, z + 1.5) - heightAt(x, z - 1.5));
+        if (x > 18 && z > -30 && h > right.h && Math.hypot(x * MAP - ISLAND.x, z * MAP - ISLAND.z) > 18 * MAP) right = { x, z, h };
+        const slope = Math.abs(designHeight(x + 1.5, z) - designHeight(x - 1.5, z)) + Math.abs(designHeight(x, z + 1.5) - designHeight(x, z - 1.5));
         if (h > 2.5 && h < 9 && slope < 0.6 && z > 10) flat.push({ x, z, h });
       }
     const solar = [flat[Math.floor(flat.length * 0.25)], flat[Math.floor(flat.length * 0.75)]].filter(Boolean);
-    return { turbines: [left, right], solar };
+    const place = (p: { x: number; z: number }) => ({ x: p.x * MAP, z: p.z * MAP, h: heightAt(p.x * MAP, p.z * MAP) });
+    return { turbines: [left, right].map(place), solar: solar.map(place) };
   }, []);
   const tower = useMemo(() => turbineTowerGeometry(), []);
   const blades = useMemo(() => turbineBladesGeometry(), []);
@@ -398,7 +291,7 @@ function EcoTech({ world }: { world: World }) {
       {spots.turbines.map((p, i) => {
         const yaw = Math.atan2(BAY_CENTER.x - p.x, BAY_CENTER.z - p.z);
         return (
-          <group key={`t${i}`} position={[p.x, p.h - 0.3, p.z]} rotation={[0, yaw, 0]} userData={{ thing: 'turbine' }}>
+          <group key={`t${i}`} position={[p.x, p.h - 0.3, p.z]} rotation={[0, yaw, 0]} scale={0.4} userData={{ thing: 'turbine' }}>
             <mesh geometry={tower} material={mat} />
             <mesh
               ref={(m) => {
@@ -412,7 +305,7 @@ function EcoTech({ world }: { world: World }) {
         );
       })}
       {spots.solar.map((p, i) => (
-        <mesh key={`s${i}`} geometry={solar} material={mat} position={[p.x, p.h, p.z]} rotation={[0, Math.atan2(BAY_CENTER.x - p.x, BAY_CENTER.z - p.z) + Math.PI, 0]} userData={{ thing: 'solar' }} />
+        <mesh key={`s${i}`} geometry={solar} material={mat} scale={0.4} position={[p.x, p.h, p.z]} rotation={[0, Math.atan2(BAY_CENTER.x - p.x, BAY_CENTER.z - p.z) + Math.PI, 0]} userData={{ thing: 'solar' }} />
       ))}
     </>
   );
@@ -444,8 +337,8 @@ function Water({ world, bright = false }: { world: World; bright?: boolean }) {
       const k = (v: number) => Math.sign(v) * Math.pow(Math.abs(v), 2.2) * 700;
       const x = k(p.getX(i) / 700);
       const z = k(p.getZ(i) / 700);
-      p.setXYZ(i, x, 0, z);
-      depth[i] = waterDepthAt(x, z);
+      p.setXYZ(i, x * MAP, 0, z * MAP);
+      depth[i] = waterDepthAt(x * MAP, z * MAP);
     }
     g.setAttribute('aDepth', new THREE.BufferAttribute(depth, 1));
     g.computeBoundingSphere();
@@ -459,11 +352,11 @@ function Water({ world, bright = false }: { world: World; bright?: boolean }) {
     u.uTime.value = time;
     const rv = world.reveal;
     if (rv.active) {
-      const radius = (time - rv.start) * 55;
+      const radius = (time - rv.start) * 55 * MAP;
       u.uClarityFrom.value = rv.from;
       u.uClarity.value = rv.to;
       u.uRevealR.value = radius;
-      if (radius > 240) rv.active = false;
+      if (radius > 240 * MAP) rv.active = false;
     } else {
       u.uClarityFrom.value = world.cur.clarity;
       u.uClarity.value = world.cur.clarity;
@@ -586,10 +479,10 @@ function Crabs({ world }: { world: World }) {
       const c = crabs[i];
       // walk a few steps one way, pause, walk back
       const walk = Math.sin(t * 0.5 + c.phase);
-      const off = Math.sign(walk) * Math.pow(Math.abs(walk), 0.6) * 1.6;
+      const off = Math.sign(walk) * Math.pow(Math.abs(walk), 0.6) * 0.5;
       _p.set(c.pos.x + Math.cos(c.rotY) * off, c.pos.y + 0.08, c.pos.z - Math.sin(c.rotY) * off);
       const jitter = Math.abs(Math.cos(t * 0.5 + c.phase)) > 0.2 ? Math.sin(t * 22 + i) * 0.03 : 0;
-      writeInstance(m, i, { pos: _p, rotY: c.rotY, scale: 1.1 }, grow(shown, i), jitter);
+      writeInstance(m, i, { pos: _p, rotY: c.rotY, scale: 1.1 * PROP }, grow(shown, i), jitter);
     }
     m.count = n;
     m.instanceMatrix.needsUpdate = true;
@@ -718,13 +611,13 @@ function Turtle({ world }: { world: World }) {
     g.visible = s > 0.01;
     if (!g.visible) return;
     const t = world.shared.uTime.value * 0.11;
-    const x = 2 + Math.sin(t) * 15;
-    const z = -12 + Math.sin(t * 2) * 8;
+    const x = (2 + Math.sin(t) * 15) * MAP;
+    const z = (-12 + Math.sin(t * 2) * 8) * MAP;
     const vx = Math.cos(t) * 15;
     const vz = Math.cos(t * 2) * 16;
     g.position.set(x, -2.1 + Math.sin(t * 5) * 0.35, z);
     g.rotation.set(Math.sin(t * 5) * 0.08, Math.atan2(vx, vz), Math.sin(t) * 0.12);
-    g.scale.setScalar(1.25 * easeOutBack(Math.min(1, s)));
+    g.scale.setScalar(0.85 * easeOutBack(Math.min(1, s)));
     const k = Math.sin(world.shared.uTime.value * 2.2);
     flippers.current.forEach((f, i) => {
       if (!f) return;
@@ -762,6 +655,9 @@ function Turtle({ world }: { world: World }) {
 // ---------------------------------------------------------------------------------------------
 // Harbour: pier, rowboat, moored fishing boats, the level-4 sailboat, lighthouse
 // ---------------------------------------------------------------------------------------------
+/** piers are shortened to suit the small bay */
+const PIER = 0.4;
+
 function Harbour({ world }: { world: World }) {
   const { pierStart, pierDir, moored } = layout();
   const pier = useMemo(() => pierGeometry(17), []);
@@ -774,9 +670,9 @@ function Harbour({ world }: { world: World }) {
   const sailRef = useRef<THREE.Mesh>(null);
   const boatRefs = useRef<(THREE.Mesh | null)[]>([]);
   const yaw = Math.atan2(pierDir.x, pierDir.z);
-  const start = useMemo(() => pierStart.clone().addScaledVector(pierDir, -3).setY(0), [pierStart, pierDir]);
+  const start = useMemo(() => pierStart.clone().addScaledVector(pierDir, -3 * PIER).setY(0), [pierStart, pierDir]);
   const rowBase = useMemo(
-    () => start.clone().addScaledVector(pierDir, 12).add(new THREE.Vector3(pierDir.z, 0, -pierDir.x).multiplyScalar(2.4)),
+    () => start.clone().addScaledVector(pierDir, 12 * PIER).add(new THREE.Vector3(pierDir.z, 0, -pierDir.x).multiplyScalar(1.2)),
     [start, pierDir],
   );
 
@@ -798,17 +694,17 @@ function Harbour({ world }: { world: World }) {
       s.visible = k > 0.01;
       if (s.visible) {
         const a = t * 0.035;
-        s.position.set(6 + Math.cos(a) * 16, 0.15 + Math.sin(t * 1.1) * 0.12, -36 + Math.sin(a) * 9);
+        s.position.set((6 + Math.cos(a) * 16) * MAP, 0.15 + Math.sin(t * 1.1) * 0.12, (-36 + Math.sin(a) * 9) * MAP);
         s.rotation.set(Math.sin(t * 0.9) * 0.03, Math.atan2(-Math.sin(a) * 16, Math.cos(a) * 9), 0.08 + Math.sin(t * 0.8) * 0.04);
-        s.scale.setScalar(easeOutBack(Math.min(1, k)));
+        s.scale.setScalar(0.45 * easeOutBack(Math.min(1, k)));
       }
     }
   });
 
   return (
     <>
-      <mesh geometry={pier} material={mat} position={start} rotation={[0, yaw, 0]} userData={{ thing: 'pier' }} />
-      <mesh ref={rowRef} geometry={row} material={mat} userData={{ thing: 'rowboat' }} />
+      <mesh geometry={pier} material={mat} position={start} rotation={[0, yaw, 0]} scale={PIER} userData={{ thing: 'pier' }} />
+      <mesh ref={rowRef} geometry={row} material={mat} scale={0.45} userData={{ thing: 'rowboat' }} />
       {fishing.map((g, i) => (
         <mesh
           key={i}
@@ -817,6 +713,7 @@ function Harbour({ world }: { world: World }) {
           }}
           geometry={g}
           material={mat}
+          scale={0.45}
           userData={{ thing: 'fishing_boat' }}
         />
       ))}
@@ -851,7 +748,7 @@ function Lighthouse({ world }: { world: World }) {
     if (beam.current) beam.current.rotation.y = world.shared.uTime.value * 0.6;
   });
   return (
-    <group position={pos} userData={{ thing: 'lighthouse' }}>
+    <group position={pos} scale={0.42} userData={{ thing: 'lighthouse' }}>
       <mesh geometry={geo} material={mat} scale={0.95} />
       <mesh ref={beam} geometry={beamGeo} material={beamMat} position={[0, 8.6, 0]} raycast={() => null} />
     </group>
@@ -886,7 +783,7 @@ function Clouds({ world }: { world: World }) {
       const m = refs.current[i];
       if (!m) return;
       const a = c.angle + t * c.speed;
-      m.position.set(Math.sin(a) * c.dist, c.y, Math.cos(a) * c.dist - 20);
+      m.position.set(Math.sin(a) * c.dist * 0.4, c.y * 0.4, (Math.cos(a) * c.dist - 20) * 0.4);
       m.rotation.y = -a;
     });
   });
@@ -900,7 +797,7 @@ function Clouds({ world }: { world: World }) {
           }}
           geometry={c.geo}
           material={mat}
-          scale={c.scale}
+          scale={c.scale * 0.3}
           raycast={() => null}
         />
       ))}
@@ -908,13 +805,14 @@ function Clouds({ world }: { world: World }) {
   );
 }
 
-const LEVEL_GULLS = [
+const DESIGN_GULLS = [
   { cx: -6, cz: -14, r: 16, y: 18, w: 0.16 },
   { cx: 18, cz: -40, r: 12, y: 24, w: -0.21 },
   { cx: -22, cz: 4, r: 20, y: 21, w: 0.13 },
   { cx: 30, cz: -18, r: 10, y: 27, w: 0.19 },
   { cx: 4, cz: -56, r: 14, y: 30, w: -0.15 },
 ];
+const LEVEL_GULLS = DESIGN_GULLS.map((g) => ({ cx: g.cx * MAP, cz: g.cz * MAP, r: g.r * MAP, y: g.y * 0.4, w: g.w }));
 
 /** A V of small birds crossing the sky now and then (once the air is clean enough). */
 function BirdFlock({ world }: { world: World }) {
@@ -931,7 +829,7 @@ function BirdFlock({ world }: { world: World }) {
     g.visible = world.cur.sky > 0.35;
     if (!g.visible) return;
     const cycle = (t * 6) % 520; // crosses every ~90 s
-    g.position.set(-260 + cycle, 42 + Math.sin(t * 0.3) * 3, -120 + cycle * 0.25);
+    g.position.set((-260 + cycle) * MAP, 15 + Math.sin(t * 0.3), (-120 + cycle * 0.25) * MAP);
     g.rotation.y = Math.atan2(1, 0.25);
     wings.current.forEach((w, i) => {
       if (w) w.rotation.z = (i % 2 ? -1 : 1) * Math.sin(t * 9 + Math.floor(i / 2) * 0.6) * 0.7;
@@ -940,7 +838,7 @@ function BirdFlock({ world }: { world: World }) {
   return (
     <group ref={group}>
       {birds.map((b, i) => (
-        <group key={i} position={[b.x, 0, b.z]} scale={0.9}>
+        <group key={i} position={[b.x * MAP, 0, b.z * MAP]} scale={0.32}>
           <mesh
             ref={(m) => {
               wings.current[i * 2] = m;
@@ -975,7 +873,7 @@ function Haze({ world }: { world: World }) {
     return g;
   }, [haze]);
   const mat = useMemo(
-    () => new THREE.PointsMaterial({ color: '#8f8656', size: 0.22, transparent: true, opacity: 0.7, depthWrite: false, sizeAttenuation: true }),
+    () => new THREE.PointsMaterial({ color: '#8f8656', size: 0.13, transparent: true, opacity: 0.7, depthWrite: false, sizeAttenuation: true }),
     [],
   );
   useDispose(geo, mat);
@@ -1010,7 +908,7 @@ function SunRays({ world }: { world: World }) {
           material={mat}
           position={[r.x, -0.1, r.z]}
           rotation={[0.18, r.rotY, 0.12]}
-          scale={[r.w, 1, 1]}
+          scale={[r.w * 0.45, 0.55, 1]}
           renderOrder={3}
           raycast={() => null}
         />
@@ -1028,7 +926,7 @@ function Sparkles({ world }: { world: World }) {
     for (let i = 0; i < count; i++) {
       const ang = rand() * Math.PI * 2;
       const d = Math.sqrt(rand()) * 38;
-      a.set([Math.sin(ang) * d, -6 + Math.cos(ang) * d * 0.85, rand(), 0.5 + rand()], i * 4);
+      a.set([Math.sin(ang) * d * MAP, (-6 + Math.cos(ang) * d * 0.85) * MAP, rand(), 0.5 + rand()], i * 4);
     }
     return a;
   }, []);
@@ -1052,7 +950,7 @@ function Sparkles({ world }: { world: World }) {
     return tex;
   }, []);
   const mat = useMemo(
-    () => new THREE.PointsMaterial({ color: '#fff7c2', map: dot, size: 0.9, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }),
+    () => new THREE.PointsMaterial({ color: '#fff7c2', map: dot, size: 0.5, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }),
     [dot],
   );
   useDispose(geo, mat, dot);
@@ -1070,7 +968,7 @@ function Sparkles({ world }: { world: World }) {
       const delay = seeds[i * 4 + 2] * 0.4;
       const speed = seeds[i * 4 + 3];
       const k = Math.max(0, life - delay);
-      pos.setXYZ(i, sx + Math.sin(k * 6 + i) * 0.4, k * 14 * speed, sz + Math.cos(k * 5 + i) * 0.4);
+      pos.setXYZ(i, sx + Math.sin(k * 6 + i) * 0.4, k * 5 * speed, sz + Math.cos(k * 5 + i) * 0.4);
     }
     pos.needsUpdate = true;
     mat.opacity = Math.min(1, world.burst * 1.6);
@@ -1259,7 +1157,6 @@ export function WorldScene({
       <Picker apiRef={apiRef} />
       <IslandClip />
       <IslandBase />
-      <Waterfall world={world} />
       <EcoTech world={world} />
       <Industry world={world} />
       <BareTrees world={world} />
@@ -1282,7 +1179,7 @@ export function WorldScene({
       <Decor world={world} items={items} />
       <Water world={world} bright={(items.dolphins ?? 0) > 0} />
       <Clouds world={world} />
-      <GullFlock shared={world.shared} paths={LEVEL_GULLS} shown={() => world.cur.gulls} />
+      <GullFlock shared={world.shared} size={0.75} paths={LEVEL_GULLS} shown={() => world.cur.gulls} />
       <BirdFlock world={world} />
       <Sparkles world={world} />
     </>

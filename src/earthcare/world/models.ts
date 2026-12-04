@@ -517,7 +517,8 @@ type HeightFn = (x: number, z: number) => number;
 /** Rocky underside of the floating island, its top edge following the terrain / sea level. */
 export function islandBaseGeometry(radius: number, center: THREE.Vector3, h: HeightFn): THREE.BufferGeometry {
   const seg = 128;
-  const ys = [0, -1.6, -7, -15, -26, -38, -52, -64];
+  const depth = radius / 76; // a smaller island also has a shallower rock under it
+  const ys = [0, -1.6, -7, -15, -26, -38, -52, -64].map((y, row) => (row < 2 ? y : y * depth));
   const rf = [1, 1, 1, 0.96, 0.86, 0.68, 0.46, 0.22];
   const ring = (a: number, row: number) => {
     const rx = Math.sin(a);
@@ -526,7 +527,7 @@ export function islandBaseGeometry(radius: number, center: THREE.Vector3, h: Hei
     // roughness only inwards: anything beyond the radius would be cut away by the clipping planes (holes)
     const jag = row >= 2 ? 1 - 0.05 * (0.5 + 0.5 * Math.sin(a * 7 + row * 1.7)) - 0.04 * (0.5 + 0.5 * Math.sin(a * 17 + row)) : 1;
     const r = radius * rf[row] * jag * 0.995;
-    const y = row === 0 ? top : row === 1 ? Math.min(top - 1.6, -1.2) : ys[row] + Math.sin(a * 5 + row) * 1.5;
+    const y = row === 0 ? top : row === 1 ? Math.min(top - 1.6, -1.2) : ys[row] + Math.sin(a * 5 + row) * 1.5 * depth;
     return { p: new THREE.Vector3(center.x + rx * r, y, center.z + rz * r), water: top < 0.2 };
   };
   const colors = (row: number, water: boolean) =>
@@ -539,7 +540,7 @@ export function islandBaseGeometry(radius: number, center: THREE.Vector3, h: Hei
     c.set(hex);
     col.push(c.r, c.g, c.b);
   };
-  const apex = new THREE.Vector3(center.x, -74, center.z);
+  const apex = new THREE.Vector3(center.x, -74 * depth, center.z);
   for (let i = 0; i < seg; i++) {
     const a0 = (i / seg) * Math.PI * 2;
     const a1 = ((i + 1) / seg) * Math.PI * 2;
@@ -561,58 +562,6 @@ export function islandBaseGeometry(radius: number, center: THREE.Vector3, h: Hei
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.computeVertexNormals();
-  return g;
-}
-
-/** Curtain of water pouring off the island wherever the rim is sea. uv.y = 0 at the top. */
-export function waterfallGeometry(radius: number, center: THREE.Vector3, h: HeightFn): THREE.BufferGeometry {
-  const seg = 256;
-  const rows = 32;
-  const pos: number[] = [];
-  const uv: number[] = [];
-  const edge: number[] = [];
-  const idx: number[] = [];
-  let run: number[] = []; // first vertex of each column in the current run
-  // 0 at the ends of a run (sides of the fall), 1 in the middle -> soft side edges
-  const closeRun = () => {
-    const n = run.length;
-    run.forEach((first, k) => {
-      const e = n > 1 ? Math.min(1, (Math.min(k, n - 1 - k) / (n - 1)) * 6) : 0;
-      for (let r = 0; r <= rows; r++) edge[first + r] = e;
-    });
-    run = [];
-  };
-  for (let i = 0; i <= seg; i++) {
-    const a = (i / seg) * Math.PI * 2;
-    const x = center.x + Math.sin(a) * radius;
-    const z = center.z + Math.cos(a) * radius;
-    // only the mouth of the bay (the open-sea side) pours over the edge
-    const water = h(x, z) < -0.3 && z - center.z < -radius * 0.6;
-    if (!water) {
-      closeRun();
-      continue;
-    }
-    const first = pos.length / 3;
-    for (let r = 0; r <= rows; r++) {
-      const t = r / rows;
-      // water shoots out over the lip, then falls in a ballistic curve
-      const out = 2.6 * Math.sin(Math.min(1, t * 3) * Math.PI * 0.5) + t * 3.5;
-      pos.push(x + Math.sin(a) * out, 0.05 - t * t * 30 - t * 26, z + Math.cos(a) * out);
-      uv.push(i / seg, t);
-      edge.push(0);
-    }
-    if (run.length > 0) {
-      const prev = run[run.length - 1];
-      for (let r = 0; r < rows; r++) idx.push(prev + r, first + r, first + r + 1, prev + r, first + r + 1, prev + r + 1);
-    }
-    run.push(first);
-  }
-  closeRun();
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setAttribute('aEdge', new THREE.Float32BufferAttribute(edge, 1));
-  g.setIndex(idx);
   return g;
 }
 

@@ -1,6 +1,8 @@
 // My World — shaders: water, sky dome, wind/current sway for plants, swimming fish, sun rays.
 import * as THREE from 'three';
 
+import { BAY_CENTER, MAP } from './terrain';
+
 export type U<T> = { value: T };
 
 // ---------------------------------------------------------------------------------------------
@@ -92,8 +94,8 @@ void main() {
   vec3 N = normalize(vNormalW + vec3(-dg.x, 0.0, -dg.y));
 
   // level-up: clean water spreads from the middle of the bay
-  float dist = length(vWorld.xz - vec2(0.0, -6.0));
-  float inside = 1.0 - smoothstep(uRevealR - 14.0, uRevealR, dist);
+  float dist = length(vWorld.xz - vec2(${BAY_CENTER.x.toFixed(2)}, ${BAY_CENTER.z.toFixed(2)}));
+  float inside = 1.0 - smoothstep(uRevealR - ${(14 * MAP).toFixed(2)}, uRevealR, dist);
   float clarity = mix(uClarityFrom, uClarity, inside);
 
   float cl = sqrt(clarity);

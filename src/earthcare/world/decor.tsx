@@ -26,6 +26,7 @@ import {
   urchinGeometry,
 } from './models';
 import { easeOutBack, grow, PALETTES, type Placement, useDispose, type World, writeInstance } from './scene-utils';
+import { MAP } from './terrain';
 
 const _p = new THREE.Vector3();
 const _c = new THREE.Color();
@@ -81,7 +82,7 @@ function Meadows({ world, count }: { world: World; count: number }) {
 const SHOP_FISH = ['#ff7b00', '#ffd60a', '#00b4d8', '#ef476f', '#06d6a0', '#9b5de5', '#f15bb5'];
 
 /** Animated fish school(s); also used by the preview. */
-function SchoolFish({ shared, schools, perSchool, shown, maxY = -0.45 }: { shared: SharedUniforms; schools: School[]; perSchool: number; shown: RefObject<number>; maxY?: number }) {
+function SchoolFish({ shared, schools, perSchool, shown, maxY = -0.45, fishScale = 0.85 }: { shared: SharedUniforms; schools: School[]; perSchool: number; shown: RefObject<number>; maxY?: number; fishScale?: number }) {
   const geo = useMemo(() => fishGeometry(), []);
   const mat = useMemo(() => fishMaterial(shared), [shared]);
   const ref = useRef<THREE.InstancedMesh>(null);
@@ -110,7 +111,7 @@ function SchoolFish({ shared, schools, perSchool, shown, maxY = -0.45 }: { share
       const vx = -Math.sin(a) * rx * s.w;
       const vz = (s.eight ? Math.cos(2 * a) : Math.cos(a)) * rz * s.w;
       _p.set(x, Math.min(s.y + f.dy + Math.sin(t + f.phase) * 0.2, maxY), z);
-      writeInstance(m, n, { pos: _p, rotY: Math.atan2(vx, vz), scale: 0.85 }, k);
+      writeInstance(m, n, { pos: _p, rotY: Math.atan2(vx, vz), scale: fishScale }, k);
       m.setColorAt(n, _c.set(SHOP_FISH[n % SHOP_FISH.length]));
       n++;
     }
@@ -184,7 +185,7 @@ function Arches({ count }: { count: number }) {
       if (!m) return;
       const k = grow(shown.current, i);
       m.visible = k > 0.01;
-      m.scale.set(1, Math.max(0.001, k), 1);
+      m.scale.set(0.4, 0.4 * Math.max(0.001, k), 0.4);
     });
   });
   return (
@@ -299,7 +300,7 @@ function SmallPier({ world, count }: { world: World; count: number }) {
     if (!g) return;
     const k = grow(shown.current, 0);
     g.visible = k > 0.01;
-    g.scale.set(1, Math.max(0.001, k), Math.max(0.001, k));
+    g.scale.set(0.4, 0.4 * Math.max(0.001, k), 0.4 * Math.max(0.001, k));
     const t = world.shared.uTime.value;
     if (boatRef.current) {
       boatRef.current.position.set(2.6, 0.05 + Math.sin(t * 1.25) * 0.08, 10);
@@ -333,7 +334,7 @@ interface GullPath {
 }
 
 /** Circling gulls; `shown` (fractional) decides how many are visible. */
-export function GullFlock({ shared, paths, shown }: { shared: SharedUniforms; paths: GullPath[]; shown: () => number }) {
+export function GullFlock({ shared, paths, shown, size = 1.6 }: { shared: SharedUniforms; paths: GullPath[]; shown: () => number; size?: number }) {
   const parts = useMemo(() => gullParts(), []);
   const mat = useMemo(() => new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), []);
   useDispose(parts.body, parts.wing, mat);
@@ -351,7 +352,7 @@ export function GullFlock({ shared, paths, shown }: { shared: SharedUniforms; pa
       const a = t * b.w + i * 1.7;
       g.position.set(b.cx + Math.cos(a) * b.r, b.y + Math.sin(t * 0.5 + i) * 1.2, b.cz + Math.sin(a) * b.r);
       g.rotation.set(0, Math.atan2(-Math.sin(a) * b.w, Math.cos(a) * b.w), Math.sign(b.w) * -0.25);
-      g.scale.setScalar(1.6 * s);
+      g.scale.setScalar(size * s);
       const flap = Math.sin(t * 7 + i) * (Math.sin(t * 0.7 + i) > 0 ? 0.6 : 0.12);
       const l = wings.current[i * 2];
       const r = wings.current[i * 2 + 1];
@@ -411,7 +412,7 @@ function Sailboats({ world, count }: { world: World; count: number }) {
       const a = t * s.w + i * 2;
       m.position.set(s.cx + Math.cos(a) * s.rx, 0.15 + Math.sin(t * 1.1 + i) * 0.12, s.cz + Math.sin(a) * s.rz);
       m.rotation.set(Math.sin(t * 0.9 + i) * 0.03, Math.atan2(-Math.sin(a) * s.rx * Math.sign(s.w), Math.cos(a) * s.rz * Math.sign(s.w)), 0.1 + Math.sin(t * 0.8 + i) * 0.05);
-      m.scale.setScalar(easeOutBack(Math.min(1, k)) * 1.1);
+      m.scale.setScalar(easeOutBack(Math.min(1, k)) * 0.45);
     });
   });
   return (
@@ -446,9 +447,9 @@ function FishingBoats({ world, count }: { world: World; count: number }) {
       const k = grow(shown.current, i);
       m.visible = k > 0.01;
       if (!m.visible) return;
-      m.position.set(b.pos.x + Math.sin(t * 0.07 + i) * 1.5, 0.08 + Math.sin(t * 1.2 + i * 2) * 0.1, b.pos.z + Math.cos(t * 0.05 + i) * 1.2);
+      m.position.set(b.pos.x + Math.sin(t * 0.07 + i) * 0.4, 0.08 + Math.sin(t * 1.2 + i * 2) * 0.1, b.pos.z + Math.cos(t * 0.05 + i) * 0.35);
       m.rotation.set(Math.sin(t * 0.9 + i) * 0.04, b.rotY + Math.sin(t * 0.15 + i) * 0.15, Math.sin(t * 1.2 + i * 2) * 0.06);
-      m.scale.setScalar(easeOutBack(Math.min(1, k)) * 1.1);
+      m.scale.setScalar(easeOutBack(Math.min(1, k)) * 0.45);
     });
   });
   return (
@@ -469,17 +470,18 @@ function FishingBoats({ world, count }: { world: World; count: number }) {
 }
 
 // The dolphin family brings big pods to the whole bay (open water only, see terrain map).
-const DOLPHIN_PODS = [
+const DESIGN_PODS = [
   { center: new THREE.Vector3(-4, 0, -48), radius: 16, flatten: 0.6, count: 4, spacing: 0.55, offset: 0 },
   { center: new THREE.Vector3(-8, 0, -6), radius: 14, flatten: 0.7, count: 3, spacing: 0.6, offset: 2.1 },
   { center: new THREE.Vector3(2, 0, -66), radius: 10, flatten: 0.5, count: 2, spacing: 0.8, offset: 4.2 },
 ];
+const DOLPHIN_PODS = DESIGN_PODS.map((p) => ({ ...p, center: p.center.clone().multiplyScalar(MAP), radius: p.radius * MAP }));
 
 function DolphinPods({ world }: { world: World }) {
   return (
     <>
       {DOLPHIN_PODS.map((p, i) => (
-        <Dolphins key={i} shared={world.shared} center={p.center} radius={p.radius} flatten={p.flatten} count={p.count} spacing={p.spacing} offset={p.offset} scale={2.1} leapHeight={5} depth={1.3} />
+        <Dolphins key={i} shared={world.shared} center={p.center} radius={p.radius} flatten={p.flatten} count={p.count} spacing={p.spacing} offset={p.offset} scale={0.85} leapHeight={2} depth={0.7} />
       ))}
     </>
   );
@@ -495,7 +497,7 @@ export function Decor({ world, items }: { world: World; items: OwnedItems }) {
   return (
     <>
       <Meadows world={world} count={n('seagrass_meadow')} />
-      <SchoolFish shared={world.shared} schools={shop.schools} perSchool={14} shown={fishShown} />
+      <SchoolFish shared={world.shared} schools={shop.schools} perSchool={14} shown={fishShown} fishScale={0.8} />
       <Kelp world={world} count={n('sea_plants')} />
       <Reefs count={n('reef_habitat')} />
       <Arches count={n('rock_formation')} />
@@ -504,7 +506,7 @@ export function Decor({ world, items }: { world: World; items: OwnedItems }) {
       <Flowers world={world} count={n('coastal_plants')} />
       <SmallPier world={world} count={n('small_pier')} />
       <ShoreRocks count={n('rocky_shore')} />
-      <GullFlock shared={world.shared} paths={gullPaths} shown={() => gullsShown.current * 3} />
+      <GullFlock shared={world.shared} size={0.75} paths={gullPaths} shown={() => gullsShown.current * 3} />
       <Sailboats world={world} count={n('sailboat')} />
       <FishingBoats world={world} count={n('small_boat')} />
     </>

@@ -12,9 +12,9 @@ export interface CameraRig {
   lastInput: number;
 }
 
-export const CAMERA_HOME = { theta: -0.55, phi: 1.12, radius: 156, target: new THREE.Vector3(0, -8, -6) };
-export const CAMERA_SHOWCASE = { theta: -0.3, phi: 1.1, radius: 140, target: new THREE.Vector3(0, -6, -8) };
-export const CAMERA_LIMITS = { phiMin: 0.3, phiMax: 1.55, rMin: 40, rMax: 330 };
+export const CAMERA_HOME = { theta: -0.55, phi: 1.12, radius: 47, target: new THREE.Vector3(0, -3, -1.5) };
+export const CAMERA_SHOWCASE = { theta: -0.3, phi: 1.1, radius: 42, target: new THREE.Vector3(0, -2.5, -2) };
+export const CAMERA_LIMITS = { phiMin: 0.3, phiMax: 1.55, rMin: 12, rMax: 100 };
 
 export function createRig(): CameraRig {
   return {
@@ -40,7 +40,7 @@ export function rigPosition(r: { theta: number; phi: number; radius: number; tar
 }
 
 /** Fly the camera to look at a point (e.g. an item that was just bought). */
-export function focusOn(rig: CameraRig, point: THREE.Vector3, radius = 60) {
+export function focusOn(rig: CameraRig, point: THREE.Vector3, radius = 19) {
   rig.goal.target.copy(point);
   rig.goal.radius = radius;
   rig.goal.phi = Math.min(rig.goal.phi, 1.2);

@@ -14,7 +14,7 @@ export function WorldPreview({ level, items, theme, height = 240 }: { level: Lev
   // lastInput = 0 -> the camera drifts around the island right away
   const [rig] = useState(() => {
     const r = createRig();
-    r.radius = r.goal.radius = 190;
+    r.radius = r.goal.radius = 58;
     r.lastInput = 0;
     return r;
   });
