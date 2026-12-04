@@ -49,6 +49,9 @@ import {
   crabGeometry,
   cupGeometry,
   fishingBoatGeometry,
+  bareTreeGeometry,
+  FACTORY_CHIMNEYS,
+  factoryGeometry,
   houseGeometry,
   islandBaseGeometry,
   solarArrayGeometry,
@@ -72,7 +75,7 @@ import {
   type World,
   writeInstance,
 } from './scene-utils';
-import { BAY_CENTER, buildTerrainGeometry, heightAt, insideIsland, ISLAND, ISLAND_RADIUS, rng, waterDepthAt } from './terrain';
+import { BAY_CENTER, buildTerrainGeometry, heightAt, insideIsland, ISLAND, ISLAND_RADIUS, rng, samplePoints, waterDepthAt } from './terrain';
 
 export interface WorldApi {
   pick: (nx: number, ny: number) => Thing | null;
@@ -169,19 +172,47 @@ function Waterfall({ world }: { world: World }) {
       new THREE.ShaderMaterial({
         uniforms: { uTime: { value: 0 }, uClarity: { value: 0 } },
         vertexShader: /* glsl */ `
+          attribute float aEdge;
           varying vec2 vUv;
-          void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+          varying float vEdge;
+          void main() {
+            vUv = uv;
+            vEdge = aEdge;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }`,
         fragmentShader: /* glsl */ `
           uniform float uTime;
           uniform float uClarity;
           varying vec2 vUv;
+          varying float vEdge;
+          float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+          float noise(vec2 p) {
+            vec2 i = floor(p), f = fract(p);
+            f = f * f * (3.0 - 2.0 * f);
+            return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+          }
           void main() {
-            float streak = 0.5 + 0.5 * sin(vUv.x * 260.0 + sin(vUv.x * 40.0) * 3.0);
-            float flow = 0.5 + 0.5 * sin(vUv.y * 22.0 - uTime * 7.0 + vUv.x * 30.0);
-            vec3 clean = mix(vec3(0.28, 0.72, 0.86), vec3(0.95, 0.99, 1.0), flow * 0.55 + streak * 0.25);
-            vec3 murky = mix(vec3(0.42, 0.45, 0.3), vec3(0.7, 0.7, 0.55), flow * 0.4);
+            float u = vUv.x * 900.0;
+            float v = vUv.y;
+            float t = uTime;
+            // long vertical streaks sliding down at two speeds
+            float s1 = noise(vec2(u * 0.35, v * 6.0 - t * 2.4));
+            float s2 = noise(vec2(u * 0.9 + 13.0, v * 14.0 - t * 4.2));
+            float s3 = noise(vec2(u * 2.2 + 7.0, v * 30.0 - t * 7.0));
+            float streak = s1 * 0.5 + s2 * 0.32 + s3 * 0.18;
+            // white water: at the lip, in bright streaks, and spraying apart lower down
+            float foam = smoothstep(0.55, 0.85, streak) + smoothstep(0.12, 0.0, v) * 0.9 + smoothstep(0.45, 0.95, v) * 0.55;
+            vec3 deep = vec3(0.10, 0.46, 0.66);
+            vec3 mid = vec3(0.32, 0.72, 0.86);
+            vec3 white = vec3(0.96, 0.99, 1.0);
+            vec3 clean = mix(mix(deep, mid, streak), white, clamp(foam, 0.0, 1.0));
+            vec3 murky = mix(vec3(0.36, 0.38, 0.24), vec3(0.66, 0.64, 0.48), clamp(foam, 0.0, 1.0));
             vec3 col = mix(murky, clean, uClarity);
-            float alpha = (1.0 - smoothstep(0.55, 1.0, vUv.y)) * (0.65 + 0.35 * flow);
+            // ragged bottom that breaks into mist, soft sides, thin gaps between strands
+            float bottom = 1.0 - smoothstep(0.5, 0.95, v + (s2 - 0.5) * 0.35);
+            float strands = mix(1.0, smoothstep(0.18, 0.5, streak), smoothstep(0.1, 0.6, v));
+            float alpha = bottom * strands * smoothstep(0.0, 1.0, vEdge) * (0.78 + 0.22 * foam);
+            if (alpha < 0.01) discard;
             gl_FragColor = vec4(col, alpha);
             #include <colorspace_fragment>
           }`,
@@ -191,12 +222,145 @@ function Waterfall({ world }: { world: World }) {
       }),
     [],
   );
-  useDispose(geo, mat);
+  // spray / mist around the foot and the lip of the fall
+  const dot = useDotTexture();
+  const mist = useMemo(() => {
+    const p = geo.attributes.position as THREE.BufferAttribute;
+    const rows = 33;
+    const seeds: number[] = [];
+    for (let c = 0; c < p.count / rows; c += 2) {
+      const top = c * rows;
+      const low = c * rows + Math.round(rows * 0.62);
+      seeds.push(p.getX(low), p.getY(low), p.getZ(low), p.getX(top), p.getY(top), p.getZ(top));
+    }
+    const n = 260;
+    const base = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const pair = (i * 7) % Math.max(1, seeds.length / 6);
+      const atTop = i % 4 === 0;
+      const o = pair * 6 + (atTop ? 3 : 0);
+      base.set([seeds[o] ?? 0, seeds[o + 1] ?? 0, seeds[o + 2] ?? 0], i * 3);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(base.slice(), 3));
+    return { g, base, n };
+  }, [geo]);
+  const mistMat = useMemo(
+    () => new THREE.PointsMaterial({ color: '#f4fbff', map: dot, size: 5, transparent: true, opacity: 0.55, depthWrite: false, sizeAttenuation: true }),
+    [dot],
+  );
+  useDispose(geo, mat, mist.g, mistMat);
   useFrame(() => {
-    mat.uniforms.uTime.value = world.shared.uTime.value;
+    const t = world.shared.uTime.value;
+    mat.uniforms.uTime.value = t;
     mat.uniforms.uClarity.value = world.cur.clarity;
+    mistMat.opacity = 0.2 + 0.4 * world.cur.clarity;
+    const pos = mist.g.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < mist.n; i++) {
+      const k = (t * 0.25 + i * 0.618) % 1; // life 0..1
+      const sx = Math.sin(i * 12.9) * 6;
+      const sz = Math.cos(i * 7.3) * 6 - 2;
+      pos.setXYZ(i, mist.base[i * 3] + sx * k, mist.base[i * 3 + 1] + (i % 4 === 0 ? 1.5 : -4) * k + Math.sin(i) * 2, mist.base[i * 3 + 2] + sz * k);
+    }
+    pos.needsUpdate = true;
   });
-  return <mesh geometry={geo} material={mat} renderOrder={6} raycast={() => null} />;
+  return (
+    <group>
+      <mesh geometry={geo} material={mat} renderOrder={6} raycast={() => null} />
+      <points geometry={mist.g} material={mistMat} renderOrder={7} raycast={() => null} />
+    </group>
+  );
+}
+
+/** Soft round sprite for smoke / sparkles (DataTexture works on web and in expo-gl). */
+function useDotTexture() {
+  const tex = useMemo(() => {
+    const n = 32;
+    const data = new Uint8Array(n * n * 4);
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++) {
+        const d = Math.hypot(x - n / 2 + 0.5, y - n / 2 + 0.5) / (n / 2);
+        data.set([255, 255, 255, Math.round(Math.max(0, 1 - d) ** 1.6 * 255)], (y * n + x) * 4);
+      }
+    const t = new THREE.DataTexture(data, n, n, THREE.RGBAFormat);
+    t.needsUpdate = true;
+    return t;
+  }, []);
+  useDispose(tex);
+  return tex;
+}
+
+/** A smoking factory on the coast: full at level 1, fading out as the bay gets clean. */
+function Industry({ world }: { world: World }) {
+  const spot = useMemo(() => {
+    let best = { x: 30, z: 18, h: 2, score: -1 };
+    for (let x = 14; x <= 60; x += 2)
+      for (let z = -14; z <= 44; z += 2) {
+        if (!insideIsland(x, z, 16)) continue;
+        const h = heightAt(x, z);
+        if (h < 1.6 || h > 9) continue;
+        const slope = Math.abs(heightAt(x + 5, z) - heightAt(x - 5, z)) + Math.abs(heightAt(x, z + 4) - heightAt(x, z - 4));
+        const score = 10 - slope - Math.abs(h - 3) * 0.3;
+        if (score > best.score) best = { x, z, h, score };
+      }
+    return best;
+  }, []);
+  const geo = useMemo(() => factoryGeometry(), []);
+  const mat = useMemo(() => new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), []);
+  const dot = useDotTexture();
+  const count = 150;
+  const smokeGeo = useMemo(() => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+    return g;
+  }, []);
+  const smokeMat = useMemo(
+    () => new THREE.PointsMaterial({ color: '#5b5f63', map: dot, size: 3.2, transparent: true, opacity: 0.7, depthWrite: false, sizeAttenuation: true }),
+    [dot],
+  );
+  useDispose(geo, mat, smokeGeo, smokeMat);
+  const group = useRef<THREE.Group>(null);
+  useFrame(() => {
+    const g = group.current;
+    if (!g) return;
+    const f = Math.min(1, Math.max(0, (0.72 - world.cur.clarity) / 0.5));
+    g.visible = f > 0.01;
+    if (!g.visible) return;
+    g.scale.setScalar(easeOutBack(f));
+    smokeMat.opacity = 0.75 * f;
+    const t = world.shared.uTime.value;
+    const pos = smokeGeo.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < count; i++) {
+      const [cx, cy, cz] = FACTORY_CHIMNEYS[i % 3];
+      const p = (t * 0.16 + i * 0.137) % 1;
+      pos.setXYZ(i, cx + p * 7 + Math.sin(i * 1.7 + t) * p * 1.6, cy + p * 16, cz + Math.cos(i * 2.3) * p * 2.5);
+    }
+    pos.needsUpdate = true;
+  });
+  return (
+    <group ref={group} position={[spot.x, spot.h - 0.4, spot.z]} rotation={[0, Math.atan2(BAY_CENTER.x - spot.x, BAY_CENTER.z - spot.z), 0]} userData={{ thing: 'factory' }}>
+      <mesh geometry={geo} material={mat} />
+      <points geometry={smokeGeo} material={smokeMat} frustumCulled={false} raycast={() => null} />
+    </group>
+  );
+}
+
+/** Leafless trees on the dry hills of a polluted world; they vanish as the forest recovers. */
+function BareTrees({ world }: { world: World }) {
+  const places = useMemo(() => {
+    const r = rng(53);
+    return samplePoints(22, 54, 2.4, 14, { radius: 76, filter: (x, z) => insideIsland(x, z, 6) }).map((pos) => ({
+      pos: pos.setY(pos.y - 0.1),
+      rotY: r() * 6.28,
+      scale: 0.9 + r() * 0.6,
+    }));
+  }, []);
+  const geo = useMemo(() => bareTreeGeometry(), []);
+  const mat = useMemo(() => new THREE.MeshLambertMaterial({ vertexColors: true }), []);
+  const ref = useRef<THREE.InstancedMesh>(null);
+  useDispose(geo, mat);
+  useGrowing(ref, places, () => places.length * Math.max(0, 1 - world.cur.greenery * 1.6));
+  return <instancedMesh ref={ref} args={[geo, mat, places.length]} userData={{ thing: 'bare_tree' }} frustumCulled={false} />;
 }
 
 /** Wind turbines on the hills and solar arrays near the village (a green-energy island). */
@@ -264,7 +428,12 @@ function Terrain({ world }: { world: World }) {
   return <mesh geometry={geo} material={mat} userData={{ thing: 'terrain' }} />;
 }
 
-function Water({ world }: { world: World }) {
+const LIGHT_DEEP = new THREE.Color('#2a9fd4');
+const LIGHT_SHALLOW = new THREE.Color('#86f2e6');
+
+/** bright: the dolphin family is in the bay -> the sea turns a touch lighter. */
+function Water({ world, bright = false }: { world: World; bright?: boolean }) {
+  const lift = useRef(0);
   const geo = useMemo(() => {
     const g = new THREE.PlaneGeometry(1400, 1400, 170, 170);
     g.rotateX(-Math.PI / 2);
@@ -305,8 +474,9 @@ function Water({ world }: { world: World }) {
     u.uSkyHorizon.value.copy(world.view.horizon);
     u.uSunDir.value.copy(world.view.sunDir);
     u.uSunColor.value.copy(world.view.sun);
-    u.uDeep.value.copy(world.pal.deep);
-    u.uShallow.value.copy(world.pal.shallow);
+    lift.current += ((bright ? 1 : 0) - lift.current) * 0.04;
+    u.uDeep.value.copy(world.pal.deep).lerp(LIGHT_DEEP, 0.35 * lift.current);
+    u.uShallow.value.copy(world.pal.shallow).lerp(LIGHT_SHALLOW, 0.3 * lift.current);
   });
   return <mesh geometry={geo} material={mat} renderOrder={5} userData={{ thing: 'sea' }} />;
 }
@@ -1091,6 +1261,8 @@ export function WorldScene({
       <IslandBase />
       <Waterfall world={world} />
       <EcoTech world={world} />
+      <Industry world={world} />
+      <BareTrees world={world} />
       <Terrain world={world} />
       <Village />
       <Rocks />
@@ -1108,7 +1280,7 @@ export function WorldScene({
       <Harbour world={world} />
       <Lighthouse world={world} />
       <Decor world={world} items={items} />
-      <Water world={world} />
+      <Water world={world} bright={(items.dolphins ?? 0) > 0} />
       <Clouds world={world} />
       <GullFlock shared={world.shared} paths={LEVEL_GULLS} shown={() => world.cur.gulls} />
       <BirdFlock world={world} />

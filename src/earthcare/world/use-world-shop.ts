@@ -73,6 +73,12 @@ function normalise(raw: Record<string, unknown>): ShopState {
   };
 }
 
+/** Buy one item with World Coins. Returns an error text for the user, or null on success. */
+export async function buyWorldItem(id: ItemId): Promise<string | null> {
+  const { error } = await supabase.rpc('buy_world_item', { p_item: id });
+  return error ? shopErrorText(error.message) : null;
+}
+
 export function useWorldShop(open: boolean, userId: string | null) {
   const [shop, setShop] = useState<ShopState>(OFFLINE);
   const [loading, setLoading] = useState(false);
@@ -108,8 +114,8 @@ export function useWorldShop(open: boolean, userId: string | null) {
   /** Returns an error text for the user, or null on success. */
   const buy = useCallback(
     async (id: ItemId): Promise<string | null> => {
-      const { error } = await supabase.rpc('buy_world_item', { p_item: id });
-      if (error) return shopErrorText(error.message);
+      const err = await buyWorldItem(id);
+      if (err) return err;
       try {
         setShop(await load());
       } catch {

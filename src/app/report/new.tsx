@@ -16,7 +16,7 @@ import { type PickedPhoto, pickPhoto, uploadPhoto } from '@/lib/photo';
 import type { Severity } from '@/lib/types';
 import { useAuth } from '@/providers/auth';
 import { Button, Chip, EmptyView, Field, LoadingView, Notice } from '@/ui/components';
-import { colors, font, radius, severityColor, spacing } from '@/ui/theme';
+import { colors, font, severityColor, spacing } from '@/ui/theme';
 
 // form = filling in, working = uploading/AI, severity = AI was unavailable so we ask the user, done = result.
 type Phase = 'form' | 'working' | 'severity' | 'done';
@@ -420,13 +420,13 @@ const styles = StyleSheet.create({
   content: { padding: spacing.lg, gap: spacing.md, flexGrow: 1 },
   title: { fontSize: font.title, fontWeight: '700', color: colors.text },
   intro: { fontSize: font.body, color: colors.textMuted, lineHeight: 22 },
-  preview: { width: '100%', aspectRatio: 4 / 3, borderRadius: radius.lg, backgroundColor: colors.surface },
+  preview: { width: '100%', aspectRatio: 4 / 3, borderRadius: 0, backgroundColor: colors.surface },
   location: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
     padding: spacing.md,
-    borderRadius: radius.md,
+    borderRadius: 0,
     backgroundColor: colors.surface,
   },
   locationText: { flex: 1, fontSize: font.body, color: colors.text },
@@ -439,7 +439,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
     padding: spacing.lg,
-    borderRadius: radius.lg,
+    borderRadius: 0,
     borderWidth: 2,
     backgroundColor: colors.background,
     minHeight: 72,
@@ -453,12 +453,12 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   extraPhotos: { flexDirection: 'row', gap: spacing.sm },
   extraSlot: { flex: 1, position: 'relative' },
-  extraPreview: { width: '100%', aspectRatio: 1, borderRadius: radius.md, backgroundColor: colors.surface },
-  removeBtn: { position: 'absolute', top: -8, right: -8, backgroundColor: colors.background, borderRadius: 11 },
+  extraPreview: { width: '100%', aspectRatio: 1, borderRadius: 0, backgroundColor: colors.surface },
+  removeBtn: { position: 'absolute', top: -8, right: -8, backgroundColor: colors.background, borderRadius: 0},
   extraAdd: {
     flex: 1,
     aspectRatio: 1,
-    borderRadius: radius.md,
+    borderRadius: 0,
     borderWidth: 1.5,
     borderStyle: 'dashed',
     borderColor: colors.border,

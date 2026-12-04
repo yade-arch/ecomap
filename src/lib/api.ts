@@ -198,7 +198,7 @@ export async function fetchAccess(): Promise<Access> {
 
 export async function updateProfile(
   userId: string,
-  changes: Partial<Pick<Profile, 'display_name' | 'city' | 'country' | 'preferred_language' | 'leaderboard_hidden'>>,
+  changes: Partial<Pick<Profile, 'display_name' | 'city' | 'country' | 'preferred_language' | 'leaderboard_hidden' | 'avatar_url'>>,
 ): Promise<void> {
   const { error } = await supabase.from('profiles').update(changes).eq('id', userId);
   fail(error);
@@ -429,5 +429,18 @@ export async function muniResolve(reportId: string, photoPath: string, note: str
 
 export async function muniVerify(reportId: string, approve: boolean, note: string | null): Promise<void> {
   const { error } = await supabase.rpc('muni_verify', { p_report_id: reportId, p_approve: approve, p_note: note });
+  fail(error);
+}
+
+/** Short "about me" text. Separate from the main profile query so the app keeps working before
+ *  the bio column exists (returns null then). */
+export async function fetchBio(userId: string): Promise<string | null> {
+  const { data, error } = await supabase.from('profiles').select('bio').eq('id', userId).maybeSingle();
+  if (error) return null;
+  return (data as { bio?: string | null } | null)?.bio ?? null;
+}
+
+export async function saveBio(userId: string, bio: string): Promise<void> {
+  const { error } = await supabase.from('profiles').update({ bio: bio.trim() || null } as never).eq('id', userId);
   fail(error);
 }

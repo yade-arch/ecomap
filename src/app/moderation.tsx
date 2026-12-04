@@ -14,7 +14,7 @@ import { publicPhotoUrl } from '@/lib/supabase';
 import type { CleanupSubmission, Report } from '@/lib/types';
 import { useAuth } from '@/providers/auth';
 import { Button, EmptyView, LoadingView, Notice, SectionTitle, SeverityBadge, StatusBadge } from '@/ui/components';
-import { colors, font, radius, spacing } from '@/ui/theme';
+import { colors, font, spacing } from '@/ui/theme';
 
 export default function ModerationScreen() {
   const { t, language } = useI18n();
@@ -209,7 +209,7 @@ const styles = StyleSheet.create({
   card: {
     padding: spacing.md,
     gap: spacing.sm,
-    borderRadius: radius.lg,
+    borderRadius: 0,
     backgroundColor: colors.background,
     borderWidth: 1,
     borderColor: colors.border,
@@ -217,8 +217,8 @@ const styles = StyleSheet.create({
   photos: { flexDirection: 'row', gap: spacing.sm },
   photoBox: { flex: 1, gap: spacing.xs },
   photoLabel: { fontSize: font.small, fontWeight: '700', color: colors.textMuted },
-  photo: { width: '100%', aspectRatio: 1, borderRadius: radius.md, backgroundColor: colors.surface },
-  photoWide: { width: '100%', aspectRatio: 16 / 9, borderRadius: radius.md, backgroundColor: colors.surface },
+  photo: { width: '100%', aspectRatio: 1, borderRadius: 0, backgroundColor: colors.surface },
+  photoWide: { width: '100%', aspectRatio: 16 / 9, borderRadius: 0, backgroundColor: colors.surface },
   badges: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
   body: { fontSize: font.body, color: colors.text, fontWeight: '600' },
   muted: { fontSize: font.small, color: colors.textMuted },

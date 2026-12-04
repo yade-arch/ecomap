@@ -11,7 +11,7 @@ import { fetchNotifications, markNotificationsRead } from '@/lib/api';
 import type { AppNotification } from '@/lib/types';
 import { useAuth } from '@/providers/auth';
 import { Button, EmptyView, LoadingView } from '@/ui/components';
-import { colors, font, radius, spacing } from '@/ui/theme';
+import { colors, font, spacing } from '@/ui/theme';
 
 export default function NotificationsScreen() {
   const { t, language } = useI18n();
@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
     padding: spacing.md,
-    borderRadius: radius.lg,
+    borderRadius: 0,
     backgroundColor: colors.background,
     borderWidth: 1,
     borderColor: colors.border,

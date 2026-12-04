@@ -19,6 +19,7 @@ import { type Coords, describePlace, getCurrentCoords, type Place } from '@/lib/
 import { type PickedPhoto, pickPhoto, uploadPhoto } from '@/lib/photo';
 import type { Severity } from '@/lib/types';
 import { useAuth } from '@/providers/auth';
+import { glassBg, paper } from '@/ui/mode';
 
 type Slot = 'before' | 'after';
 type Mci = ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -206,18 +207,12 @@ export default function ContributeScreen() {
               onPress={() => void pick('before')}
             />
             <View style={styles.aiChip}>
-              <Ionicons name="sparkles" size={15} color={ds.gradTo} />
-              <Text style={styles.aiChipText}>AI Analiz</Text>
+              <MaterialCommunityIcons name="robot-outline" size={18} color="#fff" />
+              <Text style={styles.aiChipTitle}>AI Analiz</Text>
+              <Text style={styles.aiChipText} numberOfLines={2}>
+                Gönderdiğinde fotoğraftaki kirlilik otomatik incelenir
+              </Text>
             </View>
-            <SoftCard style={styles.row}>
-              <View style={styles.rowIcon}>
-                <MaterialCommunityIcons name="robot-outline" size={22} color={ds.gradTo} />
-              </View>
-              <View style={styles.flex}>
-                <Text style={styles.rowTitle}>Yapay zekâ ile doğrulanır</Text>
-                <Text style={styles.rowSub}>Gönderdiğinde yapay zekâ fotoğrafta kirlilik olup olmadığını ve türünü kontrol eder.</Text>
-              </View>
-            </SoftCard>
           </>
         ) : null}
 
@@ -382,35 +377,37 @@ function Summary({ icon, text }: { icon: ComponentProps<typeof Ionicons>['name']
 const C = 26;
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  frame: { width: '100%', aspectRatio: 1.25, borderRadius: 24, overflow: 'hidden', backgroundColor: '#DDEFE8', ...softShadow },
+  frame: { width: '100%', aspectRatio: 1.25, borderRadius: 0, overflow: 'hidden', backgroundColor: '#DDEFE8', ...softShadow },
   framePlaceholder: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 8 },
   cameraCircle: { width: 64, height: 64, borderRadius: 32, backgroundColor: ds.gradTo, alignItems: 'center', justifyContent: 'center' },
   frameLabel: { fontSize: 16.5, fontWeight: '800', color: ds.ink, textAlign: 'center' },
   frameHint: { fontSize: 13, color: ds.sub, textAlign: 'center', lineHeight: 18 },
-  corner: { position: 'absolute', width: C, height: C, borderColor: '#fff' },
-  cTL: { top: 16, left: 16, borderTopWidth: 4, borderLeftWidth: 4, borderTopLeftRadius: 10 },
-  cTR: { top: 16, right: 16, borderTopWidth: 4, borderRightWidth: 4, borderTopRightRadius: 10 },
-  cBL: { bottom: 16, left: 16, borderBottomWidth: 4, borderLeftWidth: 4, borderBottomLeftRadius: 10 },
-  cBR: { bottom: 16, right: 16, borderBottomWidth: 4, borderRightWidth: 4, borderBottomRightRadius: 10 },
-  retake: { position: 'absolute', right: 14, top: 14, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
+  corner: { position: 'absolute', width: C, height: C, borderColor: ds.cardBorder },
+  cTL: { top: 16, left: 16, borderTopWidth: 4, borderLeftWidth: 4, borderTopLeftRadius: 0},
+  cTR: { top: 16, right: 16, borderTopWidth: 4, borderRightWidth: 4, borderTopRightRadius: 0},
+  cBL: { bottom: 16, left: 16, borderBottomWidth: 4, borderLeftWidth: 4, borderBottomLeftRadius: 0},
+  cBR: { bottom: 16, right: 16, borderBottomWidth: 4, borderRightWidth: 4, borderBottomRightRadius: 0},
+  retake: { position: 'absolute', right: 14, top: 14, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: glassBg(0.92), borderRadius: 0, paddingHorizontal: 10, paddingVertical: 5 },
   retakeText: { fontSize: 12, fontWeight: '700', color: ds.ink },
-  aiChip: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#fff', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7, marginTop: -30, borderWidth: 1, borderColor: ds.cardBorder, ...softShadow },
-  aiChipText: { fontWeight: '800', color: ds.gradTo, fontSize: 13.5 },
+  note: { color: ds.sub, fontSize: 13, textAlign: 'center' },
+  aiChip: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'center', maxWidth: '100%', backgroundColor: '#0E4F38', borderRadius: 0, paddingVertical: 8, paddingHorizontal: 14 },
+  aiChipTitle: { color: '#fff', fontWeight: '800', fontSize: 13.5 },
+  aiChipText: { flexShrink: 1, color: 'rgba(255,255,255,0.82)', fontSize: 12.5 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   rowInline: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  rowIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: '#E3F7E9', alignItems: 'center', justifyContent: 'center' },
+  rowIcon: { width: 44, height: 44, borderRadius: 0, backgroundColor: '#E3F7E9', alignItems: 'center', justifyContent: 'center' },
   rowTitle: { fontWeight: '800', color: ds.ink, fontSize: 15.5 },
   rowSub: { color: ds.sub, fontSize: 13, lineHeight: 18, marginTop: 2 },
   section: { fontSize: 17, fontWeight: '800', color: ds.ink },
   cats: { flexDirection: 'row', gap: 10 },
-  cat: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: 12, paddingHorizontal: 4, borderRadius: 18, backgroundColor: '#fff', borderWidth: 1.5, borderColor: ds.cardBorder },
+  cat: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: 12, paddingHorizontal: 4, borderRadius: 0, backgroundColor: paper, borderWidth: 1.5, borderColor: ds.cardBorder },
   catOn: { borderColor: ds.gradFrom, backgroundColor: '#ECFBF1' },
   catText: { fontSize: 12, fontWeight: '700', color: '#6B7F77', textAlign: 'center' },
   catTextOn: { color: ds.gradTo },
   thumbs: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  thumb: { flex: 1, aspectRatio: 1.3, borderRadius: 16 },
+  thumb: { flex: 1, aspectRatio: 1.3, borderRadius: 0},
   summary: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   summaryText: { flex: 1, color: ds.ink, fontSize: 14, fontWeight: '600' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
-  backBtn: { width: 58, height: 58, borderRadius: 29, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: ds.cardBorder, ...softShadow },
+  backBtn: { width: 58, height: 58, borderRadius: 29, backgroundColor: paper, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: ds.cardBorder, ...softShadow },
 });

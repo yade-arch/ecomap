@@ -132,3 +132,27 @@ export async function fetchCaptures(paths: string[]): Promise<Record<string, Cap
   for (const row of (data ?? []) as CaptureInfo[]) out[row.path] = row;
   return out;
 }
+
+/** Profile picture: from the gallery or the camera (unlike evidence photos), square-cropped. */
+export async function pickAvatar(fromCamera: boolean): Promise<PickedPhoto | null> {
+  const permission = fromCamera ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
+  if (!permission.granted) throw new ApiError('camera_denied');
+  const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.9, allowsEditing: true, aspect: [1, 1] };
+  const result = fromCamera ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
+  if (result.canceled || !result.assets?.[0]) return null;
+  const a = result.assets[0];
+  return { uri: a.uri, width: a.width, height: a.height } as PickedPhoto;
+}
+
+/** Resizes to 512 px and uploads into avatars/<user>/; returns the public URL. */
+export async function uploadAvatar(photo: PickedPhoto, userId: string): Promise<string> {
+  const context = ImageManipulator.manipulate(photo.uri);
+  context.resize(photo.width >= photo.height ? { width: 512 } : { height: 512 });
+  const rendered = await context.renderAsync();
+  const saved = await rendered.saveAsync({ compress: 0.85, format: SaveFormat.JPEG, base64: true });
+  if (!saved.base64) throw new ApiError('photo_missing');
+  const path = `${userId}/${Crypto.randomUUID()}.jpg`;
+  const { error } = await supabase.storage.from('avatars').upload(path, base64ToBytes(saved.base64).buffer as ArrayBuffer, { contentType: 'image/jpeg', upsert: false });
+  if (error) throw new ApiError('photo_missing');
+  return supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl;
+}

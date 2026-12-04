@@ -19,7 +19,7 @@ import {
 import type { Translate } from '@/i18n';
 import type { ReportStatus, Severity } from '@/lib/types';
 
-import { colors, font, radius, severityColor, spacing } from './theme';
+import { colors, font, severityColor, spacing } from './theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -187,7 +187,7 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
-    borderRadius: radius.md,
+    borderRadius: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -207,7 +207,7 @@ const styles = StyleSheet.create({
     minHeight: 48,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.md,
+    borderRadius: 0,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     fontSize: font.body,
@@ -217,7 +217,7 @@ const styles = StyleSheet.create({
   chip: {
     minHeight: 36,
     paddingHorizontal: spacing.lg,
-    borderRadius: radius.pill,
+    borderRadius: 0,
     backgroundColor: colors.background,
     borderWidth: 1,
     borderColor: colors.border,
@@ -226,9 +226,9 @@ const styles = StyleSheet.create({
   chipSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipLabel: { fontSize: font.small, fontWeight: '600', color: colors.text },
   chipLabelSelected: { color: colors.textOnPrimary },
-  badge: { paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radius.pill, alignSelf: 'flex-start' },
+  badge: { paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: 0, alignSelf: 'flex-start' },
   badgeLabel: { fontSize: 12, fontWeight: '700', color: '#FFFFFF' },
-  notice: { flexDirection: 'row', gap: spacing.sm, padding: spacing.md, borderRadius: radius.md, alignItems: 'flex-start' },
+  notice: { flexDirection: 'row', gap: spacing.sm, padding: spacing.md, borderRadius: 0, alignItems: 'flex-start' },
   noticeText: { flex: 1, fontSize: font.small, lineHeight: 19, fontWeight: '500' },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.md },
   muted: { fontSize: font.body, color: colors.textMuted },

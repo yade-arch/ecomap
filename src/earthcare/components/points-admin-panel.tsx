@@ -10,7 +10,7 @@ import { useAuth } from '@/providers/auth';
 
 import { markRedemptionUsed } from '../api';
 import { ecErrorText } from '../strings';
-import { cardShadow, ec, ecRadius, formatPoints } from '../theme';
+import { cardShadow, ec, formatPoints } from '../theme';
 import { useAdminCitizens, useAuditFeed } from '../use-admin-live';
 import { AuditList, CitizenRow, Forbidden, Loading, PointsEditor } from './admin';
 import { EcNotice, LiveBadge, PrimaryButton } from './ui';
@@ -184,7 +184,7 @@ const styles = StyleSheet.create({
   title: { fontWeight: '700', color: ec.ink, fontSize: 20 },
   muted: { fontWeight: '400', color: ec.muted, fontSize: 12.5 },
   kpis: { flexDirection: 'row', gap: 10 },
-  kpi: { flex: 1, backgroundColor: ec.card, borderRadius: ecRadius.md, padding: 12, borderWidth: 1, borderColor: ec.line, ...cardShadow },
+  kpi: { flex: 1, backgroundColor: ec.card, borderRadius: 0, padding: 12, borderWidth: 1, borderColor: ec.line, ...cardShadow },
   kpiValue: { fontWeight: '700', color: ec.header, fontSize: 20 },
   kpiLabel: { fontWeight: '400', color: ec.muted, fontSize: 11.5 },
   split: { flexDirection: 'row', gap: 16, alignItems: 'flex-start' },
@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     backgroundColor: ec.card,
-    borderRadius: ecRadius.md,
+    borderRadius: 0,
     paddingHorizontal: 12,
     borderWidth: 1,
     borderColor: ec.mintBorder,
@@ -204,7 +204,7 @@ const styles = StyleSheet.create({
   codeInput: {
     borderWidth: 1,
     borderColor: ec.mintBorder,
-    borderRadius: ecRadius.md,
+    borderRadius: 0,
     paddingHorizontal: 12,
     paddingVertical: 11,
     fontWeight: '600',
@@ -213,7 +213,7 @@ const styles = StyleSheet.create({
     backgroundColor: ec.white,
     letterSpacing: 1,
   },
-  panel: { gap: 10, backgroundColor: ec.card, borderRadius: ecRadius.lg, padding: 14, borderWidth: 1, borderColor: ec.line, ...cardShadow },
+  panel: { gap: 10, backgroundColor: ec.card, borderRadius: 0, padding: 14, borderWidth: 1, borderColor: ec.line, ...cardShadow },
   panelTitle: { fontWeight: '700', color: ec.ink, fontSize: 15 },
   codeRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
 });

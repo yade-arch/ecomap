@@ -18,8 +18,10 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { cardShadow, ec, ecRadius, ecSpace, formatPoints, MAX_CONTENT_WIDTH, rewardTints } from '../theme';
+import { cardShadow, ec, ecSpace, formatPoints, MAX_CONTENT_WIDTH, rewardTints } from '../theme';
 import { ds, GradientButton, softShadow, SoftBackground } from './design';
+import { BrandMark } from './logos';
+import { isDark, paper } from '@/ui/mode';
 
 export type IonName = ComponentProps<typeof Ionicons>['name'];
 
@@ -104,8 +106,11 @@ export function EcHeader({
   title,
   showBell = true,
   bellDot = false,
+  overlay = false,
 }: {
   variant: 'home' | 'sub';
+  /** transparent, white icons: sits on top of a photo */
+  overlay?: boolean;
   title?: string;
   showBell?: boolean;
   bellDot?: boolean;
@@ -116,15 +121,15 @@ export function EcHeader({
   // dark status-bar icons on the light header
   useFocusEffect(
     useCallback(() => {
-      setStatusBarStyle('dark');
-    }, []),
+      setStatusBarStyle(overlay || isDark ? 'light' : 'dark');
+    }, [overlay]),
   );
   return (
-    <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
+    <View style={[styles.header, overlay && styles.headerOverlay, { paddingTop: insets.top + 8 }]}>
       <View style={[styles.headerRow, { maxWidth: MAX_CONTENT_WIDTH }]}>
         {variant === 'home' ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Menü" onPress={() => setMenuOpen(true)} hitSlop={10} style={styles.headerBtn}>
-            <Ionicons name="menu" size={27} color={ds.ink} />
+            <Ionicons name="menu" size={27} color={overlay ? '#fff' : ds.ink} />
           </Pressable>
         ) : (
           <Pressable
@@ -143,13 +148,14 @@ export function EcHeader({
             </Text>
           ) : (
             <View style={styles.brandRow}>
-              <Text style={styles.brand}>EARTHCARE</Text>
+              <BrandMark size={30} />
+              <Text style={[styles.brand, overlay && styles.brandOverlay]}>EARTHCARE</Text>
             </View>
           )}
         </View>
         {showBell ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Bildirimler" onPress={() => router.push('/notifications')} hitSlop={10} style={styles.headerBtn}>
-            <Ionicons name="notifications-outline" size={25} color={ds.ink} />
+            <Ionicons name="notifications-outline" size={25} color={overlay ? '#fff' : ds.ink} />
             {bellDot ? <View style={styles.bellDot} /> : null}
           </Pressable>
         ) : (
@@ -351,9 +357,11 @@ const styles = StyleSheet.create({
   scrollContent: { width: '100%', alignSelf: 'center', padding: ecSpace.lg, paddingBottom: 32, gap: ecSpace.lg },
 
   header: { backgroundColor: ds.bgTop, paddingBottom: 10, paddingHorizontal: ecSpace.lg },
+  headerOverlay: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 5, backgroundColor: 'transparent' },
+  brandOverlay: { color: '#fff' },
   headerRow: { width: '100%', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8 },
   headerBtn: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
-  backBtn: { borderRadius: 21, backgroundColor: '#fff', ...softShadow },
+  backBtn: { borderRadius: 0, backgroundColor: paper, ...softShadow },
   headerCenter: { flex: 1, alignItems: 'center' },
   headerTitle: { fontWeight: '800', fontSize: 19, color: ds.ink },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -370,13 +378,13 @@ const styles = StyleSheet.create({
     borderColor: ds.bgTop,
   },
 
-  card: { backgroundColor: ec.card, borderRadius: 22, padding: ecSpace.lg, borderWidth: 1, borderColor: ds.cardBorder, ...softShadow },
+  card: { backgroundColor: ec.card, borderRadius: 0, padding: ecSpace.lg, borderWidth: 1, borderColor: ds.cardBorder, ...softShadow },
 
   balance: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    borderRadius: ecRadius.xl,
+    borderRadius: 0,
     paddingVertical: 18,
     paddingHorizontal: 18,
     borderWidth: 1,
@@ -404,7 +412,7 @@ const styles = StyleSheet.create({
   stat: {
     flex: 1,
     backgroundColor: ec.card,
-    borderRadius: ecRadius.md,
+    borderRadius: 0,
     paddingVertical: 10,
     paddingHorizontal: 10,
     borderWidth: 1,
@@ -417,7 +425,7 @@ const styles = StyleSheet.create({
 
   primary: {
     minHeight: 54,
-    borderRadius: ecRadius.md,
+    borderRadius: 0,
     backgroundColor: ec.green,
     flexDirection: 'row',
     alignItems: 'center',
@@ -434,17 +442,17 @@ const styles = StyleSheet.create({
   sectionAction: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   sectionActionText: { fontWeight: '500', color: ec.green, fontSize: 12.5 },
 
-  notice: { flexDirection: 'row', gap: 10, alignItems: 'center', padding: 12, borderRadius: ecRadius.md },
+  notice: { flexDirection: 'row', gap: 10, alignItems: 'center', padding: 12, borderRadius: 0},
   noticeText: { flex: 1, fontWeight: '500', fontSize: 13.5 },
 
   menuBackdrop: { flex: 1, backgroundColor: ec.overlay, flexDirection: 'row' },
   menuPanel: { width: 280, maxWidth: '82%', backgroundColor: ec.card, paddingHorizontal: 12, gap: 2 },
   menuHead: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 8, paddingBottom: 14 },
   menuTitle: { fontWeight: '800', fontSize: 20, color: ec.ink },
-  menuItem: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, paddingHorizontal: 8, borderRadius: ecRadius.md },
+  menuItem: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, paddingHorizontal: 8, borderRadius: 0},
   menuLabel: { fontWeight: '600', fontSize: 15, color: ec.ink },
 
-  live: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+  live: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 0},
   liveDot: { width: 8, height: 8, borderRadius: 4 },
   liveText: { fontWeight: '600', fontSize: 11.5 },
 });

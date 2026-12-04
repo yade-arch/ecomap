@@ -16,6 +16,7 @@ import { elementsFor, type Level, levelFor, type WorldState, worldFromTotal } fr
 
 export type WorldSource = 'server' | 'cache' | 'profile' | 'demo';
 
+let channelSeq = 0;
 const cacheKey = (uid: string) => `ec.world.${uid}`;
 const seenKey = (uid: string) => `ec.world.seen.${uid}`;
 
@@ -111,7 +112,7 @@ export function useMyWorld() {
         accept(userId, worldFromTotal((profile.reports_count ?? 0) + (profile.cleans_count ?? 0)), 'profile');
       });
     const channel = supabase
-      .channel(`my-world-${userId}`)
+      .channel(`my-world-${userId}-${++channelSeq}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'user_worlds', filter: `user_id=eq.${userId}` }, () => {
         fetchWorld()
           .then((next) => {

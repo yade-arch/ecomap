@@ -12,11 +12,14 @@ import { de } from './locales/de';
 import { en, type StringKey, type Strings } from './locales/en';
 import { es } from './locales/es';
 import { fr } from './locales/fr';
+import { ar } from './locales/ar';
+import { it } from './locales/it';
+import { ru } from './locales/ru';
 import { tr } from './locales/tr';
 
 export type { StringKey } from './locales/en';
 
-const DICTIONARIES: Record<Language, Partial<Strings>> = { tr, en, de, fr, es };
+const DICTIONARIES: Record<Language, Partial<Strings>> = { tr, en, de, fr, es, it, ru, ar };
 const STORAGE_KEY = 'ecomap.language';
 
 export const LANGUAGE_NAMES: Record<Language, string> = {
@@ -25,6 +28,9 @@ export const LANGUAGE_NAMES: Record<Language, string> = {
   de: 'Deutsch',
   fr: 'Français',
   es: 'Español',
+  it: 'Italiano',
+  ru: 'Русский',
+  ar: 'العربية',
 };
 
 export function isLanguage(value: unknown): value is Language {

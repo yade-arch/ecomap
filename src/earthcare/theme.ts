@@ -2,6 +2,8 @@
 // share the main app's greens, greys, borders and system font. Change colours in src/ui/theme.ts.
 import { Platform, type ViewStyle } from 'react-native';
 
+import { isDark } from '@/ui/mode';
+
 import { colors } from '@/ui/theme';
 
 export const ec = {
@@ -11,14 +13,14 @@ export const ec = {
   green: colors.primary, // primary buttons, active states
   greenBright: colors.cleaned, // leaf highlight, progress ring
   leaf: '#6EE7B7', // light leaf in logo / header decoration
-  mint: '#ECFDF5', // soft card background
+  mint: isDark ? '#173A2B' : '#ECFDF5', // soft card background
   mintBorder: '#A7F3D0',
   mintDeep: colors.primarySoft,
   // neutrals
   bg: colors.surface,
   card: colors.background,
   ink: colors.text, // titles
-  text: '#374151', // body
+  text: isDark ? '#C9D8D0' : '#374151', // body
   muted: colors.textMuted,
   line: colors.border,
   dashed: '#6EE7B7',

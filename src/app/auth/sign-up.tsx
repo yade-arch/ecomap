@@ -12,7 +12,7 @@ import { errorKey } from '@/lib/errors';
 import type { AppRole } from '@/lib/types';
 import { useAuth } from '@/providers/auth';
 import { Button, Chip, Field, Notice, SectionTitle } from '@/ui/components';
-import { colors, font, radius, spacing } from '@/ui/theme';
+import { colors, font, spacing } from '@/ui/theme';
 
 export default function SignUpScreen() {
   const { t } = useI18n();
@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
   card: {
     padding: spacing.md,
     gap: spacing.md,
-    borderRadius: radius.lg,
+    borderRadius: 0,
     backgroundColor: colors.surface,
   },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44 },
@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     padding: spacing.md,
-    borderRadius: radius.md,
+    borderRadius: 0,
     backgroundColor: colors.background,
     borderWidth: 1,
     borderColor: colors.border,

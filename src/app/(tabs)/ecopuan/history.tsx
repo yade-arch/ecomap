@@ -8,7 +8,7 @@ import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native'
 import { BalanceCard, Card, EcHeader, EcNotice, EcScroll, LiveBadge, PrimaryButton, SectionHeader } from '@/earthcare/components/ui';
 import { useEcPoints } from '@/earthcare/points-context';
 import { LEDGER_LABEL, OPERATION_LABEL, dateTime, relativeTime } from '@/earthcare/strings';
-import { cardShadow, ec, ecRadius, formatPoints } from '@/earthcare/theme';
+import { cardShadow, ec, formatPoints } from '@/earthcare/theme';
 import { useAuth } from '@/providers/auth';
 
 const BADGES = [
@@ -191,7 +191,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     backgroundColor: ec.card,
-    borderRadius: ecRadius.md,
+    borderRadius: 0,
     paddingVertical: 10,
     paddingHorizontal: 4,
     borderWidth: 1,
@@ -202,8 +202,8 @@ const styles = StyleSheet.create({
   badgeIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   badgeName: { fontWeight: '600', color: ec.ink, fontSize: 11, textAlign: 'center', marginTop: 4, minHeight: 28 },
   badgeMin: { fontWeight: '400', color: ec.muted, fontSize: 10 },
-  segment: { flexDirection: 'row', backgroundColor: ec.mint, borderRadius: 12, padding: 4 },
-  segBtn: { flex: 1, paddingVertical: 8, borderRadius: 9, alignItems: 'center' },
+  segment: { flexDirection: 'row', backgroundColor: ec.mint, borderRadius: 0, padding: 4 },
+  segBtn: { flex: 1, paddingVertical: 8, borderRadius: 0, alignItems: 'center' },
   segBtnOn: { backgroundColor: ec.white, ...cardShadow },
   segText: { fontWeight: '500', color: ec.muted, fontSize: 13 },
   segTextOn: { fontWeight: '600', color: ec.green },
@@ -213,7 +213,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     backgroundColor: ec.card,
-    borderRadius: ecRadius.md,
+    borderRadius: 0,
     padding: 12,
     borderWidth: 1,
     borderColor: ec.line,

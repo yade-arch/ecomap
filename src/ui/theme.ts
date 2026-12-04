@@ -1,15 +1,16 @@
 // One place for colours, spacing and type sizes so every screen looks the same.
 import type { Severity } from '@/lib/types';
+import { isDark } from '@/ui/mode';
 
 export const colors = {
   primary: '#059669',
   primaryDark: '#047857',
-  primarySoft: '#D1FAE5',
-  background: '#FFFFFF',
-  surface: '#F6F7F9',
-  border: '#E5E7EB',
-  text: '#111827',
-  textMuted: '#6B7280',
+  primarySoft: isDark ? '#173A2B' : '#D1FAE5',
+  background: isDark ? '#16231E' : '#FFFFFF',
+  surface: isDark ? '#0E1A16' : '#F6F7F9',
+  border: isDark ? '#26372F' : '#E5E7EB',
+  text: isDark ? '#E7F2EC' : '#111827',
+  textMuted: isDark ? '#9DB3A9' : '#6B7280',
   textOnPrimary: '#FFFFFF',
   danger: '#DC2626',
   dangerSoft: '#FEE2E2',

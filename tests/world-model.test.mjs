@@ -10,6 +10,7 @@ import {
   mix,
   nextLevelInfo,
   nextLevelText,
+  stageName,
   thingInfo,
   worldFromTotal,
 } from '../src/earthcare/world/model.ts';
@@ -18,7 +19,8 @@ test('level thresholds: 0-2 / 3-6 / 7-14 / 15+', () => {
   for (const [total, level] of [[0, 1], [2, 1], [3, 2], [6, 2], [7, 3], [14, 3], [15, 4], [120, 4]]) {
     assert.equal(levelFor(total), level, `${total} contributions -> level ${level}`);
   }
-  assert.equal(levelTitle(2), 'Seviye 2 — Temizlenmeye Başlayan Dünya');
+  assert.equal(levelTitle(2), 'Seviye 2 — İyileşen Dünya');
+  assert.equal(levelTitle(3), 'Seviye 3 — Dengeli Dünya');
   assert.equal(levelTitle(4), 'Seviye 4 — Sağlıklı Ekosistem');
 });
 
@@ -108,4 +110,10 @@ test('shop catalogue in the app matches the database migration exactly', async (
   assert.equal(ownedCount({ fish_school: 9 }, 'fish_school'), 3, 'never draws more than the limit');
   assert.equal(ownedCount({}, 'dolphins'), 0);
   assert.match(shopErrorText('insufficient_world_coins'), /World Coins/);
+});
+
+test('five visual stages: level 4 with 6+ items is the developed ecosystem', () => {
+  assert.equal(stageName(1, 20), 'Kirli Dünya');
+  assert.equal(stageName(4, 5), 'Sağlıklı Ekosistem');
+  assert.equal(stageName(4, 6), 'Gelişmiş Ekosistem');
 });

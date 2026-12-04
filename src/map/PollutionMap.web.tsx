@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { colors } from '@/ui/theme';
 
 import { INITIAL_REGION, type PollutionMapProps } from './types';
+import { isDark } from '@/ui/mode';
 
 const PIN_COLORS = {
   low: colors.low,
@@ -20,6 +21,8 @@ function buildHtml(): string {
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
+${isDark ? '  .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9); } .leaflet-container { background: #0E1A16; }' : ''}
+  .leaflet-container .leaflet-control-attribution { font-size: 8px; line-height: 1.2; padding: 0 4px; background: rgba(255,255,255,0.6); color: rgba(0,0,0,0.55); box-shadow: none; }
   html, body, #map { height: 100%; margin: 0; }
   .pin { width: 22px; height: 22px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 1px 5px rgba(0,0,0,.45); box-sizing: border-box; }
   .zone { width: 34px; height: 34px; border-radius: 50%; background: #F59E0B; border: 3px solid #fff; box-shadow: 0 1px 6px rgba(0,0,0,.45); box-sizing: border-box; color: #fff; font: 800 11px/28px system-ui, sans-serif; text-align: center; }
@@ -40,7 +43,8 @@ function buildHtml(): string {
 <script>
 if (window.L) {
   var COLORS = ${JSON.stringify(PIN_COLORS)};
-  var map = L.map('map', { zoomControl: true }).setView([${INITIAL_REGION.latitude}, ${INITIAL_REGION.longitude}], 6);
+  var map = L.map('map', { zoomControl: false }).setView([${INITIAL_REGION.latitude}, ${INITIAL_REGION.longitude}], 6);
+  map.attributionControl.setPrefix(false);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'
   }).addTo(map);

@@ -3,47 +3,86 @@
 // buttons, a percentage ring and a step indicator. Gradients are drawn with react-native-svg so
 // they look the same on web and on phones.
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import type { ComponentProps, ReactNode } from 'react';
 import { ActivityIndicator, Platform, Pressable, type StyleProp, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+
+import { glassBg, isDark, paper } from '@/ui/mode';
 
 import { useSvgId } from './logos';
 
 type IonName = ComponentProps<typeof Ionicons>['name'];
 
-export const ds = {
-  bgTop: '#E6F4F1',
-  bgMid: '#F4FAF8',
-  bgBottom: '#EDF7F1',
-  card: '#FFFFFF',
-  cardBorder: '#E3F0EA',
-  gradFrom: '#34C76F',
-  gradTo: '#0B8F5A',
-  ink: '#123326',
-  sub: '#557067',
-  track: '#E2EEE8',
-} as const;
+export const ds = isDark
+  ? {
+      bgTop: '#0E1A16',
+      bgMid: '#0E1A16',
+      bgBottom: '#0E1A16',
+      card: '#16231E',
+      cardBorder: '#26372F',
+      gradFrom: '#34C76F',
+      gradTo: '#0B8F5A',
+      ink: '#E7F2EC',
+      sub: '#9DB3A9',
+      track: '#24352D',
+    }
+  : {
+      bgTop: '#E6F4F1',
+      bgMid: '#E6F4F1',
+      bgBottom: '#E6F4F1',
+      card: '#FFFFFF',
+      cardBorder: '#E3F0EA',
+      gradFrom: '#34C76F',
+      gradTo: '#0B8F5A',
+      ink: '#123326',
+      sub: '#557067',
+      track: '#E2EEE8',
+    };
 
 export const softShadow: ViewStyle = Platform.select<ViewStyle>({
   web: { boxShadow: '0 6px 18px rgba(15, 80, 55, 0.10)' } as ViewStyle,
   default: { shadowColor: '#0f5037', shadowOpacity: 0.1, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
 })!;
 
-/** Full-screen airy background. */
+/** Full-screen background (reference board): sky, a few clouds and soft green hills at the bottom. */
 export function SoftBackground() {
-  const id = useSvgId('bg');
+  return <View style={[StyleSheet.absoluteFill, { backgroundColor: ds.bgMid }]} pointerEvents="none" />;
+}
+
+/** Sky with soft clouds and a glowing halo where the island floats ("Dünyam"). */
+export function SkyBackground() {
+  return <View style={[StyleSheet.absoluteFill, { backgroundColor: ds.bgMid }]} pointerEvents="none" />;
+}
+
+const AVATAR_COLORS = ['#159B65', '#1E88B8', '#E8833A', '#7C5CC4', '#C2185B', '#0B7A75'];
+
+/** Round avatar: the photo when there is one, otherwise initials on a colour from the name. */
+export function Avatar({ name, size = 44, uri }: { name: string; size?: number; uri?: string | null }) {
+  if (uri) return <Image source={{ uri }} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#E3EAE7' }} contentFit="cover" />;
+  const initials = name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0]?.toLocaleUpperCase('tr-TR') ?? '')
+    .join('');
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100">
-        <Defs>
-          <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={ds.bgTop} />
-            <Stop offset="0.45" stopColor={ds.bgMid} />
-            <Stop offset="1" stopColor={ds.bgBottom} />
-          </LinearGradient>
-        </Defs>
-        <Rect x="0" y="0" width="100" height="100" fill={`url(#${id})`} />
-      </Svg>
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: AVATAR_COLORS[h % AVATAR_COLORS.length], alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ color: '#fff', fontWeight: '800', fontSize: size * 0.38 }}>{initials || '?'}</Text>
+    </View>
+  );
+}
+
+/** Title row for a tab page (icon + title), below the safe area. */
+export function PageTitle({ icon, title, top }: { icon: IonName; title: string; top: number }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: top + 10, paddingHorizontal: 18, paddingBottom: 8 }}>
+      <Ionicons name={icon} size={24} color={ds.gradTo} />
+      <Text style={{ fontSize: 24, fontWeight: '900', color: '#0B4A5C' }} accessibilityRole="header">
+        {title}
+      </Text>
     </View>
   );
 }
@@ -96,8 +135,8 @@ export function GradientButton({
       accessibilityState={{ disabled: inactive, busy: !!loading }}
       disabled={inactive}
       onPress={onPress}
-      style={({ pressed }) => [styles.gradBtn, softShadow, { height, borderRadius: height / 2 }, inactive && { opacity: 0.55 }, pressed && { transform: [{ scale: 0.985 }] }, style]}>
-      <View style={[StyleSheet.absoluteFill, { borderRadius: height / 2, overflow: 'hidden' }]}>
+      style={({ pressed }) => [styles.gradBtn, softShadow, { height, borderRadius: 0}, inactive && { opacity: 0.55 }, pressed && { transform: [{ scale: 0.985 }] }, style]}>
+      <View style={[StyleSheet.absoluteFill, { borderRadius: 0, overflow: 'hidden' }]}>
         <Gradient radius={0} />
       </View>
       {loading ? (
@@ -124,7 +163,7 @@ export function TabGlyph({ name, focused, size = 24 }: { name: IonName; focused:
   if (!focused) return <Ionicons name={name} size={size} color="#6B7F77" />;
   return (
     <View style={[styles.tabActive, softShadow]}>
-      <View style={[StyleSheet.absoluteFill, { borderRadius: 25, overflow: 'hidden' }]}>
+      <View style={[StyleSheet.absoluteFill, { borderRadius: 0, overflow: 'hidden' }]}>
         <Gradient radius={0} />
       </View>
       <Ionicons name={name} size={size} color="#fff" />
@@ -177,7 +216,7 @@ export function Steps({ count, current, labels, light = false }: { count: number
         return (
           <View key={n} style={styles.stepCol}>
             <View style={styles.stepRow}>
-              {i > 0 ? <View style={[styles.stepLine, (done || now) && styles.stepLineOn, light && !(done || now) && { backgroundColor: 'rgba(255,255,255,0.35)' }]} /> : <View style={styles.stepPad} />}
+              {i > 0 ? <View style={[styles.stepLine, (done || now) && styles.stepLineOn, light && !(done || now) && { backgroundColor: glassBg(0.35) }]} /> : <View style={styles.stepPad} />}
               <View style={[styles.stepDot, done && styles.stepDone, now && styles.stepNow, !done && !now && (light ? styles.stepNextLight : styles.stepNext)]}>
                 {done ? (
                   <Ionicons name="checkmark" size={16} color="#fff" />
@@ -185,7 +224,7 @@ export function Steps({ count, current, labels, light = false }: { count: number
                   <Text style={[styles.stepNum, (now || done) && { color: '#fff' }, light && !now && { color: '#fff' }]}>{n}</Text>
                 )}
               </View>
-              {i < count - 1 ? <View style={[styles.stepLine, done && styles.stepLineOn, light && !done && { backgroundColor: 'rgba(255,255,255,0.35)' }]} /> : <View style={styles.stepPad} />}
+              {i < count - 1 ? <View style={[styles.stepLine, done && styles.stepLineOn, light && !done && { backgroundColor: glassBg(0.35) }]} /> : <View style={styles.stepPad} />}
             </View>
             {labels?.[i] ? <Text style={[styles.stepLabel, now && styles.stepLabelNow, light && { color: '#fff' }]}>{labels[i]}</Text> : null}
           </View>
@@ -197,13 +236,14 @@ export function Steps({ count, current, labels, light = false }: { count: number
 
 /** Round icon tile used on cards (soft tinted background). */
 export function IconTile({ children, bg, size = 52 }: { children: ReactNode; bg: string; size?: number }) {
-  return <View style={[styles.tile, { width: size, height: size, borderRadius: size * 0.32, backgroundColor: bg }]}>{children}</View>;
+  // dark mode: the pastel tile becomes a faint tint of the same colour
+  return <View style={[styles.tile, { width: size, height: size, borderRadius: 0, backgroundColor: isDark ? `${bg}26` : bg }]}>{children}</View>;
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: ds.card, borderRadius: 22, borderWidth: 1, borderColor: ds.cardBorder, padding: 16, ...softShadow },
+  card: { backgroundColor: ds.card, borderRadius: 0, borderWidth: 1, borderColor: ds.cardBorder, padding: 16, ...softShadow },
   gradBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, gap: 12, overflow: 'visible' },
-  gradIcon: { width: 34, height: 34, borderRadius: 11, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.75)', alignItems: 'center', justifyContent: 'center' },
+  gradIcon: { width: 34, height: 34, borderRadius: 0, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.75)', alignItems: 'center', justifyContent: 'center' },
   gradLabel: { color: '#fff', fontWeight: '800', fontSize: 17, flexShrink: 1 },
   gradChevron: { position: 'absolute', right: 18 },
   tabActive: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
@@ -212,13 +252,13 @@ const styles = StyleSheet.create({
   stepCol: { flex: 1, alignItems: 'center', gap: 6 },
   stepRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch' },
   stepPad: { flex: 1 },
-  stepLine: { flex: 1, height: 3, borderRadius: 2, backgroundColor: ds.track },
+  stepLine: { flex: 1, height: 3, borderRadius: 0, backgroundColor: ds.track },
   stepLineOn: { backgroundColor: ds.gradFrom },
   stepDot: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   stepDone: { backgroundColor: ds.gradFrom },
   stepNow: { backgroundColor: ds.gradTo, borderWidth: 3, borderColor: '#BFF0D2' },
-  stepNext: { backgroundColor: '#fff', borderWidth: 2, borderColor: '#C9DED5' },
-  stepNextLight: { backgroundColor: 'rgba(255,255,255,0.15)', borderWidth: 2, borderColor: 'rgba(255,255,255,0.55)' },
+  stepNext: { backgroundColor: paper, borderWidth: 2, borderColor: '#C9DED5' },
+  stepNextLight: { backgroundColor: glassBg(0.15), borderWidth: 2, borderColor: 'rgba(255,255,255,0.55)' },
   stepNum: { fontWeight: '800', color: '#7C948B', fontSize: 14 },
   stepLabel: { fontSize: 12, fontWeight: '600', color: ds.sub },
   stepLabelNow: { color: ds.gradTo, fontWeight: '800' },

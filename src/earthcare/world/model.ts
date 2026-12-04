@@ -24,8 +24,8 @@ export const LEVEL_AT: Record<Level, number> = { 1: 0, 2: 3, 3: 7, 4: 15 };
 
 export const LEVELS: Record<Level, { name: string; description: string }> = {
   1: { name: 'Kirli Dünya', description: 'Deniz bulanık, kıyıda ve suda atıklar var. Ağaçlar solgun, canlılar uzaklaşmış.' },
-  2: { name: 'Temizlenmeye Başlayan Dünya', description: 'Atıkların çoğu kalktı, su açılıyor ve dipte deniz çayırları filizleniyor.' },
-  3: { name: 'Canlanan Dünya', description: 'Koy turkuaza döndü. Balık sürüleri ve martılar geri geldi, orman gürleşti.' },
+  2: { name: 'İyileşen Dünya', description: 'Atıkların çoğu kalktı, su açılıyor ve dipte deniz çayırları filizleniyor.' },
+  3: { name: 'Dengeli Dünya', description: 'Koy turkuaza döndü. Balık sürüleri ve martılar geri geldi, orman gürleşti.' },
   4: { name: 'Sağlıklı Ekosistem', description: 'Kristal berraklığında bir koy: Caretta caretta, rengârenk balıklar ve açıkta bir yelkenli.' },
 };
 
@@ -34,6 +34,13 @@ export function levelFor(total: number): Level {
   if (total >= LEVEL_AT[3]) return 3;
   if (total >= LEVEL_AT[2]) return 2;
   return 1;
+}
+
+/** Level 4 with a well-developed world (6+ shop items) shows as the fifth stage. */
+export const DEVELOPED_AT_ITEMS = 6;
+
+export function stageName(level: Level, itemCount: number): string {
+  return level === 4 && itemCount >= DEVELOPED_AT_ITEMS ? 'Gelişmiş Ekosistem' : LEVELS[level].name;
 }
 
 export function levelTitle(level: Level): string {
@@ -168,6 +175,8 @@ export type Thing =
   | 'dolphin'
   | 'flowers'
   | 'turbine'
+  | 'factory'
+  | 'bare_tree'
   | 'solar';
 
 export interface ThingInfo {
@@ -288,6 +297,18 @@ export function thingInfo(thing: Thing, level: Level): ThingInfo {
         title: 'Afalina yunusu',
         role: 'Akdeniz’in en sevilen memelisi; sağlıklı balık stoklarının işaretidir.',
         status: 'Temiz koyunda oyun oynuyorlar.',
+      };
+    case 'factory':
+      return {
+        title: 'Kirletici fabrika',
+        role: 'Bacalarından çıkan duman havayı, atıkları da denizi kirletir.',
+        status: 'Onaylanan katkıların arttıkça yerini temiz enerjiye bırakır.',
+      };
+    case 'bare_tree':
+      return {
+        title: 'Kurumuş ağaç',
+        role: 'Kirli hava ve toprakta ağaçlar yapraklarını kaybeder.',
+        status: 'Koy temizlendikçe yerini yeşil çamlara bırakır.',
       };
     case 'turbine':
     case 'solar':

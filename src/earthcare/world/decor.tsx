@@ -8,7 +8,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { type RefObject, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 
-import { fishGeometry, gullParts, pierGeometry, pineGeometry, rockGeometry, rowboatGeometry, seagrassGeometry } from './geometry';
+import { blob, fishGeometry, gullParts, pierGeometry, pineGeometry, rockGeometry, rowboatGeometry, sculpt, seagrassGeometry } from './geometry';
 import { type ItemId, ownedCount, type OwnedItems } from './items';
 import { layout, type School } from './layout';
 import { createSharedUniforms, createSkyMaterial, fishMaterial, type SharedUniforms, vegetationMaterial } from './materials';
@@ -41,6 +41,9 @@ function useAppear(count: number) {
 }
 
 /** Instances grouped by slot; a slot grows in as a whole. */
+/** Shop items are drawn larger than life so a new purchase stands out on the island. */
+const DECOR_SCALE = 1.15;
+
 function useSlots(mesh: RefObject<THREE.InstancedMesh | null>, slots: Placement[][], shown: RefObject<number>) {
   const last = useRef(-1);
   useFrame(() => {
@@ -53,7 +56,7 @@ function useSlots(mesh: RefObject<THREE.InstancedMesh | null>, slots: Placement[
     slots.forEach((slot, si) => {
       const k = grow(s, si);
       if (k <= 0) return;
-      for (const p of slot) writeInstance(m, n++, p, k);
+      for (const p of slot) writeInstance(m, n++, p, k * DECOR_SCALE);
     });
     m.count = n;
     m.instanceMatrix.needsUpdate = true;
@@ -204,9 +207,9 @@ function Arches({ count }: { count: number }) {
 }
 
 /** A pod of dolphins swimming a loop offshore, leaping one after another. */
-export function Dolphins({ shared, center, radius = 18, count = 3, scale = 1 }: { shared: SharedUniforms; center: THREE.Vector3; radius?: number; count?: number; scale?: number }) {
+export function Dolphins({ shared, center, radius = 18, count = 3, scale = 1, leapHeight = 3.4, depth = 0.9, spacing = 0.5, flatten = 0.6, offset = 0 }: { shared: SharedUniforms; center: THREE.Vector3; radius?: number; count?: number; scale?: number; leapHeight?: number; depth?: number; spacing?: number; flatten?: number; offset?: number }) {
   const geo = useMemo(() => dolphinGeometry(), []);
-  const mat = useMemo(() => new THREE.MeshLambertMaterial({ vertexColors: true }), []);
+  const mat = useMemo(() => new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 60, specular: new THREE.Color('#5a6f80') }), []);
   useDispose(geo, mat);
   const refs = useRef<(THREE.Mesh | null)[]>([]);
   useFrame(() => {
@@ -214,14 +217,14 @@ export function Dolphins({ shared, center, radius = 18, count = 3, scale = 1 }: 
     for (let i = 0; i < count; i++) {
       const m = refs.current[i];
       if (!m) continue;
-      const a = t * 0.18 + i * 0.5;
+      const a = t * 0.18 + i * spacing + offset;
       const x = center.x + Math.cos(a) * radius;
-      const z = center.z + Math.sin(a) * radius * 0.6;
-      const heading = Math.atan2(-Math.sin(a) * radius, Math.cos(a) * radius * 0.6);
+      const z = center.z + Math.sin(a) * radius * flatten;
+      const heading = Math.atan2(-Math.sin(a) * radius, Math.cos(a) * radius * flatten);
       // every ~5 s each dolphin leaps out of the water
-      const p = (t * 0.2 + i * 0.31) % 1;
+      const p = (t * 0.2 + i * 0.31 + offset * 0.13) % 1;
       const leap = p < 0.22 ? Math.sin((p / 0.22) * Math.PI) : 0;
-      const y = -0.9 + leap * 3.4;
+      const y = -depth + leap * leapHeight;
       const pitch = p < 0.22 ? -Math.cos((p / 0.22) * Math.PI) * 0.75 : Math.sin(t * 2 + i) * 0.08;
       m.position.set(x, y + center.y, z);
       m.rotation.set(pitch, heading, 0, 'YXZ');
@@ -408,7 +411,7 @@ function Sailboats({ world, count }: { world: World; count: number }) {
       const a = t * s.w + i * 2;
       m.position.set(s.cx + Math.cos(a) * s.rx, 0.15 + Math.sin(t * 1.1 + i) * 0.12, s.cz + Math.sin(a) * s.rz);
       m.rotation.set(Math.sin(t * 0.9 + i) * 0.03, Math.atan2(-Math.sin(a) * s.rx * Math.sign(s.w), Math.cos(a) * s.rz * Math.sign(s.w)), 0.1 + Math.sin(t * 0.8 + i) * 0.05);
-      m.scale.setScalar(easeOutBack(Math.min(1, k)));
+      m.scale.setScalar(easeOutBack(Math.min(1, k)) * 1.1);
     });
   });
   return (
@@ -445,7 +448,7 @@ function FishingBoats({ world, count }: { world: World; count: number }) {
       if (!m.visible) return;
       m.position.set(b.pos.x + Math.sin(t * 0.07 + i) * 1.5, 0.08 + Math.sin(t * 1.2 + i * 2) * 0.1, b.pos.z + Math.cos(t * 0.05 + i) * 1.2);
       m.rotation.set(Math.sin(t * 0.9 + i) * 0.04, b.rotY + Math.sin(t * 0.15 + i) * 0.15, Math.sin(t * 1.2 + i * 2) * 0.06);
-      m.scale.setScalar(easeOutBack(Math.min(1, k)));
+      m.scale.setScalar(easeOutBack(Math.min(1, k)) * 1.1);
     });
   });
   return (
@@ -465,6 +468,23 @@ function FishingBoats({ world, count }: { world: World; count: number }) {
   );
 }
 
+// The dolphin family brings big pods to the whole bay (open water only, see terrain map).
+const DOLPHIN_PODS = [
+  { center: new THREE.Vector3(-4, 0, -48), radius: 16, flatten: 0.6, count: 4, spacing: 0.55, offset: 0 },
+  { center: new THREE.Vector3(-8, 0, -6), radius: 14, flatten: 0.7, count: 3, spacing: 0.6, offset: 2.1 },
+  { center: new THREE.Vector3(2, 0, -66), radius: 10, flatten: 0.5, count: 2, spacing: 0.8, offset: 4.2 },
+];
+
+function DolphinPods({ world }: { world: World }) {
+  return (
+    <>
+      {DOLPHIN_PODS.map((p, i) => (
+        <Dolphins key={i} shared={world.shared} center={p.center} radius={p.radius} flatten={p.flatten} count={p.count} spacing={p.spacing} offset={p.offset} scale={2.1} leapHeight={5} depth={1.3} />
+      ))}
+    </>
+  );
+}
+
 // ---------------------------------------------------------------------------------------------
 export function Decor({ world, items }: { world: World; items: OwnedItems }) {
   const shop = layout().shop;
@@ -472,7 +492,6 @@ export function Decor({ world, items }: { world: World; items: OwnedItems }) {
   const fishShown = useAppear(n('fish_school'));
   const gullsShown = useAppear(n('seagulls'));
   const gullPaths = useMemo(() => shop.gulls.flat(), [shop]);
-  const dolphinCenter = useMemo(() => new THREE.Vector3(0, 0, -40), []);
   return (
     <>
       <Meadows world={world} count={n('seagrass_meadow')} />
@@ -480,7 +499,7 @@ export function Decor({ world, items }: { world: World; items: OwnedItems }) {
       <Kelp world={world} count={n('sea_plants')} />
       <Reefs count={n('reef_habitat')} />
       <Arches count={n('rock_formation')} />
-      {n('dolphins') > 0 ? <Dolphins shared={world.shared} center={dolphinCenter} /> : null}
+      {n('dolphins') > 0 ? <DolphinPods world={world} /> : null}
       <Groves world={world} count={n('pine_grove')} />
       <Flowers world={world} count={n('coastal_plants')} />
       <SmallPier world={world} count={n('small_pier')} />
@@ -497,38 +516,194 @@ export function Decor({ world, items }: { world: World; items: OwnedItems }) {
 // ---------------------------------------------------------------------------------------------
 const PREVIEW_SCHOOL: School[] = [{ x: 0, z: 0, rx: 2.2, rz: 1.6, w: 0.9, y: 1.2, eight: false }];
 
+const PREVIEW_DOLPHIN_CENTER = new THREE.Vector3(0, 0.12, 0);
+
+/** Sand mound with a soft dome, a wet darker rim and a little ripple; top stays at y ≈ 0. */
+function previewSandGeometry(grass = false): THREE.BufferGeometry {
+  const prof = [
+    [0.001, 0.02], [0.9, 0.01], [1.8, -0.04], [2.6, -0.13], [3.2, -0.26], [3.55, -0.42], [3.75, -0.62], [3.7, -0.8], [3.4, -0.92], [0.001, -0.95],
+  ].map(([x, y]) => new THREE.Vector2(x, y));
+  const g = new THREE.LatheGeometry(prof, 72);
+  const p = g.attributes.position as THREE.BufferAttribute;
+  const col: number[] = [];
+  const light = new THREE.Color(grass ? '#8FCB6A' : '#F4E4BC');
+  const mid = new THREE.Color(grass ? '#5E9E45' : '#DCC08A');
+  const wet = new THREE.Color(grass ? '#7A5A3A' : '#A98A55');
+  const c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i);
+    const z = p.getZ(i);
+    let y = p.getY(i);
+    const r = Math.hypot(x, z);
+    if (y > -0.3) y += Math.sin(x * 2.3) * Math.cos(z * 2.1) * 0.025 * (r / 3.5); // ripples
+    p.setY(i, y);
+    if (y > -0.3) c.copy(light).lerp(mid, Math.pow(Math.min(1, r / 3.6), 2.2));
+    else c.copy(mid).lerp(wet, Math.min(1, (-0.3 - y) / 0.4));
+    const speck = 0.96 + 0.04 * Math.sin(x * 17.3 + z * 11.1);
+    col.push(c.r * speck, c.g * speck, c.b * speck);
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Sand material; underwater it gets moving light caustics. */
+function previewSandMaterial(shared: SharedUniforms, caustics: boolean) {
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  if (!caustics) return mat;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = shared.uTime;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vCaus;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCaus = (modelMatrix * vec4(transformed, 1.0)).xz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uTime;\nvarying vec2 vCaus;')
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+  vec2 cp = vCaus * 1.7;
+  float cs = 0.0;
+  for (int i = 0; i < 3; i++) {
+    float fi = float(i);
+    cp += vec2(sin(cp.y * 1.3 + uTime * 0.8 + fi), cos(cp.x * 1.1 - uTime * 0.7 + fi * 1.7));
+    cs += 0.1 / (abs(sin(cp.x) + sin(cp.y)) + 0.22);
+  }
+  cs = clamp(pow(cs * 0.55, 2.2) * 0.28, 0.0, 0.6);
+  diffuseColor.rgb += cs * vec3(0.75, 0.95, 1.0);`,
+      );
+  };
+  mat.customProgramCacheKey = () => 'preview-sand-caustics';
+  return mat;
+}
+
+/** Big inside-out sphere with a vertical gradient (sky or underwater). */
+function previewBackdrop(sea: boolean) {
+  const [top, mid, bottom] = sea ? ['#8EE0EE', '#2FA6C8', '#0A4F78'] : ['#7EC4EE', '#E4F4FB', '#CFE6D6'];
+  return new THREE.ShaderMaterial({
+    uniforms: { uTop: { value: new THREE.Color(top) }, uMid: { value: new THREE.Color(mid) }, uBottom: { value: new THREE.Color(bottom) } },
+    vertexShader: /* glsl */ `
+      varying float vY;
+      void main() { vY = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uTop; uniform vec3 uMid; uniform vec3 uBottom;
+      varying float vY;
+      void main() {
+        vec3 c = vY > 0.0 ? mix(uMid, uTop, smoothstep(0.0, 0.7, vY)) : mix(uMid, uBottom, smoothstep(0.0, 0.5, -vY));
+        gl_FragColor = vec4(c, 1.0);
+        #include <colorspace_fragment>
+      }`,
+    side: THREE.BackSide,
+    depthWrite: false,
+  });
+}
+
+/** Animated water surface: deep in the middle, lighter at the rim, moving glints. */
+function previewWaterMaterial(shared: SharedUniforms) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uTime: shared.uTime },
+    vertexShader: /* glsl */ `
+      varying vec2 vP;
+      void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      varying vec2 vP;
+      void main() {
+        float r = length(vP) / 4.7;
+        vec3 deep = vec3(0.05, 0.46, 0.68);
+        vec3 shallow = vec3(0.32, 0.84, 0.88);
+        vec3 c = mix(deep, shallow, smoothstep(0.2, 1.0, r));
+        float w = sin(vP.x * 3.1 + uTime * 1.3) * sin(vP.y * 2.7 - uTime * 1.1) + 0.5 * sin((vP.x + vP.y) * 5.3 + uTime * 2.0);
+        c += smoothstep(0.95, 1.4, w) * 0.35;
+        float foam = smoothstep(0.93, 0.99, r);
+        c = mix(c, vec3(0.95, 0.99, 1.0), foam * 0.85);
+        gl_FragColor = vec4(c, mix(0.68, 0.95, foam));
+        #include <colorspace_fragment>
+      }`,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+}
+
+function useBubbleTexture() {
+  const tex = useMemo(() => {
+    const n = 32;
+    const data = new Uint8Array(n * n * 4);
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++) {
+        const d = Math.hypot(x - n / 2 + 0.5, y - n / 2 + 0.5) / (n / 2);
+        const ring = Math.max(0, 1 - Math.abs(d - 0.8) * 6) + Math.max(0, 1 - Math.hypot(x - n * 0.38, y - n * 0.38) / (n * 0.12));
+        data.set([255, 255, 255, Math.round(Math.min(1, ring * 0.9 + (d < 0.8 ? 0.12 : 0)) * 255)], (y * n + x) * 4);
+      }
+    const t = new THREE.DataTexture(data, n, n, THREE.RGBAFormat);
+    t.needsUpdate = true;
+    return t;
+  }, []);
+  useDispose(tex);
+  return tex;
+}
+
+/** Rising bubbles for the underwater previews. */
+function Bubbles({ shared }: { shared: SharedUniforms }) {
+  const tex = useBubbleTexture();
+  const N = 36;
+  const seeds = useMemo(() => Array.from({ length: N }, (_, i) => ({ a: i * 2.39996, r: 0.6 + ((i * 37) % 23) / 10, sp: 0.35 + ((i * 13) % 7) / 14, ph: (i * 0.137) % 1 })), []);
+  const geo = useMemo(() => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
+    return g;
+  }, []);
+  const mat = useMemo(() => new THREE.PointsMaterial({ map: tex, size: 0.16, transparent: true, depthWrite: false, opacity: 0.85, sizeAttenuation: true }), [tex]);
+  useDispose(geo, mat);
+  useFrame(() => {
+    const t = shared.uTime.value;
+    const p = geo.attributes.position as THREE.BufferAttribute;
+    seeds.forEach((s, i) => {
+      const k = (t * s.sp * 0.25 + s.ph) % 1;
+      p.setXYZ(i, Math.sin(s.a) * s.r + Math.sin(t * 2 + i) * 0.05, k * 4.5, Math.cos(s.a) * s.r);
+    });
+    p.needsUpdate = true;
+  });
+  return <points geometry={geo} material={mat} renderOrder={9} />;
+}
+
 export function ItemPreview({ id }: { id: ItemId }) {
   const shared = useMemo(() => createSharedUniforms(), []);
   const one = useRef(1);
   const spin = useRef<THREE.Group>(null);
-  const sand = useMemo(() => new THREE.CylinderGeometry(3.4, 3.8, 0.5, 32), []);
-  const water = useMemo(() => new THREE.CylinderGeometry(4.6, 4.6, 0.2, 40), []);
-  const sandMat = useMemo(() => new THREE.MeshLambertMaterial({ color: '#e9d3a1' }), []);
-  const waterMat = useMemo(() => new THREE.MeshLambertMaterial({ color: '#38bdf8', transparent: true, opacity: 0.55 }), []);
-  useDispose(sand, water, sandMat, waterMat);
   const isSky = id === 'sky_sunset' || id === 'sky_morning';
-  const isSea = ['seagrass_meadow', 'fish_school', 'sea_plants', 'reef_habitat', 'dolphins'].includes(id);
+  const isSea = ['seagrass_meadow', 'fish_school', 'sea_plants', 'reef_habitat'].includes(id);
+  const onWater = ['small_boat', 'sailboat', 'small_pier', 'rock_formation', 'dolphins'].includes(id);
+  const grassy = ['pine_grove', 'coastal_plants'].includes(id);
+  const sand = useMemo(() => previewSandGeometry(grassy), [grassy]);
+  const sandMat = useMemo(() => previewSandMaterial(shared, isSea), [shared, isSea]);
+  const water = useMemo(() => new THREE.CircleGeometry(4.7, 72).rotateX(-Math.PI / 2), []);
+  const waterMat = useMemo(() => previewWaterMaterial(shared), [shared]);
+  const sky = useMemo(() => new THREE.SphereGeometry(60, 32, 16), []);
+  const skyMat = useMemo(() => previewBackdrop(isSea || onWater), [isSea, onWater]);
+  useDispose(sand, sandMat, water, waterMat, sky, skyMat);
   useFrame((_, dt) => {
     shared.uTime.value += Math.min(dt, 0.1);
     shared.uGreenery.value = 1;
-    if (spin.current) spin.current.rotation.y += Math.min(dt, 0.1) * 0.35;
+    if (spin.current) spin.current.rotation.y += Math.min(dt, 0.1) * 0.3;
   });
   return (
     <>
-      {/* sea items are shown "underwater", the rest in the open air */}
-      <color attach="background" args={[isSea ? '#9fdcec' : '#d6eef8']} />
-      <hemisphereLight args={['#e0f2ff', '#8a7a5a', 1.3]} />
-      <directionalLight position={[4, 8, 5]} intensity={2} />
+      <hemisphereLight args={['#E2F4FF', '#8A7A5A', 1.15]} />
+      <directionalLight position={[5, 9, 6]} intensity={2.3} color="#FFF2DA" />
+      <directionalLight position={[-6, 4, -6]} intensity={0.9} color="#A8E4FF" />
       {isSky ? (
         <SkyPreview theme={id === 'sky_sunset' ? 'sunset' : 'morning'} shared={shared} />
       ) : (
-        <group ref={spin}>
-          <mesh geometry={sand} material={sandMat} position={[0, -0.25, 0]} />
-          {id === 'small_boat' || id === 'sailboat' || id === 'small_pier' || id === 'rock_formation' ? (
-            <mesh geometry={water} material={waterMat} position={[0, 0.1, 0]} />
-          ) : null}
-          <PreviewModel id={id} shared={shared} one={one} />
-        </group>
+        <>
+          <mesh geometry={sky} material={skyMat} renderOrder={-1} />
+          <group ref={spin}>
+            <mesh geometry={sand} material={sandMat} />
+            {onWater ? <mesh geometry={water} material={waterMat} position={[0, 0.12, 0]} renderOrder={5} /> : null}
+            <PreviewModel id={id} shared={shared} one={one} />
+            {isSea ? <Bubbles shared={shared} /> : null}
+          </group>
+        </>
       )}
     </>
   );
@@ -545,7 +720,7 @@ function PreviewModel({ id, shared, one }: { id: ItemId; shared: SharedUniforms;
     () => ({
       grass: r(1, 40, 2.6).map((p) => ({ ...p, scale: p.scale * 1.4 })),
       kelp: r(2, 9, 2.2).map((p) => ({ ...p, scale: 2.2 + p.scale })),
-      pines: r(3, 6, 2).map((p) => ({ ...p, scale: p.scale * 0.8 })),
+      pines: r(3, 6, 2.1).map((p) => ({ ...p, scale: p.scale * 0.55 })),
       rocks: r(4, 6, 2.2),
       oleander: r(5, 3, 1.6),
       lavender: r(6, 5, 2.4).map((p) => ({ ...p, scale: 1.5 })),
@@ -585,7 +760,7 @@ function PreviewModel({ id, shared, one }: { id: ItemId; shared: SharedUniforms;
     case 'fish_school':
       return <SchoolFish shared={shared} schools={PREVIEW_SCHOOL} perSchool={10} shown={one} maxY={10} />;
     case 'dolphins':
-      return <Dolphins shared={shared} center={new THREE.Vector3(0, 1.6, 0)} radius={1.4} count={1} scale={0.9} />;
+      return <Dolphins shared={shared} center={PREVIEW_DOLPHIN_CENTER} radius={2.2} count={2} scale={1.45} leapHeight={1.8} depth={0.02} spacing={Math.PI} flatten={1} />;
     case 'rock_formation':
       return <PreviewMesh geo={archGeometry} scale={0.55} y={0.4} />;
     case 'small_pier':
@@ -670,16 +845,29 @@ function SkyPreview({ theme, shared }: { theme: 'sunset' | 'morning'; shared: Sh
   }, [pal]);
   const dome = useMemo(() => new THREE.SphereGeometry(60, 32, 16), []);
   const sea = useMemo(() => new THREE.CircleGeometry(60, 48).rotateX(-Math.PI / 2), []);
-  const seaMat = useMemo(() => new THREE.MeshBasicMaterial({ color: pal.deep.clone().lerp(pal.horizon, 0.5) }), [pal]);
+  const seaMat = useMemo(() => new THREE.MeshPhongMaterial({ color: pal.deep.clone().lerp(pal.horizon, 0.35), specular: pal.sun.clone(), shininess: 80 }), [pal]);
   const { camera } = useThree();
   useEffect(() => {
     // look at the horizon, towards the sun
     camera.position.set(0, 1.6, 10);
     camera.lookAt(pal.sunDir.x * 40, 3, pal.sunDir.z * 40 - 10);
   }, [camera, pal]);
-  const hill = useMemo(() => new THREE.ConeGeometry(6, 3.5, 7).translate(0, 1.2, -18), []);
-  const hillMat = useMemo(() => new THREE.MeshLambertMaterial({ color: '#3f6b3a', flatShading: true }), []);
-  useDispose(sky, dome, sea, seaMat, hill, hillMat);
+  // a small green island with a few pines, and darker islands far away
+  const island = useMemo(() => previewSandGeometry(true), []);
+  const islandMat = useMemo(() => new THREE.MeshLambertMaterial({ vertexColors: true }), []);
+  const pine = useMemo(() => pineGeometry(), []);
+  const pineMat = useMemo(() => vegetationMaterial(shared, { bend: 0.008, speed: 0.6, key: 'sky-preview-pine' }), [shared]);
+  const far = useMemo(() => sculpt(blob(1, 2).scale(9, 2.2, 4), 0.25, 1.4, () => pal.deep.clone().lerp(pal.horizon, 0.55).multiplyScalar(0.8)), [pal]);
+  const farMat = useMemo(() => new THREE.MeshLambertMaterial({ vertexColors: true }), []);
+  useDispose(sky, dome, sea, seaMat, island, islandMat, pine, pineMat, far, farMat);
+  // in front of the camera, a little to the left of the sun
+  const islandAt = useMemo(() => {
+    const cam = new THREE.Vector3(0, 1.6, 10);
+    const look = new THREE.Vector3(pal.sunDir.x * 40, 3, pal.sunDir.z * 40 - 10).sub(cam).setY(0).normalize();
+    const left = new THREE.Vector3(look.z, 0, -look.x);
+    const p = cam.clone().addScaledVector(look, 13).addScaledVector(left, 4.5);
+    return [p.x, -0.2, p.z] as [number, number, number];
+  }, [pal]);
   const sun = useRef<THREE.DirectionalLight>(null);
   useFrame(() => {
     if (sun.current) sun.current.intensity = 1.6 + Math.sin(shared.uTime.value * 0.8) * 0.1;
@@ -688,8 +876,15 @@ function SkyPreview({ theme, shared }: { theme: 'sunset' | 'morning'; shared: Sh
     <>
       <mesh geometry={dome} material={sky} />
       <mesh geometry={sea} material={seaMat} position={[0, -0.6, 0]} />
-      <mesh geometry={hill} material={hillMat} position={[-6, -0.6, 0]} />
-      <mesh geometry={hill} material={hillMat} position={[8, -0.6, 4]} scale={0.7} />
+      <mesh geometry={far} material={farMat} position={[-22, -0.8, -30]} />
+      <mesh geometry={far} material={farMat} position={[20, -0.9, -36]} scale={[0.8, 0.7, 0.8]} />
+      <group position={islandAt} scale={1.5}>
+        <mesh geometry={island} material={islandMat} />
+        <mesh geometry={pine} material={pineMat} position={[-0.6, 0, -0.3]} scale={0.55} />
+        <mesh geometry={pine} material={pineMat} position={[0.8, -0.05, 0.4]} scale={0.45} rotation={[0, 1.7, 0]} />
+        <mesh geometry={pine} material={pineMat} position={[0.2, 0, -1.1]} scale={0.4} rotation={[0, 3.1, 0]} />
+      </group>
+      <hemisphereLight args={[pal.top, '#5a5a48', 0.6]} />
       <directionalLight ref={sun} position={pal.sunDir.clone().multiplyScalar(20)} color={pal.sun} />
     </>
   );

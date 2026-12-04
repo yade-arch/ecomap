@@ -1,14 +1,38 @@
-// Logos drawn as SVG (no bitmap assets needed): EARTHCARE leaf and İTK High Voltage.
+// Logos drawn as SVG (no bitmap assets needed): the EARTHCARE mark and İTK High Voltage.
 import { useId } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { ec } from '../theme';
 
-/** The EARTHCARE two-tone leaf. */
 /** SVG ids must be unique per page on web (all <svg> elements share one DOM). */
 export function useSvgId(prefix: string): string {
   return prefix + useId().replace(/[^A-Za-z0-9_-]/g, '');
+}
+
+/**
+ * EARTHCARE mark: a small planet whose lower half is water (two waves) and whose upper half is a
+ * network of connected people/places - "the city's care network". Deliberately not a leaf.
+ */
+export function BrandMark({ size = 32 }: { size?: number }) {
+  const id = useSvgId('brand');
+  return (
+    <Svg width={size} height={size} viewBox="0 0 64 64">
+      <Defs>
+        <LinearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor="#2DB4D6" />
+          <Stop offset="1" stopColor="#0E8F5E" />
+        </LinearGradient>
+      </Defs>
+      <Circle cx={32} cy={32} r={29} fill={`url(#${id})`} />
+      <Path d="M7 38c6-4 12-4 18 0s12 4 18 0 10-3 14-1" stroke="#fff" strokeWidth={3.2} strokeLinecap="round" fill="none" opacity={0.95} />
+      <Path d="M10 46c5-3 10-3 15 0s10 3 15 0 9-3 13-1" stroke="#fff" strokeWidth={2.6} strokeLinecap="round" fill="none" opacity={0.7} />
+      <Path d="M20 24L32 15L44 24M20 24L44 24" stroke="#fff" strokeWidth={2.2} strokeLinecap="round" fill="none" opacity={0.9} />
+      <Circle cx={20} cy={24} r={4} fill="#fff" />
+      <Circle cx={32} cy={15} r={4} fill="#fff" />
+      <Circle cx={44} cy={24} r={4} fill="#fff" />
+    </Svg>
+  );
 }
 
 export function LeafMark({ size = 32, light = false }: { size?: number; light?: boolean }) {

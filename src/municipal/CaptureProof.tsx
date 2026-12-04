@@ -8,7 +8,7 @@ import { formatDateTime, type StringKey, useI18n } from '@/i18n';
 import { distanceMeters, formatDistance } from '@/lib/geo';
 import { type CaptureInfo, fetchCaptures } from '@/lib/photo';
 import type { Report } from '@/lib/types';
-import { colors, font, radius, spacing } from '@/ui/theme';
+import { colors, font, spacing } from '@/ui/theme';
 
 export function CaptureProof({ report }: { report: Report }) {
   const { t, language } = useI18n();
@@ -72,7 +72,7 @@ export function CaptureProof({ report }: { report: Report }) {
 }
 
 const styles = StyleSheet.create({
-  box: { gap: spacing.xs, padding: spacing.sm, borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  box: { gap: spacing.xs, padding: spacing.sm, borderRadius: 0, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   head: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   title: { fontSize: font.small, fontWeight: '700', color: colors.primaryDark },
   item: { gap: 1 },

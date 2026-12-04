@@ -1,49 +1,38 @@
-// My World tab: a full-screen real-time 3D cove that heals as the user's contributions are approved.
-//  * drag = orbit 360°, pinch / mouse wheel = zoom (limits keep the camera above ground and water)
-//  * tap a fish, the seagrass, a pine, the turtle, litter... = glass info card
+// Dünyam (My World): the user's floating 3D island that heals as their contributions are approved.
+//  * drag = orbit 360°, pinch / mouse wheel = zoom; tap a creature = info card
 //  * level-up = light burst + camera focus + new life scaling up (see WorldScene)
-//  * World Shop ("Dünyanı Geliştir"): World Coins only, items are added to the 3D world
+//  * "Dünyanı Geliştir" opens the catalogue (World Coins only); any item can be previewed in the
+//    user's own world before buying, and a purchase always asks for confirmation first.
 import { Ionicons } from '@expo/vector-icons';
 import { Canvas } from '@react-three/fiber';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { type ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Animated,
-  Modal,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  type ViewStyle,
-} from 'react-native';
+import { ActivityIndicator, Animated, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ds, GradientButton, RingProgress, softShadow, SoftBackground, Steps } from '@/earthcare/components/design';
-import { useEcPoints } from '@/earthcare/points-context';
-import { ec } from '@/earthcare/theme';
+import { ds, GradientButton, RingProgress, softShadow, Steps } from '@/earthcare/components/design';
+import { useI18n } from '@/i18n';
 import { useAuth } from '@/providers/auth';
+import { confirm } from '@/ui/components';
 
 import { CAMERA_HOME, focusOn, rigPosition } from './camera';
-import { CATALOG, type ItemId, type OwnedItems, type SkyTheme } from './items';
+import { CATALOG, CATALOG_BY_ID, type ItemId, ownedCount, type OwnedItems, SKY_FOR_ITEM, type SkyTheme } from './items';
 import { focusPoint } from './layout';
-import { LEVEL_AT, LEVELS, type Level, nextLevelInfo, type Thing, thingInfo } from './model';
+import { LEVEL_AT, LEVELS, type Level, nextLevelInfo, stageName, type Thing, thingInfo } from './model';
 import { OrbitController } from './orbit';
 import { useMyWorld } from './use-my-world';
+import { buyWorldItem } from './use-world-shop';
 import { type WorldApi, WorldScene } from './WorldScene';
 import { CoinBadge, WorldShop } from './WorldShop';
+import { glassBg, isDark, paper } from '@/ui/mode';
 
 const GLASS: ViewStyle = {
-  backgroundColor: 'rgba(255, 255, 255, 0.88)',
+  backgroundColor: glassBg(0.82),
   borderColor: 'rgba(255, 255, 255, 0.95)',
   borderWidth: 1,
   ...softShadow,
-  ...(Platform.OS === 'web' ? ({ backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)' } as ViewStyle) : null),
+  ...(Platform.OS === 'web' ? ({ backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)' } as ViewStyle) : null),
 };
-
-/** Extra goals per level (shown with the level requirement; only contributions decide the level). */
-const KG_GOAL: Record<Level, number> = { 1: 2, 2: 5, 3: 15, 4: 30 };
-const CLEANUP_GOAL: Record<Level, number> = { 1: 1, 2: 1, 3: 3, 4: 5 };
 
 const START_POSITION = rigPosition({ ...CAMERA_HOME, target: CAMERA_HOME.target.clone() }).toArray() as [number, number, number];
 
@@ -74,19 +63,21 @@ type Celebration = { level: Level; at: number };
 export function MyWorldScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { world, isDemo, levelUp, dismissLevelUp, reload } = useMyWorld();
+  const { t } = useI18n();
   const { userId, profile } = useAuth();
-  const { summary } = useEcPoints();
-  const [goalsOpen, setGoalsOpen] = useState(false);
+  const { world, isDemo, levelUp, dismissLevelUp, reload } = useMyWorld();
   const [dev] = useState(devLevels);
   const [devLevel, setDevLevel] = useState<Level | null>(dev ? (dev.from ?? dev.level) : null);
   const [devCelebration, setDevCelebration] = useState<Celebration | null>(null);
   const [focused, setFocused] = useState(true);
   const [info, setInfo] = useState<Thing | null>(null);
-  const [help, setHelp] = useState(false);
   const [shopOpen, setShopOpen] = useState(false);
+  const [goalsOpen, setGoalsOpen] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
   const [skyOverride, setSkyOverride] = useState<SkyTheme | null>(null);
-  const [touched, setTouched] = useState(false);
+  const [preview, setPreview] = useState<ItemId | null>(null);
+  const [buying, setBuying] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   // dev hook: play the transformation from `from` to `level` once the scene is up
   useEffect(() => {
@@ -101,8 +92,9 @@ export function MyWorldScreen() {
   const level: Level = devLevel ?? world.current_level;
   const total = devLevel ? LEVEL_AT[devLevel] : world.approved_contributions;
   const next = nextLevelInfo(total);
+  // how clean the world is ("%N Temiz"): 10 % at the start, 100 % at level 4 (from real contributions)
+  const cleanPct = Math.min(100, Math.round(10 + total * 6));
 
-  // the newest celebration wins (server level-up or a dev preview)
   const celebration: Celebration | null =
     devCelebration && (!levelUp || devCelebration.at > levelUp.at) ? devCelebration : levelUp;
 
@@ -121,7 +113,7 @@ export function MyWorldScreen() {
   useEffect(() => {
     orbit.setTapHandler((nx, ny) => {
       setInfo(apiRef.current?.pick(nx, ny) ?? null);
-      setTouched(true);
+      setInfoOpen(false);
     });
     orbit.setNode(container.current);
     const detach = Platform.OS === 'web' ? orbit.attachWeb(container.current as unknown as HTMLElement | null) : () => {};
@@ -132,9 +124,12 @@ export function MyWorldScreen() {
   }, [orbit]);
 
   const thing = info ? thingInfo(info, level) : null;
-
-  const sky: SkyTheme = skyOverride ?? dev?.sky ?? world.sky_theme;
-  const items: OwnedItems = dev?.items ?? world.items;
+  const owned: OwnedItems = dev?.items ?? world.items;
+  // while previewing, the item is added (one more copy) to the user's own world
+  const items: OwnedItems = preview ? { ...owned, [preview]: Math.min(CATALOG_BY_ID[preview].max, ownedCount(owned, preview) + 1) } : owned;
+  const sky: SkyTheme = (preview && SKY_FOR_ITEM[preview]) || skyOverride || dev?.sky || world.sky_theme;
+  const itemCount = Object.values(owned).reduce<number>((n, q) => n + (q ?? 0), 0);
+  const stage = stageName(level, itemCount);
 
   const onBought = (id: ItemId, quantity: number, view: boolean) => {
     void reload();
@@ -144,20 +139,57 @@ export function MyWorldScreen() {
     }
   };
 
+  const startPreview = (id: ItemId) => {
+    setShopOpen(false);
+    setInfo(null);
+    setNotice(null);
+    setPreview(id);
+    if (!SKY_FOR_ITEM[id]) focusOn(orbit.rig, focusPoint(id, ownedCount(owned, id) + 1));
+  };
+
+  const buyPreview = async () => {
+    if (!preview) return;
+    if (!userId) return router.push('/auth/sign-in');
+    const item = CATALOG_BY_ID[preview];
+    const ok = await confirm(`${item.name} için ${item.price} World Coins harcanacak. Onaylıyor musun?`, 'Satın al', 'Vazgeç');
+    if (!ok) return;
+    setBuying(true);
+    const err = await buyWorldItem(preview);
+    setBuying(false);
+    if (err) {
+      setNotice(err);
+      return;
+    }
+    if (SKY_FOR_ITEM[preview]) setSkyOverride(SKY_FOR_ITEM[preview] ?? null);
+    setNotice(`${item.name} dünyana eklendi!`);
+    setPreview(null);
+    void reload();
+  };
+
   return (
     <View style={styles.root}>
-      <SoftBackground />
-      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-        <Text style={styles.title} accessibilityRole="header">
-          My World
-        </Text>
+      <NatureBackground theme={sky} />
+
+      {/* title + World Coins */}
+      <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
+        <View style={styles.titleRow}>
+          <View style={styles.globe}>
+            <Ionicons name="earth" size={24} color={ds.gradTo} />
+          </View>
+          <Text style={styles.title} accessibilityRole="header">
+            {t('tabs.myworld')}
+          </Text>
+        </View>
         <Text style={styles.subtitle}>Kendi ekosistemini geliştir!</Text>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`World Coins: ${isDemo ? 0 : world.world_coins}. Mağazayı aç`}
+          accessibilityLabel={`World Coins: ${isDemo ? 0 : world.world_coins}. Dünyanı geliştir`}
           onPress={() => setShopOpen(true)}
-          style={[styles.coinPill, { top: insets.top + 14 }]}>
+          style={[styles.coinPill, GLASS, { top: insets.top + 6 }]}>
           <CoinBadge amount={isDemo ? '—' : world.world_coins} size="sm" />
+          <View style={styles.coinPlus}>
+            <Ionicons name="add" size={16} color={ds.ink} />
+          </View>
         </Pressable>
       </View>
 
@@ -174,31 +206,40 @@ export function MyWorldScreen() {
             <WorldScene level={level} theme={sky} items={items} rig={orbit.rig} apiRef={apiRef} levelUpAt={celebration?.at ?? 0} />
           </Canvas>
         </View>
-        <View pointerEvents="box-none" style={styles.overlay}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Kamerayı sıfırla" onPress={() => orbit.reset()} style={[styles.round, GLASS, styles.resetBtn]}>
-            <Ionicons name="scan-outline" size={20} color={ds.ink} />
-          </Pressable>
-          <View pointerEvents="box-none" style={styles.overlayBottom}>
-            {thing ? (
-              <View style={[styles.infoCard, GLASS]}>
-                <View style={styles.infoHead}>
-                  <Text style={styles.infoTitle}>{thing.title}</Text>
-                  <Pressable accessibilityRole="button" accessibilityLabel="Kapat" onPress={() => setInfo(null)} hitSlop={10}>
-                    <Ionicons name="close" size={20} color={ds.ink} />
-                  </Pressable>
-                </View>
-                <Text style={styles.infoLabel}>Ekosistemdeki rolü</Text>
-                <Text style={styles.infoText}>{thing.role}</Text>
-                <Text style={styles.infoLabel}>Durumu</Text>
-                <Text style={styles.infoText}>{thing.status}</Text>
+        <View pointerEvents="box-none" style={styles.overlayBottom}>
+          {thing ? (
+            // compact chip; the details open on tap
+            <View style={[styles.infoCard, GLASS]}>
+              <View style={styles.infoHead}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: infoOpen }}
+                  accessibilityLabel={`${thing.title}, bilgi`}
+                  onPress={() => setInfoOpen((o) => !o)}
+                  hitSlop={6}
+                  style={styles.infoToggle}>
+                  <Ionicons name="information-circle-outline" size={17} color={ds.gradTo} />
+                  <Text style={styles.infoTitle} numberOfLines={1}>
+                    {thing.title}
+                  </Text>
+                  <Ionicons name={infoOpen ? 'chevron-up' : 'chevron-down'} size={15} color={ds.sub} />
+                </Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel="Kapat" onPress={() => setInfo(null)} hitSlop={10}>
+                  <Ionicons name="close" size={16} color={ds.sub} />
+                </Pressable>
               </View>
-            ) : !touched ? (
-              <View style={[styles.hint, GLASS]}>
-                <Ionicons name="hand-left-outline" size={16} color={ds.ink} />
-                <Text style={styles.hintText}>Döndür, yakınlaş, bir canlıya dokun</Text>
-              </View>
-            ) : null}
-          </View>
+              {infoOpen ? (
+                <>
+                  <Text style={styles.infoText}>{thing.role}</Text>
+                  <Text style={styles.infoStatus}>{thing.status}</Text>
+                </>
+              ) : null}
+            </View>
+          ) : notice ? (
+            <Pressable onPress={() => setNotice(null)} style={[styles.hint, GLASS]}>
+              <Text style={styles.hintText}>{notice}</Text>
+            </Pressable>
+          ) : null}
         </View>
       </View>
 
@@ -214,45 +255,79 @@ export function MyWorldScreen() {
         />
       ) : null}
 
-      {/* level card (reference: "Seviye 2 · Temiz Kıyılar" + ring + steps) */}
-      <View style={styles.panel}>
-        <View style={styles.levelHead} accessible accessibilityLabel={`Seviye ${level}: ${LEVELS[level].name}`}>
-          <View style={styles.flex}>
-            <Text style={styles.levelNum}>Seviye {level}</Text>
-            <Text style={styles.levelTitle} numberOfLines={1}>
-              {LEVELS[level].name}
-            </Text>
+      <View style={[styles.bottom, { paddingBottom: 14 }]}>
+        {preview ? (
+          // preview of a catalogue item inside the user's own world
+          <View style={[styles.stageCard, GLASS]}>
+            <Text style={styles.previewKicker}>Önizleme · dünyanda böyle görünecek</Text>
+            <Text style={styles.stageName}>{CATALOG_BY_ID[preview].name}</Text>
+            <Text style={styles.stageSub}>{CATALOG_BY_ID[preview].description}</Text>
+            <View style={styles.previewRow}>
+              <Pressable accessibilityRole="button" onPress={() => setPreview(null)} style={styles.cancelBtn}>
+                <Text style={styles.cancelText}>Vazgeç</Text>
+              </Pressable>
+              {buying ? (
+                <ActivityIndicator color={ds.gradTo} style={styles.flex} />
+              ) : (
+                <GradientButton label={`Satın al · ${CATALOG_BY_ID[preview].price} WC`} onPress={() => void buyPreview()} style={styles.flex} height={50} chevron={false} />
+              )}
+            </View>
           </View>
-          <RingProgress progress={next ? next.progress : 1} size={64} stroke={7} />
-        </View>
-        <Steps count={4} current={level === 4 && !next ? 5 : level} />
-        {isDemo && !devLevel ? (
-          <Pressable accessibilityRole="button" onPress={() => router.push('/auth/sign-in')} hitSlop={6}>
-            <Text style={styles.progressText}>Giriş yap, onaylanan katkılarınla dünyanı canlandır ›</Text>
-          </Pressable>
         ) : (
-          <Pressable accessibilityRole="button" accessibilityState={{ expanded: goalsOpen }} onPress={() => setGoalsOpen((v) => !v)} style={styles.goalsToggle}>
-            <Text style={styles.progressText} numberOfLines={1}>
-              {next ? `Seviye ${next.next} için ${next.remaining} onaylı katkı kaldı` : 'Ekosistemin tamamen sağlıklı!'}
-            </Text>
-            <Text style={styles.goalsToggleText}>Hedefler</Text>
-            <Ionicons name={goalsOpen ? 'chevron-up' : 'chevron-down'} size={16} color={ds.gradTo} />
-          </Pressable>
+          <>
+            {/* compact status row; tap for steps and level goals */}
+            <View style={[styles.stageCard, GLASS]}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: goalsOpen }}
+                accessibilityLabel={`${stage}, seviye ${level}, yüzde ${cleanPct} temiz. Ayrıntılar`}
+                onPress={() => setGoalsOpen((o) => !o)}
+                style={styles.stageRow}>
+                <View style={styles.ringWrap}>
+                  <RingProgress progress={cleanPct / 100} size={52} stroke={5} />
+                  <View style={styles.ringInner} pointerEvents="none">
+                    <Text style={styles.ringValue}>%{cleanPct}</Text>
+                  </View>
+                </View>
+                <View style={styles.flex}>
+                  <Text style={styles.levelBig}>Seviye {level}</Text>
+                  <View style={styles.stageNameRow}>
+                    <Ionicons name="leaf" size={14} color={ds.gradFrom} />
+                    <Text style={styles.stageName} numberOfLines={1}>
+                      {stage}
+                    </Text>
+                  </View>
+                </View>
+                {next && !(isDemo && !devLevel) ? (
+                  <Text style={styles.goalValue}>
+                    {Math.min(total, next.to)}/{next.to}
+                  </Text>
+                ) : null}
+                <Ionicons name={goalsOpen ? 'chevron-up' : 'chevron-down'} size={18} color={ds.sub} />
+              </Pressable>
+              {goalsOpen ? (
+                <>
+                  <Steps count={4} current={level === 4 && !next ? 5 : level} />
+                  {isDemo && !devLevel ? (
+                    <Pressable accessibilityRole="button" onPress={() => router.push('/auth/sign-in')} hitSlop={6}>
+                      <Text style={styles.nextText}>Giriş yap, katkılarınla dünyanı temizle ›</Text>
+                    </Pressable>
+                  ) : next ? (
+                    <View style={styles.goals}>
+                      <Text style={styles.goalsTitle}>Seviye {next.next} Hedefleri</Text>
+                      <Goal done={total >= next.to} label={`${next.to} onaylı çevresel katkı`} value={`${Math.min(total, next.to)}/${next.to}`} />
+                      <Goal done={(profile?.reports_count ?? 0) > 0} label="1 kirlilik bildir" value={`${Math.min(profile?.reports_count ?? 0, 1)}/1`} />
+                      <Goal done={(profile?.cleans_count ?? 0) > 0} label="1 temizlik yap" value={`${Math.min(profile?.cleans_count ?? 0, 1)}/1`} />
+                    </View>
+                  ) : (
+                    <Text style={styles.nextText}>Tüm seviyeler açıldı · dünyanı süslemeye devam et</Text>
+                  )}
+                </>
+              ) : null}
+            </View>
+            <GradientButton label="Dünyanı Geliştir" icon="enter-outline" onPress={() => setShopOpen(true)} height={52} style={styles.cta} />
+          </>
         )}
-        {goalsOpen && !isDemo ? (
-          <View style={styles.goals}>
-            <Text style={styles.goalsTitle}>Seviye {level} Hedefleri</Text>
-            <Goal label={next ? `${next.to} çevresel katkı bildir` : `${LEVEL_AT[4]}+ çevresel katkı`} value={total} target={next ? next.to : LEVEL_AT[4]} />
-            <Goal label={`${KG_GOAL[level]} kg atık topla`} value={summary?.waste_kg ?? 0} target={KG_GOAL[level]} unit="kg" />
-            <Goal label={`${CLEANUP_GOAL[level]} temizlik etkinliğine katıl`} value={profile?.cleans_count ?? 0} target={CLEANUP_GOAL[level]} />
-          </View>
-        ) : null}
-        <View style={styles.bottomRow}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Nasıl çalışır?" onPress={() => setHelp(true)} style={styles.helpBtn}>
-            <Ionicons name="help" size={22} color={ds.ink} />
-          </Pressable>
-          <GradientButton label="Dünyanı Geliştir" icon="storefront-outline" onPress={() => setShopOpen(true)} style={styles.flex} height={52} />
-        </View>
       </View>
 
       <WorldShop
@@ -260,55 +335,12 @@ export function MyWorldScreen() {
         userId={userId}
         onClose={() => setShopOpen(false)}
         onBought={onBought}
+        onPreview={startPreview}
         onSkyChanged={(theme) => {
           setSkyOverride(theme);
           void reload();
         }}
       />
-
-      <Modal visible={help} transparent animationType="fade" onRequestClose={() => setHelp(false)}>
-        <Pressable style={styles.backdrop} onPress={() => setHelp(false)}>
-          <Pressable style={styles.sheet} onPress={() => {}}>
-            <Text style={styles.sheetTitle}>My World nasıl gelişir?</Text>
-            <Text style={styles.sheetText}>
-              Bildirdiğin ya da temizlediğin her atık yapay zekâ veya yetkililer tarafından onaylandığında koyun biraz daha
-              canlanır.
-            </Text>
-            {([1, 2, 3, 4] as Level[]).map((lv) => (
-              <View key={lv} style={[styles.levelRow, lv === level && styles.levelRowOn]}>
-                <Text style={styles.levelRowTitle}>
-                  Seviye {lv} — {LEVELS[lv].name}
-                </Text>
-                <Text style={styles.levelRowSub}>
-                  {lv === 4 ? `${LEVEL_AT[4]}+ onaylı katkı` : `${LEVEL_AT[lv]}–${LEVEL_AT[(lv + 1) as Level] - 1} onaylı katkı`} · {LEVELS[lv].description}
-                </Text>
-              </View>
-            ))}
-            <Text style={styles.sheetSub}>İki ayrı puan</Text>
-            <Text style={styles.sheetText}>
-              <Text style={styles.bold}>EcoPuan</Text> gerçek dünya puanındır; gerçek hayattaki ödüllerde kullanılır. <Text style={styles.bold}>World Coins</Text> yalnızca My World mağazasında geçer. İkisi de onaylanan katkılarla kazanılır ama birbirine dönüşmez: mağazada alışveriş yapmak EcoPuan&apos;ını hiç değiştirmez. Koyunun temizlenmesi de yalnızca gerçek katkılarına bağlıdır, satın alınamaz.
-            </Text>
-            <Text style={styles.sheetHint}>Parmağınla sürükleyerek koyun etrafında dön, iki parmakla yakınlaş, bir canlıya dokunarak onu tanı.</Text>
-            <Pressable accessibilityRole="button" onPress={() => setHelp(false)} style={styles.sheetBtn}>
-              <Text style={styles.sheetBtnText}>Tamam</Text>
-            </Pressable>
-          </Pressable>
-        </Pressable>
-      </Modal>
-    </View>
-  );
-}
-
-function Goal({ label, value, target, unit }: { label: string; value: number; target: number; unit?: string }) {
-  const done = value >= target;
-  const shown = unit ? `${Math.min(value, target).toLocaleString('tr-TR', { maximumFractionDigits: 1 })}/${target}` : `${Math.min(value, target)}/${target}`;
-  return (
-    <View style={styles.goal} accessible accessibilityLabel={`${label}: ${shown}${done ? ', tamamlandı' : ''}`}>
-      <View style={[styles.goalBox, done && styles.goalBoxDone]}>{done ? <Ionicons name="checkmark" size={14} color="#fff" /> : null}</View>
-      <Text style={[styles.goalLabel, done && styles.goalLabelDone]} numberOfLines={1}>
-        {label}
-      </Text>
-      <Text style={styles.goalValue}>{shown}</Text>
     </View>
   );
 }
@@ -335,10 +367,7 @@ function LevelUpOverlay({ level, top, onDone }: { level: Level; top: number; onD
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#FFFBEA', opacity: flash }]} />
       <Animated.View
         pointerEvents="box-none"
-        style={[
-          styles.levelUp,
-          { top, opacity: banner, transform: [{ scale: banner.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] },
-        ]}>
+        style={[styles.levelUp, { top, opacity: banner, transform: [{ scale: banner.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] }]}>
         <Pressable onPress={onDone} style={[styles.levelUpCard, GLASS]}>
           <Text style={styles.levelUpKicker}>Yeni seviye!</Text>
           <Text style={styles.levelUpTitle}>
@@ -351,96 +380,82 @@ function LevelUpOverlay({ level, top, onDone }: { level: Level; top: number; onD
   );
 }
 
-
 const styles = StyleSheet.create({
-  header: { alignItems: 'center', paddingHorizontal: 16, paddingBottom: 4 },
-  title: { fontSize: 28, fontWeight: '900', color: ds.ink },
-  subtitle: { fontSize: 15, color: ds.sub, marginTop: 2, fontWeight: '600' },
-  canvas: { flex: 1, backgroundColor: 'transparent' },
-  overlay: { ...StyleSheet.absoluteFill },
-  resetBtn: { position: 'absolute', right: 14, top: 6 },
-  overlayBottom: { position: 'absolute', left: 14, right: 14, bottom: 10, alignItems: 'center' },
-  panel: {
-    backgroundColor: '#fff',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingHorizontal: 18,
-    paddingTop: 16,
-    paddingBottom: 14,
-    gap: 12,
-    borderWidth: 1,
-    borderColor: ds.cardBorder,
-    ...softShadow,
-  },
-  helpBtn: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F1F7F4', borderWidth: 1, borderColor: ds.cardBorder },
   root: { flex: 1, backgroundColor: ds.bgMid },
   flex: { flex: 1 },
-  top: { position: 'absolute', left: 0, right: 0, top: 0, flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingHorizontal: 12 },
-  levelCard: { borderRadius: 24, padding: 12, gap: 10, maxWidth: 460 },
-  levelHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  kickerRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  kicker: { color: ds.gradTo, fontSize: 12, fontWeight: '800' },
-  levelNum: { color: ds.ink, fontSize: 24, fontWeight: '900' },
-  levelTitle: { color: ds.sub, fontSize: 14, fontWeight: '700' },
-  progressText: { flex: 1, color: ds.sub, fontSize: 12.5, fontWeight: '600' },
-  goalsToggle: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  goalsToggleText: { color: ds.gradTo, fontSize: 12.5, fontWeight: '800' },
-  goals: { borderRadius: 18, padding: 12, gap: 9, backgroundColor: '#F4FAF7' },
-  goalsTitle: { color: ds.ink, fontSize: 15.5, fontWeight: '900' },
-  goal: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  goalBox: { width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: '#BFD3CA', backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
-  goalBoxDone: { backgroundColor: ds.gradFrom, borderColor: ds.gradFrom },
-  goalLabel: { flex: 1, color: ds.ink, fontSize: 13.5, fontWeight: '600' },
-  goalLabelDone: { color: ds.sub },
-  goalValue: { color: ds.ink, fontSize: 13.5, fontWeight: '800' },
-  goalsNote: { color: ds.sub, fontSize: 11.5, lineHeight: 16 },
-  sideButtons: { gap: 10, alignItems: 'flex-end' },
-  alignEnd: { alignSelf: 'flex-end' },
-  coinPill: { position: 'absolute', right: 14 },
-  shopBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    height: 44,
-    paddingHorizontal: 16,
-    borderRadius: 22,
-    backgroundColor: '#ffd34d',
-    borderWidth: 1,
-    borderColor: '#f5b301',
-    shadowColor: '#000',
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 3,
-  },
-  shopText: { color: '#5a3700', fontWeight: '800', fontSize: 14 },
-  sheetSub: { fontSize: 15, fontWeight: '800', color: ec.ink, marginTop: 4 },
-  bold: { fontWeight: '800' },
-  round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  bottom: { position: 'absolute', left: 12, right: 12, bottom: 12, gap: 10 },
-  bottomRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  hint: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 22, paddingHorizontal: 14, height: 40, alignSelf: 'center' },
-  hintText: { color: ds.ink, fontSize: 14, fontWeight: '600' },
-  infoCard: { borderRadius: 20, padding: 14, maxWidth: 460 },
-  infoHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 4 },
-  infoTitle: { color: ds.ink, fontSize: 16, fontWeight: '800', flexShrink: 1 },
-  infoLabel: { color: ds.gradTo, fontSize: 11, fontWeight: '700', marginTop: 8 },
-  infoText: { color: ds.ink, fontSize: 13.5, lineHeight: 19, marginTop: 2 },
+  header: { alignItems: 'center', paddingHorizontal: 16 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  globe: { width: 36, height: 36, borderRadius: 18, borderWidth: 2.5, borderColor: '#0B4A3C', backgroundColor: '#E3F7E9', alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 27, fontWeight: '900', color: ds.ink },
+  subtitle: { fontSize: 15.5, color: ds.sub, marginTop: 4, fontWeight: '600' },
+  coinPill: { position: 'absolute', right: 8, flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 0, padding: 3 },
+  coinPlus: { width: 26, height: 26, borderRadius: 13, backgroundColor: paper, alignItems: 'center', justifyContent: 'center' },
+  canvas: { flex: 1, backgroundColor: 'transparent' },
+  overlayBottom: { position: 'absolute', left: 14, right: 14, bottom: 22, alignItems: 'center' },
+  bottom: { paddingHorizontal: 16, gap: 10, marginTop: -12 },
+  cta: { width: '100%', maxWidth: 560, alignSelf: 'center' },
+  goalsHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  stageCard: { borderRadius: 0, paddingHorizontal: 14, paddingVertical: 10, gap: 10, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  stageRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  stageIcon: { width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center' },
+  stageKicker: { color: ds.sub, fontSize: 14, fontWeight: '600' },
+  stageName: { color: '#13994F', fontSize: 14, fontWeight: '800' },
+  stageNameRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
+  ringInner: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  ringValue: { color: ds.ink, fontSize: 13, fontWeight: '900' },
+  lineRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  line: { flex: 1, height: 1, backgroundColor: '#B9CCC5' },
+  goalBox: { width: 22, height: 22, borderRadius: 0, borderWidth: 2, borderColor: '#B8C7C1', alignItems: 'center', justifyContent: 'center', backgroundColor: paper },
+  goalBoxOn: { backgroundColor: ds.gradFrom, borderColor: ds.gradFrom },
+  levelBig: { color: ds.ink, fontSize: 19, fontWeight: '900', lineHeight: 23 },
+  ringWrap: { width: 52, height: 52 },
+  ringSub: { color: ds.ink, fontSize: 11.5, fontWeight: '700' },
+  goals: { gap: 8, borderTopWidth: 1, borderTopColor: ds.cardBorder, paddingTop: 10 },
+  goalsTitle: { flex: 1, color: ds.ink, fontSize: 14.5, fontWeight: '900' },
+  goalRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  goalLabel: { flex: 1, color: ds.ink, fontSize: 14, fontWeight: '600' },
+  goalDone: { color: ds.sub, textDecorationLine: 'line-through' },
+  goalValue: { color: ds.sub, fontSize: 13, fontWeight: '800' },
+  stageSub: { color: ds.sub, fontSize: 14.5, fontWeight: '600', marginTop: 2 },
+  cleanTrack: { height: 10, borderRadius: 0, backgroundColor: '#E1ECE7', overflow: 'hidden' },
+  cleanFill: { height: '100%', borderRadius: 0},
+  nextText: { color: ds.sub, fontSize: 13, fontWeight: '600', textAlign: 'center' },
+  previewKicker: { color: ds.gradTo, fontSize: 12.5, fontWeight: '800' },
+  previewRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  cancelBtn: { height: 50, paddingHorizontal: 18, borderRadius: 0, backgroundColor: paper, borderWidth: 1, borderColor: ds.cardBorder, alignItems: 'center', justifyContent: 'center' },
+  cancelText: { color: ds.ink, fontWeight: '800', fontSize: 15 },
+  hint: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 0, paddingHorizontal: 14, height: 38 },
+  hintText: { color: ds.ink, fontSize: 13.5, fontWeight: '600' },
+  infoCard: { borderRadius: 0, paddingVertical: 7, paddingHorizontal: 10, maxWidth: 340, gap: 3 },
+  infoHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  infoTitle: { color: ds.ink, fontSize: 13, fontWeight: '800', flexShrink: 1 },
+  infoToggle: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1 },
+  infoText: { color: ds.ink, fontSize: 12, lineHeight: 16 },
+  infoStatus: { color: ds.gradTo, fontSize: 11.5, fontWeight: '700' },
   levelUp: { position: 'absolute', left: 16, right: 16, alignItems: 'center' },
-  levelUpCard: { borderRadius: 22, paddingHorizontal: 18, paddingVertical: 14, alignItems: 'center', maxWidth: 420 },
+  levelUpCard: { borderRadius: 0, paddingHorizontal: 18, paddingVertical: 14, alignItems: 'center', maxWidth: 420 },
   levelUpKicker: { color: ds.gradTo, fontSize: 13, fontWeight: '800' },
   levelUpTitle: { color: ds.ink, fontSize: 19, fontWeight: '800', textAlign: 'center', marginTop: 2 },
   levelUpText: { color: ds.sub, fontSize: 13.5, lineHeight: 19, textAlign: 'center', marginTop: 6 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
-  sheet: { backgroundColor: ec.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 10 },
-  sheetTitle: { fontSize: 18, fontWeight: '800', color: ec.ink },
-  sheetText: { fontSize: 14, color: ec.text, lineHeight: 20 },
-  levelRow: { borderRadius: 14, padding: 10, backgroundColor: ec.bg },
-  levelRowOn: { backgroundColor: ec.mint, borderWidth: 1, borderColor: ec.mintBorder },
-  levelRowTitle: { fontWeight: '800', color: ec.ink, fontSize: 14 },
-  levelRowSub: { color: ec.text, fontSize: 12.5, marginTop: 2, lineHeight: 17 },
-  sheetHint: { color: ec.muted, fontSize: 12.5 },
-  sheetBtn: { backgroundColor: ec.green, borderRadius: 14, paddingVertical: 12, alignItems: 'center', marginTop: 4 },
-  sheetBtnText: { color: ec.white, fontWeight: '800', fontSize: 15 },
 });
 
+/** One line of the level goals: tick when done, the real counter on the right. */
+function Goal({ done, label, value }: { done: boolean; label: string; value: string }) {
+  return (
+    <View style={styles.goalRow} accessible accessibilityLabel={`${label}: ${value}${done ? ', tamamlandı' : ''}`}>
+      <View style={[styles.goalBox, done && styles.goalBoxOn]}>{done ? <Ionicons name="checkmark" size={16} color="#fff" /> : null}</View>
+      <Text style={[styles.goalLabel, done && styles.goalDone]}>{label}</Text>
+      <Text style={styles.goalValue}>{value}</Text>
+    </View>
+  );
+}
+
+/** Board background: deep sky with a sun glow, soft blurred clouds, misty mountains and
+ *  layered green hills. Vector + gaussian blur, so it stays sharp at any size. */
+
+// flat background behind the island; follows the sky theme (and dark mode)
+const BG_FLAT: Record<string, string> = { day: '#BFE3F2', sunset: '#F2B48C', morning: '#F7E2A8' };
+
+function NatureBackground({ theme }: { theme: SkyTheme }) {
+  return <View style={[StyleSheet.absoluteFill, { backgroundColor: isDark ? '#0E1A16' : (BG_FLAT[theme] ?? BG_FLAT.day) }]} pointerEvents="none" />;
+}

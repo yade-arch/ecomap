@@ -15,7 +15,7 @@ export const en = {
 
   'tabs.map': 'Map',
   'tabs.leaderboard': 'Leaderboard',
-  'tabs.ecopuan': 'EcoPuan',
+  'tabs.ecopuan': 'Home',
   'panel.sectionReports': 'Reports',
   'panel.sectionPoints': 'Citizen points',
   'panel.sectionDrops': 'Hidden Treasure',

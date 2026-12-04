@@ -8,7 +8,7 @@ import { useBikeRides, type RideResult } from '@/earthcare/bike';
 import { Card, EcHeader, EcNotice, EcScroll, PrimaryButton, SectionHeader } from '@/earthcare/components/ui';
 import { useNow } from '@/earthcare/mystery';
 import { ecErrorText, relativeTime } from '@/earthcare/strings';
-import { ec, ecRadius, formatPoints } from '@/earthcare/theme';
+import { ec, formatPoints } from '@/earthcare/theme';
 import { requestWalkPermission, syncWalk, useWalk } from '@/earthcare/walk';
 import { useAuth } from '@/providers/auth';
 
@@ -252,18 +252,18 @@ const styles = StyleSheet.create({
   pageTitleText: { fontWeight: '800', fontSize: 22, color: ec.ink },
   pageSub: { color: ec.muted, fontSize: 13 },
   card: { gap: 10, borderWidth: 1, borderColor: ec.line },
-  rule: { color: ec.text, fontSize: 13, backgroundColor: ec.mint, borderRadius: ecRadius.sm, padding: 8 },
+  rule: { color: ec.text, fontSize: 13, backgroundColor: ec.mint, borderRadius: 0, padding: 8 },
   stats: { flexDirection: 'row', gap: 8 },
-  stat: { flex: 1, alignItems: 'center', gap: 2, backgroundColor: ec.bg, borderRadius: ecRadius.md, paddingVertical: 10, paddingHorizontal: 4 },
+  stat: { flex: 1, alignItems: 'center', gap: 2, backgroundColor: ec.bg, borderRadius: 0, paddingVertical: 10, paddingHorizontal: 4 },
   statValue: { fontWeight: '800', fontSize: 17, color: ec.ink },
   statLabel: { fontSize: 11.5, color: ec.muted, textAlign: 'center' },
   progressHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   progressText: { flex: 1, color: ec.text, fontSize: 13, fontWeight: '600' },
   earned: { color: ec.green, fontWeight: '800', fontSize: 13 },
-  bar: { height: 10, borderRadius: 5, backgroundColor: ec.mintDeep, overflow: 'hidden' },
-  barFill: { height: '100%', backgroundColor: ec.green, borderRadius: 5 },
+  bar: { height: 10, borderRadius: 0, backgroundColor: ec.mintDeep, overflow: 'hidden' },
+  barFill: { height: '100%', backgroundColor: ec.green, borderRadius: 0},
   note: { color: ec.muted, fontSize: 12 },
-  permission: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: ec.mint, borderRadius: ecRadius.md, padding: 12, flexWrap: 'wrap' },
+  permission: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: ec.mint, borderRadius: 0, padding: 12, flexWrap: 'wrap' },
   permTitle: { fontWeight: '700', color: ec.ink, fontSize: 14.5 },
   permText: { color: ec.text, fontSize: 12.5, lineHeight: 17 },
   permBtn: { minHeight: 42, paddingHorizontal: 14 },
@@ -271,7 +271,7 @@ const styles = StyleSheet.create({
   input: {
     borderWidth: 1,
     borderColor: ec.mintBorder,
-    borderRadius: ecRadius.md,
+    borderRadius: 0,
     paddingHorizontal: 12,
     paddingVertical: 11,
     fontSize: 16,

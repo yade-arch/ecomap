@@ -15,6 +15,7 @@ varying float vDepth;
 varying vec3 vWorld;
 varying vec3 vNormalW;
 #include <fog_pars_vertex>
+#include <clipping_planes_pars_vertex>
 
 float wave(vec2 p, vec2 dir, float freq, float speed, float amp, inout vec2 grad) {
   float ph = dot(p, dir) * freq + uTime * speed;
@@ -41,6 +42,7 @@ void main() {
   vWorld = wp.xyz;
   vec4 mvPosition = viewMatrix * wp;
   gl_Position = projectionMatrix * mvPosition;
+  #include <clipping_planes_vertex>
   #include <fog_vertex>
 }
 `;
@@ -62,6 +64,7 @@ varying float vDepth;
 varying vec3 vWorld;
 varying vec3 vNormalW;
 #include <fog_pars_fragment>
+#include <clipping_planes_pars_fragment>
 
 float caustic(vec2 p) {
   vec2 q = p;
@@ -78,6 +81,7 @@ vec2 ripple(vec2 p, vec2 dir, float freq, float speed, float amp) {
 }
 
 void main() {
+  #include <clipping_planes_fragment>
   vec3 V = normalize(cameraPosition - vWorld);
   // fine ripples per pixel: keeps the surface alive up close
   vec2 dg = vec2(0.0);
@@ -169,6 +173,7 @@ export function createWaterMaterial(sunDir: THREE.Vector3): THREE.ShaderMaterial
     fragmentShader: WATER_FRAG,
     transparent: true,
     fog: true,
+    clipping: true,
     depthWrite: true,
   }) as THREE.ShaderMaterial & { uniforms: WaterUniforms };
 }

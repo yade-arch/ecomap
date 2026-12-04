@@ -11,16 +11,16 @@ import { fetchRedemption, markRedemptionUsed } from '@/earthcare/api';
 import { EcHeader, EcNotice, EcScroll, PrimaryButton, RewardGlyph } from '@/earthcare/components/ui';
 import { useEcPoints } from '@/earthcare/points-context';
 import { dateTime, ecErrorText } from '@/earthcare/strings';
-import { cardShadow, ec, ecRadius, formatPoints, rewardTints } from '@/earthcare/theme';
+import { cardShadow, ec, formatPoints, rewardTints } from '@/earthcare/theme';
 import type { Redemption } from '@/earthcare/types';
 import { useAuth } from '@/providers/auth';
 
 function Corner({ pos }: { pos: 'tl' | 'tr' | 'bl' | 'br' }) {
   const s = {
-    tl: { top: 0, left: 0, borderTopWidth: 5, borderLeftWidth: 5, borderTopLeftRadius: 14 },
-    tr: { top: 0, right: 0, borderTopWidth: 5, borderRightWidth: 5, borderTopRightRadius: 14 },
-    bl: { bottom: 0, left: 0, borderBottomWidth: 5, borderLeftWidth: 5, borderBottomLeftRadius: 14 },
-    br: { bottom: 0, right: 0, borderBottomWidth: 5, borderRightWidth: 5, borderBottomRightRadius: 14 },
+    tl: { top: 0, left: 0, borderTopWidth: 5, borderLeftWidth: 5, borderTopLeftRadius: 0},
+    tr: { top: 0, right: 0, borderTopWidth: 5, borderRightWidth: 5, borderTopRightRadius: 0},
+    bl: { bottom: 0, left: 0, borderBottomWidth: 5, borderLeftWidth: 5, borderBottomLeftRadius: 0},
+    br: { bottom: 0, right: 0, borderBottomWidth: 5, borderRightWidth: 5, borderBottomRightRadius: 0},
   }[pos];
   return <View style={[styles.corner, s]} />;
 }
@@ -188,19 +188,19 @@ const styles = StyleSheet.create({
   qrWrap: { alignItems: 'center' },
   qrFrame: { width: 250, height: 250, alignItems: 'center', justifyContent: 'center' },
   corner: { position: 'absolute', width: 44, height: 44, borderColor: ec.green },
-  qrInner: { backgroundColor: ec.white, padding: 10, borderRadius: 8, ...cardShadow },
+  qrInner: { backgroundColor: ec.white, padding: 10, borderRadius: 0, ...cardShadow },
   summary: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
     backgroundColor: ec.card,
-    borderRadius: ecRadius.lg,
+    borderRadius: 0,
     padding: 14,
     borderWidth: 1,
     borderColor: ec.line,
     ...cardShadow,
   },
-  summaryIcon: { width: 64, height: 64, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  summaryIcon: { width: 64, height: 64, borderRadius: 0, alignItems: 'center', justifyContent: 'center' },
   summaryTitle: { fontWeight: '700', fontSize: 18, color: ec.ink },
   summarySub: { fontWeight: '400', fontSize: 12.5, color: ec.muted },
   costPill: {
@@ -209,7 +209,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     backgroundColor: ec.mint,
-    borderRadius: 999,
+    borderRadius: 0,
     paddingHorizontal: 10,
     paddingVertical: 3,
     marginTop: 4,
@@ -220,14 +220,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     backgroundColor: ec.mint,
-    borderRadius: ecRadius.lg,
+    borderRadius: 0,
     paddingVertical: 14,
     paddingHorizontal: 16,
     borderWidth: 1,
     borderColor: ec.mintBorder,
   },
   statusText: { flex: 1, fontWeight: '600', color: ec.green, fontSize: 15.5 },
-  codeBox: { alignItems: 'center', backgroundColor: ec.card, borderRadius: ecRadius.lg, padding: 14, borderWidth: 1, borderColor: ec.line },
+  codeBox: { alignItems: 'center', backgroundColor: ec.card, borderRadius: 0, padding: 14, borderWidth: 1, borderColor: ec.line },
   codeLabel: { fontWeight: '500', color: ec.muted, fontSize: 12 },
   code: { fontWeight: '800', color: ec.ink, fontSize: 26, letterSpacing: 2 },
   codeMeta: { fontWeight: '400', color: ec.muted, fontSize: 12 },
@@ -238,7 +238,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     backgroundColor: ec.mint,
-    borderRadius: ecRadius.md,
+    borderRadius: 0,
     padding: 12,
   },
   remainingText: { fontWeight: '500', color: ec.text, fontSize: 14 },

@@ -13,7 +13,7 @@ import { confirm } from '@/ui/components';
 
 import { dropEnd, dropLabel, formatRemaining, isDropActive, useDrops } from '../mystery';
 import { ecErrorText } from '../strings';
-import { cardShadow, ec, ecRadius } from '../theme';
+import { cardShadow, ec } from '../theme';
 import { Forbidden } from './admin';
 import { EcNotice, LiveBadge, PrimaryButton } from './ui';
 
@@ -255,22 +255,22 @@ const styles = StyleSheet.create({
   titleIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#F59E0B', alignItems: 'center', justifyContent: 'center' },
   title: { fontWeight: '700', color: ec.ink, fontSize: 18 },
   muted: { color: ec.muted, fontSize: 12.5 },
-  panel: { gap: 10, backgroundColor: ec.card, borderRadius: ecRadius.lg, padding: 14, borderWidth: 1, borderColor: ec.line, ...cardShadow },
+  panel: { gap: 10, backgroundColor: ec.card, borderRadius: 0, padding: 14, borderWidth: 1, borderColor: ec.line, ...cardShadow },
   panelTitle: { fontWeight: '700', color: ec.ink, fontSize: 15 },
   label: { fontWeight: '600', color: ec.text, fontSize: 13, marginTop: 2 },
-  map: { height: 260, borderRadius: ecRadius.md, overflow: 'hidden', backgroundColor: ec.line },
+  map: { height: 260, borderRadius: 0, overflow: 'hidden', backgroundColor: ec.line },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   linkBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4 },
   link: { color: ec.green, fontWeight: '600', fontSize: 13 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: ec.mintBorder, backgroundColor: ec.white },
+  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 0, borderWidth: 1, borderColor: ec.mintBorder, backgroundColor: ec.white },
   chipOn: { backgroundColor: ec.green, borderColor: ec.green },
   chipText: { fontWeight: '500', color: ec.text, fontSize: 12.5 },
   chipTextOn: { color: ec.white },
   input: {
     borderWidth: 1,
     borderColor: ec.mintBorder,
-    borderRadius: ecRadius.md,
+    borderRadius: 0,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 15,
@@ -278,9 +278,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#FBFDFB',
   },
   item: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
-  badge: { minWidth: 54, paddingVertical: 8, borderRadius: 10, alignItems: 'center' },
+  badge: { minWidth: 54, paddingVertical: 8, borderRadius: 0, alignItems: 'center' },
   badgeText: { color: ec.white, fontWeight: '800', fontSize: 13 },
   itemTitle: { fontWeight: '600', color: ec.ink, fontSize: 14 },
-  endBtn: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: ec.danger },
+  endBtn: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 0, borderWidth: 1, borderColor: ec.danger },
   endText: { color: ec.danger, fontWeight: '600', fontSize: 12 },
 });
