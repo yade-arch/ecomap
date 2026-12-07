@@ -1,0 +1,53 @@
+# EcoMap web sürümünü GitHub Pages'e yükler: https://yade-arch.github.io/ecomap/
+# main dalına her push'ta kendiliğinden çalışır. Actions sekmesinden elle de başlatılabilir.
+name: Web sitesi (GitHub Pages)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      # Site /ecomap alt yolunda yayınlanır. Bu ayar yalnızca bu derlemede yapılır,
+      # repodaki app.json'a, APK'ya ve Expo Go'ya dokunmaz.
+      - name: Alt yolu ayarla (/ecomap)
+        run: >
+          node -e "const fs=require('fs'),f='app.json',j=JSON.parse(fs.readFileSync(f));
+          j.expo.experiments={...j.expo.experiments,baseUrl:'/ecomap'};
+          fs.writeFileSync(f,JSON.stringify(j,null,2))"
+      - run: npx expo export --platform web --output-dir dist
+        env:
+          EXPO_NO_TELEMETRY: 1
+      # GitHub Pages'te sayfa yenilenince 404 olmasın diye (Netlify'daki _redirects'in karşılığı)
+      - run: cp dist/index.html dist/404.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
