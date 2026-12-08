@@ -57,7 +57,7 @@ export function CoinPill({ coins, onPress }: { coins: number; onPress: () => voi
 }
 
 export function LevelCard({ rank, reward, onPress, style }: { rank: PlayerLevel; reward: number; onPress: () => void; style?: StyleProp<ViewStyle> }) {
-  const next = `${rank.remaining} approved ${rank.remaining === 1 ? 'contribution' : 'contributions'} to Lv ${rank.level + 1}${reward ? ` · +${reward} EcoPuan` : ''}`;
+  const next = `${num(rank.toNext)} XP to Lv ${rank.level + 1}${reward ? ` · +${reward} EcoPuan` : ''}`;
   return (
     <Press accessibilityLabel={`Level ${rank.level}. ${next}`} onPress={onPress} style={[styles.panel, styles.level, style]}>
       <Ionicons name="star" size={22} color="#FFC53D" />
@@ -114,7 +114,7 @@ export function Tray({ group, onGroup, picked, prices, spare, onPick, actions }:
             return (
               <Press
                 key={c.id}
-                accessibilityLabel={have ? `${c.label}, ${have} in your inventory` : `${c.label}, ${prices[c.id]} World Coins`}
+                accessibilityLabel={have ? `${c.label}, ${have} in your inventory` : `${c.label}, ${prices[c.id]} World Coins, +${c.xp} XP`}
                 accessibilityState={{ selected: picked === c.id }}
                 onPress={() => onPick(c.id)}
                 style={[styles.tile, picked === c.id && styles.tileOn]}>
@@ -125,10 +125,13 @@ export function Tray({ group, onGroup, picked, prices, spare, onPick, actions }:
                 {have ? (
                   <Text style={styles.owned}>Free · ×{have}</Text>
                 ) : (
-                  <View style={styles.price}>
-                    <Coin size={14} />
-                    <Text style={styles.priceText}>{prices[c.id]}</Text>
-                  </View>
+                  <>
+                    <View style={styles.price}>
+                      <Coin size={14} />
+                      <Text style={styles.priceText}>{prices[c.id]}</Text>
+                    </View>
+                    <Text style={styles.xpText}>+{c.xp} XP</Text>
+                  </>
                 )}
               </Press>
             );
@@ -258,6 +261,7 @@ const styles = StyleSheet.create({
   tileName: { color: world.ink, fontSize: 11, fontWeight: '700', maxWidth: 70 },
   price: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   priceText: { color: world.ink, fontSize: 12, fontWeight: '800' },
+  xpText: { color: world.accent, fontSize: 10, fontWeight: '800' },
   owned: { color: world.accent, fontSize: 11, fontWeight: '800', lineHeight: 15 },
   action: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 15, minHeight: 40, borderRadius: 20 },
   primary: { backgroundColor: world.accent, borderColor: world.accent },

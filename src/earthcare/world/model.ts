@@ -1,11 +1,13 @@
 // "My World" — pure rules shared by the screen, the data hook and the tests (no React).
-// Levels come from approved contributions only. The database mirrors this table
-// (private.world_player_level) and pays real EcoPuan once for every new level.
+// XP: 100 for every approved contribution plus the XP of every object bought. The database
+// mirrors this table (private.world_player_level) and pays real EcoPuan once for every new level.
 
 import type { OwnedItems } from './items';
 
 export interface WorldState {
   approved_contributions: number;
+  /** XP from objects bought in the shop */
+  item_xp: number;
   /** My World's own currency (never EcoPuan) */
   world_coins: number;
   /** objects bought with World Coins: id -> quantity */
@@ -26,6 +28,8 @@ export function contributionsForLevel(level: number): number {
   return level <= top ? LEVEL_AT[Math.max(1, level) - 1] : LEVEL_AT[top - 1] + (level - top) * STEP_AFTER;
 }
 
+export const xpForLevel = (level: number): number => contributionsForLevel(level) * XP_PER_CONTRIBUTION;
+
 export interface PlayerLevel {
   level: number;
   xp: number;
@@ -33,23 +37,26 @@ export interface PlayerLevel {
   into: number;
   span: number;
   progress: number;
-  /** approved contributions still missing for the next level */
+  /** XP still missing for the next level */
+  toNext: number;
+  /** approved contributions that would reach the next level on their own */
   remaining: number;
 }
 
-export function playerLevel(contributions: number): PlayerLevel {
-  const total = Math.max(0, Math.floor(contributions) || 0);
+export function playerLevel(contributions: number, itemXp = 0): PlayerLevel {
+  const xp = Math.max(0, Math.floor(contributions) || 0) * XP_PER_CONTRIBUTION + Math.max(0, Math.floor(itemXp) || 0);
   let level = 1;
-  while (total >= contributionsForLevel(level + 1)) level += 1;
-  const from = contributionsForLevel(level);
-  const to = contributionsForLevel(level + 1);
+  while (xp >= xpForLevel(level + 1)) level += 1;
+  const from = xpForLevel(level);
+  const to = xpForLevel(level + 1);
   return {
     level,
-    xp: total * XP_PER_CONTRIBUTION,
-    into: (total - from) * XP_PER_CONTRIBUTION,
-    span: (to - from) * XP_PER_CONTRIBUTION,
-    progress: (total - from) / (to - from),
-    remaining: to - total,
+    xp,
+    into: xp - from,
+    span: to - from,
+    progress: (xp - from) / (to - from),
+    toNext: to - xp,
+    remaining: Math.ceil((to - xp) / XP_PER_CONTRIBUTION),
   };
 }
 
@@ -87,5 +94,5 @@ export function isletCount(level: number): number {
 export const hasOrbit = (level: number): boolean => level >= 15;
 
 export function worldFromTotal(total: number, extra: Partial<WorldState> = {}): WorldState {
-  return { approved_contributions: Math.max(0, total), world_coins: 0, items: {}, level_reward_points: 0, ...extra };
+  return { approved_contributions: Math.max(0, total), item_xp: 0, world_coins: 0, items: {}, level_reward_points: 0, ...extra };
 }

@@ -9,8 +9,8 @@ import { ISLAND_SIZE } from './garden';
 import { playerLevel, stageIndex, STAGES } from './model';
 import { cardShadow, world } from './theme';
 
-export function HomeCard({ title, contributions, onPress }: { title: string; contributions: number; onPress: () => void }) {
-  const rank = playerLevel(contributions);
+export function HomeCard({ title, contributions, itemXp = 0, onPress }: { title: string; contributions: number; itemXp?: number; onPress: () => void }) {
+  const rank = playerLevel(contributions, itemXp);
   const stage = STAGES[stageIndex(rank.level)].name;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`${title}: Seviye ${rank.level}`} onPress={onPress} style={({ pressed }) => [styles.card, pressed && styles.pressed]}>

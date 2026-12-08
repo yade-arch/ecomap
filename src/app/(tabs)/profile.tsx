@@ -11,9 +11,10 @@ import { Avatar, ds, PageTitle, softShadow, SoftBackground } from '@/earthcare/c
 import { useEcPoints } from '@/earthcare/points-context';
 import { formatKg, formatPoints } from '@/earthcare/theme';
 import { playerLevel } from '@/earthcare/world/model';
+import { cachedItemXp } from '@/earthcare/world/use-my-world';
 
 import { LANGUAGE_NAMES, useI18n } from '@/i18n';
-import { countUnread, deleteMyAccount, fetchBio, saveBio, setMyRoles, updateProfile } from '@/lib/api';
+import { type BlockedUser, countUnread, deleteMyAccount, fetchBio, fetchBlocked, saveBio, setMyRoles, unblockUser, updateProfile } from '@/lib/api';
 import { LANGUAGES, type Language, TR_CITIES } from '@/lib/config';
 import { errorKey } from '@/lib/errors';
 import { pickAvatar, uploadAvatar } from '@/lib/photo';
@@ -157,9 +158,9 @@ export default function ProfileScreen() {
   }
 
   // level and achievements from real, approved contributions (reports_count / cleans_count only
-  // grow when a reward is approved, so this matches the "Dünyam" level)
+  // grow when a reward is approved) plus the XP of the objects bought in "Dünyam"
   const contributions = profile.reports_count + profile.cleans_count;
-  const rank = playerLevel(contributions);
+  const rank = playerLevel(contributions, cachedItemXp(profile.id));
   const badges = [
     { icon: 'camera-outline' as const, label: 'İlk bildirim', done: profile.reports_count >= 1, tint: '#1E88B8' },
     { icon: 'broom' as const, label: 'Temizlik gönüllüsü', done: profile.cleans_count >= 1, tint: '#159B65' },
@@ -375,6 +376,7 @@ export default function ProfileScreen() {
           onPress={() => void Linking.openSettings().catch(() => {})}
         />
       ) : null}
+      <BlockedList userId={userId} />
       <Button label={t('common.signOut')} icon="log-out-outline" variant="secondary" onPress={() => void signOut()} />
       <Button
         label={t('profile.delete')}
@@ -393,6 +395,33 @@ export default function ProfileScreen() {
         }
       />
     </ScrollView>
+    </View>
+  );
+}
+
+/** People the user blocked in report chats, with a way to undo it. Hidden when there are none. */
+function BlockedList({ userId }: { userId: string }) {
+  const { t } = useI18n();
+  const [list, setList] = useState<BlockedUser[]>([]);
+  useFocusEffect(
+    useCallback(() => {
+      void fetchBlocked(userId).then(setList).catch(() => {});
+    }, [userId]),
+  );
+  if (list.length === 0) return null;
+  return (
+    <View style={{ gap: spacing.xs }}>
+      <SectionTitle>{t('profile.blocked')}</SectionTitle>
+      {list.map((b) => (
+        <View key={b.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
+          <Text style={{ flex: 1, color: colors.text }}>{b.name ?? t('common.deletedUser')}</Text>
+          <Button
+            label={t('profile.unblock')}
+            variant="ghost"
+            onPress={() => void unblockUser(b.id, userId).then(() => setList((l) => l.filter((x) => x.id !== b.id))).catch(() => {})}
+          />
+        </View>
+      ))}
     </View>
   );
 }

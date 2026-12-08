@@ -7,7 +7,8 @@
 2. **Uygulama oluştur:** Play Console → "Uygulama oluştur" → ad: `EARTHCARE – EcoMap`, dil: Türkçe, tür: Uygulama, Ücretsiz.
 3. **AAB dosyasını yükle:** "Test → Kapalı test" (ya da "Dahili test") → yeni sürüm → EAS'ın verdiği `.aab` dosyasını yükle.
    Play App Signing'i kabul et (önerilen). Bizim anahtarımız "yükleme anahtarı" olur.
-4. **Gizlilik politikası adresi:** https://ecomap-web-app.netlify.app/privacy.html
+4. **Gizlilik politikası adresi:** https://ecomap-web-app.netlify.app/gizlilik
+   **Hesap silme adresi (Veri güvenliği formu):** https://ecomap-web-app.netlify.app/hesap-silme
 5. Aşağıdaki mağaza metinlerini ve formları doldur, ekran görüntülerini yükle, incelemeye gönder.
 
 ## 2. Mağaza metinleri
@@ -24,7 +25,7 @@ EARTHCARE ile şehrindeki çevre kirliliğini birkaç saniyede bildir, haritada 
 • Harita: Yakındaki kirlilikleri gör, en yakınına tek dokunuşla git, yürüyüş tarifi al.
 • Temizliğe katıl: Gönüllülerle buluş, temizlik sonrası fotoğrafı yükle, birlikte puan kazanın.
 • EcoPuan ve ödüller: Onaylanan katkılarla EcoPuan kazan, anlaşmalı noktalarda QR kodla kullan.
-• Dünyam: Katkıların, kendi 3D adanı kirli bir dünyadan sağlıklı bir ekosisteme dönüştürür. World Coins ile yunus, yelkenli, çam korusu gibi eşyalar ekle.
+• Dünyam: Kendi uçan adanı kur. World Coins ile ağaç, çiçek, bank, gölet, güneş paneli ve rüzgâr türbini al, istediğin yere yerleştir. Her katkı ve her eşya XP kazandırır; seviye atladıkça adan büyür ve her yeni seviye 30 EcoPuan verir.
 • Eko-Ulaşım: Yürü ya da bisiklete bin, günlük hedefleri tamamla.
 • Gizli Hazine: Haritada süreli açılan bonus bölgeleri yakala.
 • Asistan: Uygulama ve çevre hakkında sorularına cevap veren yardımcı.
@@ -40,12 +41,15 @@ Daha temiz bir şehir için her katkı önemli.
 - **Hedef kitle:** 13 yaş ve üzeri (13-15, 16-17, 18+). Çocuklara yönelik değil; Aileler Politikası gerekmez.
 - **İçerik derecelendirmesi:** Şiddet/cinsellik/kumar yok; kullanıcılar birbirine mesaj atabiliyor ve fotoğraf paylaşabiliyor (kullanıcı etkileşimi: evet).
 - **Veri güvenliği (Data safety):**
-  - Toplanan: E-posta, ad, kullanıcı kimliği, kesin konum, fotoğraflar, uygulama içi mesajlar, fiziksel aktivite (adım), uygulama etkileşimleri.
+  - Toplanan: E-posta, ad, kullanıcı kimliği, kesin ve yaklaşık konum, fotoğraflar, uygulama içi mesajlar, fiziksel aktivite (adım), uygulama etkileşimleri, kullanıcının yazdığı diğer içerik (profil yazısı, asistan soruları).
+  - Reklam kimliği: Kullanılmıyor (AD_ID izni engellendi).
   - Amaç: Uygulama işlevselliği, dolandırıcılık önleme, hesap yönetimi.
   - Paylaşım: Üçüncü taraflarla satış/reklam için paylaşım yok (hizmet sağlayıcılar: Supabase, Google Gemini).
   - Aktarım şifreli: Evet. Kullanıcı silme talep edebilir: Evet (uygulama içinden hesap silme).
 - **Uygulama erişimi:** İnceleme için test hesabı gerekir (e-posta + şifre). İnceleme ekibine özel bir test hesabı açıp bilgilerini Play Console'a gir.
-- **İzinler:** Kamera (bildirim fotoğrafı), konum (bildirim ve harita), fiziksel aktivite (Eko-Ulaşım adımları), bildirimler.
+- **İzinler:** Kamera (bildirim fotoğrafı), konum yalnızca uygulama açıkken (bildirim ve harita), fiziksel aktivite (Eko-Ulaşım adımları), bildirimler. Arka plan konumu, mikrofon, galeri/dosya erişimi, tam ekran bildirim, kesin alarm ve reklam kimliği izinleri engellendi.
+- **Kullanıcı içeriği (UGC):** Bildirimler ve sohbet mesajları "Şikâyet et" ile moderatörlere gönderilebilir, kullanıcılar "Engelle" ile engellenebilir; moderatörler şikâyetleri Moderasyon ekranında gizler veya kapatır.
+- **Hedef SDK:** 36 (app.json → expo-build-properties).
 
 ## 4. Gerekli görseller
 

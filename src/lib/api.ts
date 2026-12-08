@@ -153,6 +153,76 @@ export async function flagReport(reportId: string, userId: string): Promise<void
   if (error && error.code !== '23505') fail(error);
 }
 
+/** Report someone's chat message to the moderators. */
+export async function flagMessage(messageId: string, userId: string): Promise<void> {
+  const { error } = await supabase
+    .from('content_reports')
+    .insert({ reporter_id: userId, target_type: 'chat_message', target_id: messageId, reason: 'flagged_in_chat' });
+  if (error && error.code !== '23505') fail(error);
+}
+
+export interface BlockedUser {
+  id: string;
+  name: string | null;
+}
+
+/** People this user blocked: their messages are hidden from them. */
+export async function fetchBlocked(userId: string): Promise<BlockedUser[]> {
+  const { data, error } = await supabase
+    .from('user_blocks')
+    .select('blocked_id, blocked:profiles!user_blocks_blocked_id_fkey(display_name)')
+    .eq('blocker_id', userId);
+  fail(error);
+  return ((data ?? []) as unknown as { blocked_id: string; blocked: { display_name: string | null } | null }[]).map((b) => ({
+    id: b.blocked_id,
+    name: b.blocked?.display_name ?? null,
+  }));
+}
+
+export async function blockUser(blockedId: string, userId: string): Promise<void> {
+  const { error } = await supabase.from('user_blocks').insert({ blocker_id: userId, blocked_id: blockedId });
+  if (error && error.code !== '23505') fail(error);
+}
+
+export async function unblockUser(blockedId: string, userId: string): Promise<void> {
+  const { error } = await supabase.from('user_blocks').delete().eq('blocker_id', userId).eq('blocked_id', blockedId);
+  fail(error);
+}
+
+export interface ContentFlag {
+  id: string;
+  target_type: 'report' | 'chat_message' | 'user';
+  target_id: string;
+  created_at: string;
+  /** the reported message, for chat messages */
+  body: string | null;
+}
+
+/** Open content reports, for moderators. */
+export async function fetchContentFlags(): Promise<ContentFlag[]> {
+  const { data, error } = await supabase
+    .from('content_reports')
+    .select('id, target_type, target_id, created_at')
+    .eq('status', 'open')
+    .order('created_at', { ascending: true })
+    .limit(100);
+  fail(error);
+  const flags = (data ?? []) as Omit<ContentFlag, 'body'>[];
+  const ids = flags.filter((f) => f.target_type === 'chat_message').map((f) => f.target_id);
+  const bodies = new Map<string, string>();
+  if (ids.length) {
+    const { data: msgs } = await supabase.from('chat_messages').select('id, body').in('id', ids);
+    for (const m of (msgs ?? []) as { id: string; body: string }[]) bodies.set(m.id, m.body);
+  }
+  return flags.map((f) => ({ ...f, body: bodies.get(f.target_id) ?? null }));
+}
+
+/** Close a content report; `hide` also hides a reported chat message. */
+export async function resolveContentFlag(id: string, hide: boolean): Promise<void> {
+  const { error } = await supabase.rpc('resolve_content_report', { p_id: id, p_hide: hide });
+  fail(error);
+}
+
 // ---------------------------------------------------------------------------
 // Chat
 // ---------------------------------------------------------------------------

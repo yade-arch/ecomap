@@ -17,6 +17,7 @@ import { useEcPoints } from '@/earthcare/points-context';
 import { ec, formatKg, formatPoints, MAX_CONTENT_WIDTH } from '@/earthcare/theme';
 import { useWalk } from '@/earthcare/walk';
 import { HomeCard } from '@/earthcare/world/HomeCard';
+import { cachedItemXp } from '@/earthcare/world/use-my-world';
 import { useI18n } from '@/i18n';
 import { useAuth } from '@/providers/auth';
 import { glassBg, isDark } from '@/ui/mode';
@@ -109,7 +110,7 @@ export function EarthcareHomeScreen() {
             <GradientButton label="Çevresel Katkı Bildir" icon="camera-outline" height={64} onPress={() => (userId ? go('/ecopuan/contribute') : go('/auth/sign-in'))} />
           </View>
 
-          <HomeCard title={t('tabs.myworld')} contributions={(profile?.reports_count ?? 0) + (profile?.cleans_count ?? 0)} onPress={() => go('/myworld')} />
+          <HomeCard title={t('tabs.myworld')} contributions={(profile?.reports_count ?? 0) + (profile?.cleans_count ?? 0)} itemXp={cachedItemXp(profile?.id)} onPress={() => go('/myworld')} />
 
           <View style={styles.grid}>
             <Card

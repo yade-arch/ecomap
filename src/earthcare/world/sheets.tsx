@@ -44,7 +44,7 @@ export function Journey({ rank, reward }: { rank: PlayerLevel; reward: number })
         </Text>
         <Bar value={rank.progress} />
         <Text style={styles.muted}>
-          {rank.remaining} more approved {rank.remaining === 1 ? 'contribution' : 'contributions'} (report or cleanup) for level {rank.level + 1}.
+          {num(rank.toNext)} XP to level {rank.level + 1}. An approved report or cleanup gives 100 XP, every object you buy 30–40 XP.
         </Text>
         <Text style={styles.muted}>{reward ? `Every new level pays ${reward} EcoPuan and makes your island bigger.` : 'Every new level makes your island bigger.'}</Text>
       </View>

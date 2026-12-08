@@ -14,6 +14,9 @@ import {
   fetchParticipants,
   fetchReport,
   fetchRoomId,
+  blockUser,
+  fetchBlocked,
+  flagMessage,
   flagReport,
   hasSupported,
   joinCleanup,
@@ -66,13 +69,43 @@ export default function ReportDetailScreen() {
     }
   }, [id, t]);
 
-  const loadMessages = useCallback(async (room: string) => {
+  const loadMessages = useCallback(
+    async (room: string) => {
+      try {
+        // people this user blocked stay hidden (the server hides them too)
+        const [list, blocked] = await Promise.all([fetchMessages(room), userId ? fetchBlocked(userId).catch(() => []) : []]);
+        const hidden = new Set(blocked.map((b) => b.id));
+        setMessages(list.filter((m) => !m.sender_id || !hidden.has(m.sender_id)));
+      } catch {
+        // keep what is already on screen
+      }
+    },
+    [userId],
+  );
+
+  const flagChat = async (m: ChatMessage) => {
+    if (!userId) return;
+    if (!(await confirm(t('detail.flagMessageConfirm'), t('common.ok'), t('common.cancel')))) return;
     try {
-      setMessages(await fetchMessages(room));
-    } catch {
-      // keep what is already on screen
+      await flagMessage(m.id, userId);
+      setNotice({ tone: 'success', text: t('detail.flagged') });
+    } catch (error) {
+      setNotice({ tone: 'danger', text: t(errorKey(error)) });
     }
-  }, []);
+  };
+
+  const block = async (m: ChatMessage) => {
+    if (!userId || !m.sender_id) return;
+    const name = m.sender?.display_name ?? t('common.deletedUser');
+    if (!(await confirm(t('detail.blockConfirm', { name }), t('detail.block'), t('common.cancel')))) return;
+    try {
+      await blockUser(m.sender_id, userId);
+      setMessages((list) => list.filter((x) => x.sender_id !== m.sender_id));
+      setNotice({ tone: 'success', text: t('detail.blocked', { name }) });
+    } catch (error) {
+      setNotice({ tone: 'danger', text: t(errorKey(error)) });
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -384,6 +417,18 @@ export default function ReportDetailScreen() {
                 {!mine ? <Text style={styles.sender}>{m.sender?.display_name ?? t('common.deletedUser')}</Text> : null}
                 <Text style={styles.body}>{m.body}</Text>
                 <Text style={styles.time}>{formatDateTime(m.created_at, language)}</Text>
+                {!mine && m.sender_id ? (
+                  <View style={styles.msgActions}>
+                    <Pressable accessibilityRole="button" accessibilityLabel={t('detail.flagMessage')} onPress={() => void flagChat(m)} hitSlop={8} style={styles.msgAction}>
+                      <Ionicons name="flag-outline" size={13} color={colors.textMuted} />
+                      <Text style={styles.msgActionText}>{t('detail.flagMessage')}</Text>
+                    </Pressable>
+                    <Pressable accessibilityRole="button" accessibilityLabel={t('detail.block')} onPress={() => void block(m)} hitSlop={8} style={styles.msgAction}>
+                      <Ionicons name="ban-outline" size={13} color={colors.textMuted} />
+                      <Text style={styles.msgActionText}>{t('detail.block')}</Text>
+                    </Pressable>
+                  </View>
+                ) : null}
               </View>
             );
           })
@@ -449,6 +494,9 @@ const styles = StyleSheet.create({
   sender: { fontSize: font.small, fontWeight: '700', color: colors.primaryDark },
   time: { fontSize: 11, color: colors.textMuted, alignSelf: 'flex-end' },
   flag: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 44, alignSelf: 'flex-start' },
+  msgActions: { flexDirection: 'row', gap: spacing.md, marginTop: 4 },
+  msgAction: { flexDirection: 'row', alignItems: 'center', gap: 3, minHeight: 24 },
+  msgActionText: { fontSize: 11, color: colors.textMuted },
   composer: {
     flexDirection: 'row',
     alignItems: 'flex-end',

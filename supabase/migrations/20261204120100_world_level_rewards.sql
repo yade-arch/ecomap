@@ -1,25 +1,41 @@
--- EcoMap 11c: every new My World level pays real EcoPuan (world.level_reward, 40), once.
---   * Levels come from approved contributions only, so they cannot be bought or faked in the app.
+-- EcoMap 11c: My World XP, levels and their reward.
+--   * XP: 100 for every approved contribution, plus the XP of every object bought in the shop
+--     (30 for the cheap ones, 40 for the bigger ones). Neither can be faked from the app.
+--   * Every new level pays real EcoPuan (world.level_reward, 30), once.
 --   * A level lost to a reversed approval gives its reward back; winning it again pays again.
 --   * Levels reached before this migration are recorded with 0 points (no retroactive payout).
 --   * World Coins and the shop are not involved.
 
 insert into public.app_config (key, value, description) values
-  ('world.level_reward', '40', 'My World: EcoPuan for every new level')
+  ('world.level_reward', '30', 'My World: EcoPuan for every new level')
 on conflict (key) do nothing;
 
--- Level for a number of approved contributions. Same table as src/earthcare/world/model.ts.
-create or replace function private.world_player_level(p_total integer)
+-- XP an object gives when it is bought, and the XP a user has collected that way
+alter table public.world_shop_items add column if not exists xp integer not null default 0;
+alter table public.world_shop_items drop constraint if exists world_shop_items_xp_check;
+alter table public.world_shop_items add constraint world_shop_items_xp_check check (xp between 0 and 1000);
+update public.world_shop_items set xp = case when price >= 20 then 40 else 30 end where active;
+alter table public.user_worlds add column if not exists item_xp integer not null default 0;
+alter table public.user_worlds drop constraint if exists user_worlds_item_xp_check;
+alter table public.user_worlds add constraint user_worlds_item_xp_check check (item_xp >= 0);
+
+-- Level for an amount of XP. Same table as src/earthcare/world/model.ts (contributions x 100).
+create or replace function private.world_player_level(p_xp integer)
 returns integer
 language sql immutable set search_path = ''
 as $$
   select case
-    when coalesce(p_total, 0) >= 49 then 15 + (p_total - 49) / 6
+    when coalesce(p_xp, 0) >= 4900 then 15 + (p_xp - 4900) / 600
     else (select count(*)::int
           from unnest(array[0, 2, 4, 6, 9, 12, 15, 18, 22, 26, 30, 34, 39, 44, 49]) as t(at)
-          where t.at <= greatest(0, coalesce(p_total, 0)))
+          where t.at * 100 <= greatest(0, coalesce(p_xp, 0)))
   end;
 $$;
+
+create or replace function private.world_xp(w public.user_worlds)
+returns integer
+language sql immutable set search_path = ''
+as $$ select coalesce(w.approved_contributions, 0) * 100 + coalesce(w.item_xp, 0) $$;
 
 create table if not exists public.world_level_rewards (
   user_id uuid not null references public.profiles (id) on delete cascade,
@@ -34,7 +50,7 @@ alter table public.world_level_rewards enable row level security;
 insert into public.world_level_rewards (user_id, level, points)
 select uw.user_id, g.level, 0
 from public.user_worlds uw
-cross join lateral generate_series(2, private.world_player_level(uw.approved_contributions)) as g(level)
+cross join lateral generate_series(2, private.world_player_level(private.world_xp(uw))) as g(level)
 on conflict (user_id, level) do nothing;
 
 create or replace function private.world_level_rewards_sync()
@@ -48,11 +64,11 @@ declare
   v_row record;
   v_tx uuid;
 begin
-  if tg_op = 'UPDATE' and new.approved_contributions = old.approved_contributions then
+  if tg_op = 'UPDATE' and private.world_xp(new) = private.world_xp(old) then
     return null;
   end if;
-  v_level := private.world_player_level(new.approved_contributions);
-  v_points := greatest(0, private.config_num('world.level_reward', 40))::int;
+  v_level := private.world_player_level(private.world_xp(new));
+  v_points := greatest(0, private.config_num('world.level_reward', 30))::int;
 
   for v_row in
     delete from public.world_level_rewards r
@@ -80,7 +96,7 @@ $$;
 
 drop trigger if exists user_worlds_level_rewards on public.user_worlds;
 create trigger user_worlds_level_rewards
-  after insert or update of approved_contributions on public.user_worlds
+  after insert or update of approved_contributions, item_xp on public.user_worlds
   for each row execute function private.world_level_rewards_sync();
 
 -- Same as before, without the notification of the old four-stage world.
@@ -158,8 +174,9 @@ begin
     'world_coins', coalesce((select wl.balance from public.world_wallets wl where wl.user_id = v_uid), 0),
     'items', coalesce((select jsonb_object_agg(u.item_id, u.quantity) from public.user_world_items u
                        where u.user_id = v_uid), '{}'::jsonb),
-    'player_level', private.world_player_level(w.approved_contributions),
-    'level_reward_points', private.config_num('world.level_reward', 40)::int,
+    'item_xp', w.item_xp,
+    'player_level', private.world_player_level(private.world_xp(w)),
+    'level_reward_points', private.config_num('world.level_reward', 30)::int,
     'level_points_earned', coalesce((select sum(r.points)::int from public.world_level_rewards r where r.user_id = v_uid), 0),
     'server_time', now());
 end;
@@ -171,3 +188,43 @@ grant select on public.world_level_rewards to authenticated;
 drop policy if exists "Own world level rewards" on public.world_level_rewards;
 create policy "Own world level rewards" on public.world_level_rewards for select to authenticated
   using (user_id = (select auth.uid()) or (select private.is_points_admin()));
+
+-- Buying an object also gives its XP (a new level pays through the trigger above).
+create or replace function public.buy_world_item(p_item text)
+returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_uid uuid := (select auth.uid());
+  it public.world_shop_items;
+  v_owned integer;
+  v_balance integer;
+  v_new integer;
+begin
+  if v_uid is null then
+    raise exception 'not_authenticated' using errcode = '28000';
+  end if;
+  select * into it from public.world_shop_items i where i.id = p_item and i.active;
+  if not found then
+    raise exception 'item_not_found' using errcode = 'P0002';
+  end if;
+  insert into public.world_wallets (user_id) values (v_uid) on conflict (user_id) do nothing;
+  -- lock the wallet first: two taps at once cannot both spend the same coins
+  select w.balance into v_balance from public.world_wallets w where w.user_id = v_uid for update;
+  select u.quantity into v_owned from public.user_world_items u where u.user_id = v_uid and u.item_id = it.id;
+  if coalesce(v_owned, 0) >= it.max_quantity then
+    raise exception 'item_limit_reached' using errcode = 'P0001';
+  end if;
+  if v_balance < it.price then
+    raise exception 'insufficient_world_coins' using errcode = 'P0001';
+  end if;
+  v_new := private.world_wallet_add(v_uid, -it.price, 'purchase', null, it.id, it.name);
+  insert into public.user_world_items as u (user_id, item_id) values (v_uid, it.id)
+  on conflict (user_id, item_id) do update set quantity = u.quantity + 1, last_purchased_at = now();
+  perform private.world_recompute(v_uid);
+  -- the XP, and a wake-up for the user's My World subscription (Realtime)
+  update public.user_worlds uw set item_xp = uw.item_xp + it.xp, last_updated_at = now() where uw.user_id = v_uid;
+  return jsonb_build_object('status', 'ok', 'item_id', it.id, 'quantity', coalesce(v_owned, 0) + 1,
+                            'balance', v_new, 'xp', it.xp);
+end;
+$$;

@@ -39,13 +39,18 @@ function writeJson(key: string, value: unknown) {
   }
 }
 
+/** XP from objects, as this device last saw it (for the level shown outside My World). */
+export function cachedItemXp(uid: string | null | undefined): number {
+  return uid ? Math.max(0, Number(readJson<Partial<WorldState>>(cacheKey(uid))?.item_xp ?? 0) || 0) : 0;
+}
+
 export function normaliseWorld(raw: Record<string, unknown>): WorldState {
   const n = (v: unknown) => Math.max(0, Number(v ?? 0) || 0);
   const items: OwnedItems = {};
   for (const [id, qty] of Object.entries((raw.items ?? {}) as Record<string, unknown>)) {
     if (Object.hasOwn(CATALOG_BY_ID, id)) items[id as ItemId] = n(qty);
   }
-  return { approved_contributions: n(raw.approved_contributions), world_coins: n(raw.world_coins), items, level_reward_points: n(raw.level_reward_points) };
+  return { approved_contributions: n(raw.approved_contributions), item_xp: n(raw.item_xp), world_coins: n(raw.world_coins), items, level_reward_points: n(raw.level_reward_points) };
 }
 
 async function fetchWorld(): Promise<WorldState> {
@@ -68,7 +73,7 @@ export function useMyWorld() {
     setState({ uid, world: next });
     if (!fromServer) return;
     writeJson(cacheKey(uid), next);
-    const level = playerLevel(next.approved_contributions).level;
+    const level = playerLevel(next.approved_contributions, next.item_xp).level;
     const seen = readJson<number>(seenKey(uid));
     if (seen !== null && level > seen) {
       setLevelUp({ level, points: (level - seen) * next.level_reward_points });

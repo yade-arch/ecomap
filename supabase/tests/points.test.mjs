@@ -322,7 +322,7 @@ ok(r.rows[0]?.current_level === 1, 'new user gets a level 1 world on sign-up');
 let w = await myWorld(NEWBIE);
 ok(w.approved_contributions === 0 && w.current_level === 1 && w.contributions_to_next === 3, '0 contributions: level 1 (Kirli Dünya), 3 to go');
 ok(!w.unlocked_elements.includes('seagrass') && w.unlocked_elements.includes('sea'), 'level 1 elements: sea and shore only');
-await db.exec(`update public.app_config set value = '40' where key = 'world.level_reward'`);
+await db.exec(`update public.app_config set value = '30' where key = 'world.level_reward'`);
 await addContributions(NEWBIE, 1);
 w = await myWorld(NEWBIE);
 ok(w.approved_contributions === 1 && w.current_level === 1 && w.contributions_to_next === 2, '1 contribution (AI approval): counted, still level 1');
@@ -349,8 +349,8 @@ ok(w.current_level === 4 && w.contributions_to_next === 0 && w.next_level_at ===
 ok(['sea_turtle', 'sailboat', 'sun_rays'].every((e) => w.unlocked_elements.includes(e)), 'level 4 unlocks the sea turtle, sailboat and sun rays');
 const levelRows = async (uid) => (await db.query(`select count(*)::int n, coalesce(sum(points), 0)::int p from public.world_level_rewards where user_id = $1`, [uid])).rows[0];
 const rewardNotes = async (uid) => (await db.query(`select count(*)::int n from public.notifications where user_id = $1 and type = 'system' and data->>'kind' = 'world_reward'`, [uid])).rows[0].n;
-ok(w.player_level === 7 && w.level_reward_points === 40, '15 contributions: My World level 7, a level pays 40');
-ok((await levelRows(NEWBIE)).n === 6 && w.level_points_earned === 240, 'levels 2..7 paid 40 EcoPuan each');
+ok(w.player_level === 7 && w.level_reward_points === 30 && w.item_xp === 0, '15 contributions: My World level 7, a level pays 30');
+ok((await levelRows(NEWBIE)).n === 6 && w.level_points_earned === 180, 'levels 2..7 paid 30 EcoPuan each');
 ok((await rewardNotes(NEWBIE)) === 6, 'one in-app notification per new level');
 
 // persistence: reading again changes nothing (reopening the app loads the same world)
@@ -362,7 +362,7 @@ const lastReport = (await db.query(`select report_id from public.points_transact
 await db.query(`select private.reverse_report_reward($1, 'test')`, [lastReport]);
 w = await myWorld(NEWBIE);
 ok(w.approved_contributions === 14 && w.current_level === 3, 'a reversed approval leaves My World (back to level 3)');
-ok(w.player_level === 6 && w.level_points_earned === 200 && (await levelRows(NEWBIE)).n === 5, 'the lost level gives its 40 EcoPuan back');
+ok(w.player_level === 6 && w.level_points_earned === 150 && (await levelRows(NEWBIE)).n === 5, 'the lost level gives its 30 EcoPuan back');
 
 // security
 r = await as(MEHMET, 'select count(*)::int n from public.user_worlds');
@@ -411,6 +411,8 @@ ok(shop.items.find((i) => i.id === 'pine_grove').price === 5, 'a tree costs 5 Wo
 ok(!shop.items.some((i) => ['fish_school', 'dolphins', 'sky_sunset'].includes(i.id)), 'the old shop items are gone');
 
 // buying spends ONLY World Coins
+// objects give XP too; that is tested with the level rewards below, so here they give none
+await db.exec('update public.world_shop_items set xp = 0');
 const eco0 = await ecoPuan(NEWBIE);
 const ledgerRows = async () => (await db.query('select count(*)::int n from public.points_transactions')).rows[0].n;
 const ledger0 = await ledgerRows();
@@ -422,7 +424,7 @@ ok((await ecoPuan(NEWBIE)) === eco0, 'EcoPuan balance unchanged by the purchase:
 ok((await ledgerRows()) === ledger0, 'no EcoPuan ledger entry written by the purchase');
 w = await myWorld(NEWBIE);
 ok(w.items.pine_grove === 1 && w.world_coins === 345, 'My World returns the owned object and the coins');
-ok(w.player_level === level0, 'buying does not change the level');
+ok(w.player_level === level0 && w.item_xp === 0, 'an object without XP does not change the level');
 await db.exec(`update public.world_shop_items set max_quantity = 1 where id = 'garden_bench'`);
 await as(NEWBIE, `select public.buy_world_item('garden_bench') x`);
 r = await as(NEWBIE, `select public.buy_world_item('garden_bench') x`);
@@ -475,20 +477,22 @@ ok((await coins(MEHMET)) === rich, 'old purchase refunded: ' + rich);
 await db.exec('begin;\n' + shopSql + '\ncommit;');
 ok((await coins(MEHMET)) === rich, 'and not refunded twice');
 ok((await db.query(`select count(*)::int n from public.user_world_items where item_id = 'fish_school'`)).rows[0].n === 0, 'the retired object is no longer owned');
+await db.exec('update public.world_shop_items set xp = case when price >= 20 then 40 else 30 end where active');
 
 // ---------------------------------------------------------------------------
 // My World level rewards (real EcoPuan)
 // ---------------------------------------------------------------------------
 console.log('\n[world level rewards]');
 const { playerLevel } = await import(pathToFileURL(path.join(root, 'src', 'earthcare', 'world', 'model.ts')).href);
-const table = (await db.query('select g as total, private.world_player_level(g) as level from generate_series(0, 120) g order by g')).rows;
-ok(table.every((x) => playerLevel(x.total).level === x.level), 'server and app agree on the level for 0..120 contributions');
+const table = (await db.query('select g * 10 as xp, private.world_player_level(g * 10) as level from generate_series(0, 1200) g order by g')).rows;
+ok(table.every((x) => playerLevel(0, x.xp).level === x.level), 'server and app agree on the level for 0..12000 XP');
+ok(table.every((x) => x.xp % 100 !== 0 || playerLevel(x.xp / 100).level === x.level), 'and for 0..120 contributions');
 const beforeLv = await bal(NEWBIE);
 await addContributions(NEWBIE, 1); // 14 -> 15: level 7 again
 w = await myWorld(NEWBIE);
 const gained = (await bal(NEWBIE)) - beforeLv;
 const reportPoints = (await db.query(`select points from public.points_transactions where user_id = $1 and transaction_type = 'report_reward' order by created_at desc, points desc limit 1`, [NEWBIE])).rows[0].points;
-ok(w.player_level === 7 && gained === reportPoints + 40, 'winning the level again pays again: +' + gained);
+ok(w.player_level === 7 && gained === reportPoints + 30, 'winning the level again pays again: +' + gained);
 await myWorld(NEWBIE);
 await myWorld(NEWBIE);
 ok((await bal(NEWBIE)) === beforeLv + gained, 'opening My World again pays nothing');
@@ -499,7 +503,22 @@ await db.exec('begin;\n' + levelSql + '\ncommit;');
 ok((await bal(NEWBIE)) === quiet && (await levelRows(NEWBIE)).p === 0 && (await levelRows(NEWBIE)).n === 6, 'levels reached before the reward existed are recorded, not paid');
 await addContributions(NEWBIE, 3); // 15 -> 18: level 8
 await myWorld(NEWBIE);
-ok((await levelRows(NEWBIE)).p === 40, 'the next new level pays 40');
+ok((await levelRows(NEWBIE)).p === 30, 'the next new level pays 30');
+
+// buying an object gives its XP; enough XP is a new level, paid like any other
+await db.query(`select private.world_wallet_add($1, 100, 'contribution', null, null, 'test')`, [NEWBIE]);
+r = await as(NEWBIE, `select public.buy_world_item('rocky_shore') x`);
+w = await myWorld(NEWBIE);
+ok(r.rows?.[0].x.xp === 30 && w.item_xp === 30 && w.player_level === 8, 'a rock gives 30 XP (1830 XP, still level 8)');
+ok((await db.query(`select xp from public.world_shop_items where id = 'wind_turbine'`)).rows[0].xp === 40, 'a windmill gives 40 XP');
+await db.exec(`update public.world_shop_items set xp = 400 where id = 'rocky_shore'`);
+const ecoBeforeXp = await bal(NEWBIE);
+await as(NEWBIE, `select public.buy_world_item('rocky_shore') x`);
+w = await myWorld(NEWBIE);
+ok(w.item_xp === 430 && w.player_level === 9 && (await bal(NEWBIE)) === ecoBeforeXp + 30, 'XP from objects reaches level 9 and pays 30 EcoPuan');
+await db.exec(`update public.world_shop_items set xp = 30 where id = 'rocky_shore'`);
+r = await as(NEWBIE, `update public.user_worlds set item_xp = 99999 where user_id = $1`, [NEWBIE]);
+ok((await myWorld(NEWBIE)).item_xp === 430, 'XP cannot be edited from the app');
 r = await as(MEHMET, 'select count(*)::int n from public.world_level_rewards where user_id = $1', [NEWBIE]);
 ok(r.rows[0].n === 0, 'a citizen sees only their own level rewards');
 
@@ -509,6 +528,31 @@ const coinsBeforeRerun = await coins(NEWBIE);
 await db.exec('begin;\n' + fs.readFileSync(path.join(migDir, '20261202090000_world_coins_shop.sql'), 'utf8') + '\ncommit;');
 ok((await coins(MEHMET)) === mehmetRewards * 25 + mehmetCleanups * 40, 'backfill restores coins for past approvals');
 ok((await coins(NEWBIE)) === coinsBeforeRerun, 're-running the migration pays nobody twice');
+
+// ---------------------------------------------------------------------------
+// Report chats: report a message, block its sender, moderators hide it
+// ---------------------------------------------------------------------------
+console.log('\n[chat safety]');
+const anyReport = (await db.query('select id from public.pollution_reports order by created_at limit 1')).rows[0].id;
+await db.query('insert into public.report_chat_rooms (report_id) values ($1) on conflict do nothing', [anyReport]);
+const room = (await db.query('select id from public.report_chat_rooms where report_id = $1', [anyReport])).rows[0].id;
+const msg = (await db.query(`insert into public.chat_messages (room_id, sender_id, body) values ($1, $2, 'kaba mesaj') returning id`, [room, MEHMET])).rows[0].id;
+const sees = async (uid) => (await as(uid, 'select count(*)::int n from public.chat_messages where id = $1', [msg])).rows[0].n === 1;
+ok(await sees(AYSE), 'a chat message is visible to others');
+r = await as(AYSE, `insert into public.content_reports (reporter_id, target_type, target_id, reason) values ($1, 'chat_message', $2, 'flagged_in_chat')`, [AYSE, msg]);
+ok(!r.error, 'a user can report a chat message');
+r = await as(AYSE, 'insert into public.user_blocks (blocker_id, blocked_id) values ($1, $2)', [AYSE, MEHMET]);
+ok(!r.error && !(await sees(AYSE)), "after blocking, the sender's messages are hidden from the blocker");
+ok(await sees(NEWBIE), 'and still visible to everyone else');
+const flagId = (await db.query(`select id from public.content_reports where target_type = 'chat_message' and target_id = $1`, [msg])).rows[0].id;
+r = await as(AYSE, 'select public.resolve_content_report($1, true)', [flagId]);
+ok(r.error?.message === 'forbidden', 'only moderators close content reports');
+await db.query(`insert into public.staff_roles (user_id, role) values ($1, 'moderator') on conflict do nothing`, [ADMIN]);
+r = await as(ADMIN, 'select public.resolve_content_report($1, true)', [flagId]);
+ok(!r.error && !(await sees(NEWBIE)), 'a moderator hides the reported message for everyone');
+ok((await db.query('select status from public.content_reports where id = $1', [flagId])).rows[0].status === 'resolved', 'and the report is closed');
+r = await as(AYSE, 'delete from public.user_blocks where blocker_id = $1 and blocked_id = $2', [AYSE, MEHMET]);
+ok(!r.error, 'a block can be undone');
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

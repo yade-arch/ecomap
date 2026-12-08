@@ -7,7 +7,7 @@ import { useCallback, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { formatDateTime, useI18n } from '@/i18n';
-import { fetchCleanupQueue, fetchReportQueue, moderateCleanup, moderateReport, reanalyzePending } from '@/lib/api';
+import { type ContentFlag, fetchCleanupQueue, fetchContentFlags, fetchReportQueue, moderateCleanup, moderateReport, reanalyzePending, resolveContentFlag } from '@/lib/api';
 import { errorKey } from '@/lib/errors';
 import { formatDistance } from '@/lib/geo';
 import { publicPhotoUrl } from '@/lib/supabase';
@@ -23,6 +23,7 @@ export default function ModerationScreen() {
 
   const [cleanups, setCleanups] = useState<CleanupSubmission[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
+  const [flags, setFlags] = useState<ContentFlag[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -35,9 +36,10 @@ export default function ModerationScreen() {
       return;
     }
     try {
-      const [c, r] = await Promise.all([fetchCleanupQueue(), fetchReportQueue()]);
+      const [c, r, f] = await Promise.all([fetchCleanupQueue(), fetchReportQueue(), fetchContentFlags().catch(() => [] as ContentFlag[])]);
       setCleanups(c);
       setReports(r);
+      setFlags(f);
     } catch (error) {
       setNotice({ tone: 'danger', text: t(errorKey(error)) });
     } finally {
@@ -188,6 +190,47 @@ export default function ModerationScreen() {
             variant="ghost"
             onPress={() => router.push({ pathname: '/report/[id]', params: { id: item.id } })}
           />
+        </View>
+      ))}
+
+      <SectionTitle>{`${t('mod.flags')} (${flags.length})`}</SectionTitle>
+      {flags.length === 0 ? <Text style={styles.muted}>{t('mod.empty')}</Text> : null}
+      {flags.map((item) => (
+        <View key={item.id} style={styles.card}>
+          <Text style={styles.body}>
+            {item.target_type === 'chat_message' ? t('mod.flagMessage') : item.target_type === 'report' ? t('mod.flagReport') : t('mod.flagUser')}
+          </Text>
+          {item.body ? <Text style={styles.muted}>{`"${item.body}"`}</Text> : null}
+          <Text style={styles.muted}>{formatDateTime(item.created_at, language)}</Text>
+          <View style={styles.actions}>
+            {item.target_type === 'report' ? (
+              <Button
+                label={t('mod.openReport')}
+                icon="open-outline"
+                variant="secondary"
+                style={styles.action}
+                onPress={() => router.push({ pathname: '/report/[id]', params: { id: item.target_id } })}
+              />
+            ) : (
+              <Button
+                label={t('mod.hide')}
+                icon="eye-off-outline"
+                variant="danger"
+                style={styles.action}
+                loading={busyId === item.id}
+                disabled={busyId !== null}
+                onPress={() => void act(item.id, () => resolveContentFlag(item.id, true))}
+              />
+            )}
+            <Button
+              label={t('mod.dismiss')}
+              icon="close"
+              variant="secondary"
+              style={styles.action}
+              disabled={busyId !== null}
+              onPress={() => void act(item.id, () => resolveContentFlag(item.id, false))}
+            />
+          </View>
         </View>
       ))}
 

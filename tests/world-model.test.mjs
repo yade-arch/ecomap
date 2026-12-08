@@ -17,7 +17,7 @@ const { CATALOG, ownedCount, shopErrorText } = await import('../src/earthcare/wo
 const { clampToGrass, depthScale, freeSpot, GRASS, onGrass, readPlaced, spareCount, visiblePlaced } = await import('../src/earthcare/world/garden.ts');
 
 test('levels: neither instant nor endless (2 contributions at first, 6 later)', () => {
-  assert.deepEqual(playerLevel(0), { level: 1, xp: 0, into: 0, span: 200, progress: 0, remaining: 2 });
+  assert.deepEqual(playerLevel(0), { level: 1, xp: 0, into: 0, span: 200, progress: 0, toNext: 200, remaining: 2 });
   assert.equal(playerLevel(-3).level, 1);
   for (const [total, level] of [[1, 1], [2, 2], [4, 3], [8, 4], [9, 5], [26, 10], [48, 14], [49, 15], [54, 15], [55, 16]]) {
     assert.equal(playerLevel(total).level, level, `${total} contributions -> Lv ${level}`);
@@ -28,6 +28,9 @@ test('levels: neither instant nor endless (2 contributions at first, 6 later)', 
   }
   assert.equal(playerLevel(3).progress, 0.5);
   assert.equal(playerLevel(3).remaining, 1);
+  // objects bought give XP too: 1 contribution + 3 trees (90 XP) = 190 XP, one more tree is level 2
+  assert.deepEqual([playerLevel(1, 90).level, playerLevel(1, 120).level, playerLevel(1, 120).into], [1, 2, 20]);
+  assert.equal(playerLevel(0, 4900).level, playerLevel(49).level);
 });
 
 test('the island grows with the level', () => {
@@ -42,7 +45,7 @@ test('the island grows with the level', () => {
 });
 
 test('a new world is empty', () => {
-  assert.deepEqual(worldFromTotal(0), { approved_contributions: 0, world_coins: 0, items: {}, level_reward_points: 0 });
+  assert.deepEqual(worldFromTotal(0), { approved_contributions: 0, item_xp: 0, world_coins: 0, items: {}, level_reward_points: 0 });
   assert.equal(worldFromTotal(-4).approved_contributions, 0, 'never negative');
 });
 
@@ -63,6 +66,8 @@ test('shop catalogue in the app matches the database migration exactly', () => {
 
 test('objects are cheap: a tree costs 5 World Coins', () => {
   assert.equal(CATALOG.find((c) => c.id === 'pine_grove').price, 5);
+  // the XP an object gives: the same rule as the database migration (30, or 40 from 20 coins on)
+  assert.ok(CATALOG.every((c) => c.xp === (c.price >= 20 ? 40 : 30)), 'object XP');
   assert.ok(CATALOG.every((c) => c.price <= 40));
   assert.equal(ownedCount({ garden_pond: 99 }, 'garden_pond'), 10, 'never more than the limit');
   assert.equal(ownedCount({}, 'pine_grove'), 0);

@@ -55,7 +55,7 @@ function devSample(): { world: WorldState; levelUp: LevelUp | null } | null {
   return {
     world: worldFromTotal(contributionsForLevel(level), {
       world_coins: Number(q.get('coins') ?? 100) || 0,
-      level_reward_points: 40,
+      level_reward_points: 30,
       items: Object.fromEntries(CATALOG.map((c) => [c.id, Math.max(spareEach, kept.filter((p) => p.id === c.id).length)])),
     }),
     levelUp: q.get('levelup') === '1' ? { level, points: 40 } : null,
@@ -109,7 +109,7 @@ export function MyWorldScreen() {
 
   // ---- what is on screen ---------------------------------------------------------------------
   const state = sample?.world ?? mine.world;
-  const rank = playerLevel(state.approved_contributions);
+  const rank = playerLevel(state.approved_contributions, state.item_xp);
   const stage = STAGES[stageIndex(rank.level)];
   const prices = shop.prices;
   const placed = visiblePlaced(garden.placed, state.items);
@@ -130,11 +130,11 @@ export function MyWorldScreen() {
     setGhost((g) => (g && !g.key && g.id === id ? null : { id, ...freeSpot(placed) }));
   };
 
-  const stand = (id: ItemId, spot: Spot) => {
+  const stand = (id: ItemId, spot: Spot, bought = false) => {
     // newest first: it is always among the objects that are drawn
     garden.change((list) => [{ key: newKey(), id, u: spot.u, v: spot.v }, ...list]);
     setGhost(null);
-    say(`${CATALOG_BY_ID[id].label} placed. Tap it to move it.`);
+    say(bought ? `${CATALOG_BY_ID[id].label} placed: +${CATALOG_BY_ID[id].xp} XP. Tap it to move it.` : `${CATALOG_BY_ID[id].label} placed. Tap it to move it.`);
   };
 
   const move = (key: string, spot: Spot) => garden.change((list) => list.map((p) => (p.key === key ? { ...p, u: spot.u, v: spot.v } : p)));
@@ -156,15 +156,22 @@ export function MyWorldScreen() {
     if (ownedCount(state.items, id) >= item.max) return say('You already own as many of these as you can.');
     if (state.world_coins < prices[id]) return say(`You need ${prices[id] - state.world_coins} more World Coins. An approved report earns ${shop.earn.report}.`);
     if (sample) {
-      setSample({ ...sample, world: { ...sample.world, world_coins: sample.world.world_coins - prices[id], items: { ...sample.world.items, [id]: ownedCount(sample.world.items, id) + 1 } } });
-      return stand(id, { u, v });
+      const next = {
+        ...sample.world,
+        world_coins: sample.world.world_coins - prices[id],
+        item_xp: sample.world.item_xp + item.xp,
+        items: { ...sample.world.items, [id]: ownedCount(sample.world.items, id) + 1 },
+      };
+      const level = playerLevel(next.approved_contributions, next.item_xp).level;
+      setSample({ world: next, levelUp: level > rank.level ? { level, points: (level - rank.level) * next.level_reward_points } : sample.levelUp });
+      return stand(id, { u, v }, true);
     }
     setBusy(true);
     try {
       const error = await buy(id);
       if (error) return say(error);
       await reload();
-      stand(id, { u, v });
+      stand(id, { u, v }, true);
     } finally {
       setBusy(false);
     }
