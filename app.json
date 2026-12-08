@@ -27,7 +27,7 @@
       }
     },
     "android": {
-      "package": "com.ecomap.app",
+      "package": "com.earthcare.app",
       "adaptiveIcon": {
         "backgroundColor": "#059669",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

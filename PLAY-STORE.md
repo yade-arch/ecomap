@@ -50,6 +50,7 @@ Daha temiz bir şehir için her katkı önemli.
 - **İzinler:** Kamera (bildirim fotoğrafı), konum yalnızca uygulama açıkken (bildirim ve harita), fiziksel aktivite (Eko-Ulaşım adımları), bildirimler. Arka plan konumu, mikrofon, galeri/dosya erişimi, tam ekran bildirim, kesin alarm ve reklam kimliği izinleri engellendi.
 - **Kullanıcı içeriği (UGC):** Bildirimler ve sohbet mesajları "Şikâyet et" ile moderatörlere gönderilebilir, kullanıcılar "Engelle" ile engellenebilir; moderatörler şikâyetleri Moderasyon ekranında gizler veya kapatır.
 - **Hedef SDK:** 36 (app.json → expo-build-properties).
+- **Paket adı:** com.earthcare.app
 
 ## 4. Gerekli görseller
 
