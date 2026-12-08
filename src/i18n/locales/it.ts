@@ -287,7 +287,7 @@ export const it: Partial<Strings> = {
   'notif.points_adjusted': 'Lo staff ha aggiornato i tuoi EcoPunti ({d} EC): {r}',
   'notif.reward_redeemed': 'Il codice del tuo premio è pronto: {c}',
   'notif.eco_points': 'Hai guadagnato EcoPunti camminando o pedalando!',
-  'notif.world_level': 'Il tuo Mondo ha raggiunto un nuovo livello: {l}/4! Apri la scheda Il mio mondo.',
+  'notif.world_reward': 'Il tuo Mondo ha raggiunto il livello {l}: +{p} EcoPuan!',
   'tabs.myworld': 'Il mio mondo',
   'profile.notifications': 'Notifiche ({n})',
   'profile.panel': 'Pannello di gestione',

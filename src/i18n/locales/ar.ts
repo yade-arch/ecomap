@@ -287,7 +287,7 @@ export const ar: Partial<Strings> = {
   'notif.points_adjusted': 'عدّل الموظفون نقاطك البيئية ({d} EC): {r}',
   'notif.reward_redeemed': 'رمز مكافأتك جاهز: {c}',
   'notif.eco_points': 'كسبت نقاطًا بيئية بالمشي أو ركوب الدراجة!',
-  'notif.world_level': 'وصل عالمك إلى مستوى جديد: {l}/4! افتح تبويب عالمي.',
+  'notif.world_reward': 'وصل عالمك إلى المستوى {l}: +{p} EcoPuan!',
   'tabs.myworld': 'عالمي',
   'profile.notifications': 'الإشعارات ({n})',
   'profile.panel': 'لوحة الإدارة',

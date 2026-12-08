@@ -5,7 +5,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = process.argv[2] ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const db = new PGlite({ extensions: { pgcrypto } });
@@ -79,6 +79,9 @@ try {
 }
 
 const bal = async (id) => (await db.query('select total_points from public.profiles where id = $1', [id])).rows[0].total_points;
+
+// My World pays EcoPuan for new levels; switched off here so the other rules are checked alone.
+await db.exec(`update public.app_config set value = '0' where key = 'world.level_reward'`);
 
 console.log('\n[seed]');
 ok((await bal(AYSE)) === 1250, 'Ayşe 1250');
@@ -319,6 +322,7 @@ ok(r.rows[0]?.current_level === 1, 'new user gets a level 1 world on sign-up');
 let w = await myWorld(NEWBIE);
 ok(w.approved_contributions === 0 && w.current_level === 1 && w.contributions_to_next === 3, '0 contributions: level 1 (Kirli Dünya), 3 to go');
 ok(!w.unlocked_elements.includes('seagrass') && w.unlocked_elements.includes('sea'), 'level 1 elements: sea and shore only');
+await db.exec(`update public.app_config set value = '40' where key = 'world.level_reward'`);
 await addContributions(NEWBIE, 1);
 w = await myWorld(NEWBIE);
 ok(w.approved_contributions === 1 && w.current_level === 1 && w.contributions_to_next === 2, '1 contribution (AI approval): counted, still level 1');
@@ -343,8 +347,11 @@ await addContributions(NEWBIE, 1);
 w = await myWorld(NEWBIE);
 ok(w.current_level === 4 && w.contributions_to_next === 0 && w.next_level_at === null, '15 contributions: level 4 (Sağlıklı Ekosistem)');
 ok(['sea_turtle', 'sailboat', 'sun_rays'].every((e) => w.unlocked_elements.includes(e)), 'level 4 unlocks the sea turtle, sailboat and sun rays');
-r = await db.query(`select count(*)::int n from public.notifications where user_id = $1 and type = 'system' and data->>'kind' = 'world_level'`, [NEWBIE]);
-ok(r.rows[0].n === 3, 'one in-app notification per level reached (2, 3, 4)');
+const levelRows = async (uid) => (await db.query(`select count(*)::int n, coalesce(sum(points), 0)::int p from public.world_level_rewards where user_id = $1`, [uid])).rows[0];
+const rewardNotes = async (uid) => (await db.query(`select count(*)::int n from public.notifications where user_id = $1 and type = 'system' and data->>'kind' = 'world_reward'`, [uid])).rows[0].n;
+ok(w.player_level === 7 && w.level_reward_points === 40, '15 contributions: My World level 7, a level pays 40');
+ok((await levelRows(NEWBIE)).n === 6 && w.level_points_earned === 240, 'levels 2..7 paid 40 EcoPuan each');
+ok((await rewardNotes(NEWBIE)) === 6, 'one in-app notification per new level');
 
 // persistence: reading again changes nothing (reopening the app loads the same world)
 const again = await myWorld(NEWBIE);
@@ -355,6 +362,7 @@ const lastReport = (await db.query(`select report_id from public.points_transact
 await db.query(`select private.reverse_report_reward($1, 'test')`, [lastReport]);
 w = await myWorld(NEWBIE);
 ok(w.approved_contributions === 14 && w.current_level === 3, 'a reversed approval leaves My World (back to level 3)');
+ok(w.player_level === 6 && w.level_points_earned === 200 && (await levelRows(NEWBIE)).n === 5, 'the lost level gives its 40 EcoPuan back');
 
 // security
 r = await as(MEHMET, 'select count(*)::int n from public.user_worlds');
@@ -398,41 +406,48 @@ ok((await coins(NEWBIE)) === c0, 'municipal EcoPuan adjustment does not change W
 // shop catalogue
 r = await as('anon', 'select public.get_world_shop() s');
 const shop = r.rows?.[0].s;
-ok(shop && shop.items.length >= 12 && shop.signed_in === false && shop.balance === 0, 'anyone can browse the catalogue (' + shop?.items.length + ' items)');
-ok(['sea', 'coast', 'decor'].every((c) => shop.items.some((i) => i.category === c)), 'items in all three categories');
+ok(shop && shop.items.length === 9 && shop.signed_in === false && shop.balance === 0, 'anyone can browse the nine garden objects (' + shop?.items.length + ')');
+ok(shop.items.find((i) => i.id === 'pine_grove').price === 5, 'a tree costs 5 World Coins');
+ok(!shop.items.some((i) => ['fish_school', 'dolphins', 'sky_sunset'].includes(i.id)), 'the old shop items are gone');
 
 // buying spends ONLY World Coins
 const eco0 = await ecoPuan(NEWBIE);
 const ledgerRows = async () => (await db.query('select count(*)::int n from public.points_transactions')).rows[0].n;
 const ledger0 = await ledgerRows();
-const level0 = (await myWorld(NEWBIE)).current_level;
-r = await as(NEWBIE, `select public.buy_world_item('fish_school') x`);
-ok(r.rows?.[0].x.status === 'ok' && r.rows[0].x.balance === 350 - 80, 'buy "Balık sürüsü": 350 -> 270 World Coins');
-ok((await coins(NEWBIE)) === 270, 'wallet balance stored');
+const level0 = (await myWorld(NEWBIE)).player_level;
+r = await as(NEWBIE, `select public.buy_world_item('pine_grove') x`);
+ok(r.rows?.[0].x.status === 'ok' && r.rows[0].x.balance === 345, 'buy a tree: 350 -> 345 World Coins');
+ok((await coins(NEWBIE)) === 345, 'wallet balance stored');
 ok((await ecoPuan(NEWBIE)) === eco0, 'EcoPuan balance unchanged by the purchase: ' + eco0);
 ok((await ledgerRows()) === ledger0, 'no EcoPuan ledger entry written by the purchase');
 w = await myWorld(NEWBIE);
-ok(w.items.fish_school === 1 && w.world_coins === 270, 'My World returns the owned item and the coins');
-ok(w.current_level === level0, 'buying does not change the cleanliness level');
-await as(NEWBIE, `select public.buy_world_item('fish_school') x`);
-await as(NEWBIE, `select public.buy_world_item('fish_school') x`);
-ok((await myWorld(NEWBIE)).items.fish_school === 3 && (await coins(NEWBIE)) === 110, '3 schools bought: 110 coins left');
-r = await as(NEWBIE, `select public.buy_world_item('fish_school') x`);
-ok(r.error?.message === 'item_limit_reached', 'item limit enforced (max 3)');
-r = await as(NEWBIE, `select public.buy_world_item('dolphins') x`);
-ok(r.error?.message === 'insufficient_world_coins' && (await coins(NEWBIE)) === 110, 'not enough World Coins: refused, nothing spent');
+ok(w.items.pine_grove === 1 && w.world_coins === 345, 'My World returns the owned object and the coins');
+ok(w.player_level === level0, 'buying does not change the level');
+await db.exec(`update public.world_shop_items set max_quantity = 1 where id = 'garden_bench'`);
+await as(NEWBIE, `select public.buy_world_item('garden_bench') x`);
+r = await as(NEWBIE, `select public.buy_world_item('garden_bench') x`);
+ok(r.error?.message === 'item_limit_reached', 'item limit enforced');
+await db.exec(`update public.world_shop_items set max_quantity = 30 where id = 'garden_bench'`);
+for (let i = 0; i < 8; i++) await as(NEWBIE, `select public.buy_world_item('wind_turbine') x`);
+ok((await myWorld(NEWBIE)).items.wind_turbine === 8 && (await coins(NEWBIE)) === 15, '8 windmills bought: 15 coins left');
+r = await as(NEWBIE, `select public.buy_world_item('wind_turbine') x`);
+ok(r.error?.message === 'insufficient_world_coins' && (await coins(NEWBIE)) === 15, 'not enough World Coins: refused, nothing spent');
 r = await as(NEWBIE, `select public.buy_world_item('golden_yacht') x`);
 ok(r.error?.message === 'item_not_found', 'unknown item refused');
-r = await as('anon', `select public.buy_world_item('seagulls') x`);
+r = await as(NEWBIE, `select public.buy_world_item('dolphins') x`);
+ok(r.error?.message === 'item_not_found', 'retired item refused');
+r = await as('anon', `select public.buy_world_item('pine_grove') x`);
 ok(!!r.error, 'anon cannot buy');
 
 // no back doors
 r = await as(NEWBIE, `update public.world_wallets set balance = 99999 where user_id = $1`, [NEWBIE]);
-ok((await coins(NEWBIE)) === 110, 'wallet cannot be edited from the app');
-r = await as(NEWBIE, `insert into public.user_world_items (user_id, item_id) values ($1, 'dolphins')`, [NEWBIE]);
+ok((await coins(NEWBIE)) === 15, 'wallet cannot be edited from the app');
+r = await as(NEWBIE, `insert into public.user_world_items (user_id, item_id) values ($1, 'solar_panel')`, [NEWBIE]);
 ok(!!r.error, 'items cannot be inserted from the app');
 r = await as(NEWBIE, `insert into public.world_coin_transactions (user_id, amount, kind, balance_after) values ($1, 500, 'contribution', 500)`, [NEWBIE]);
 ok(!!r.error, 'coin history cannot be written from the app');
+r = await as(NEWBIE, `insert into public.world_level_rewards (user_id, level, points) values ($1, 90, 40)`, [NEWBIE]);
+ok(!!r.error, 'level rewards cannot be written from the app');
 r = await db.query(`select count(*)::int n from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname ~* '(convert|exchange|transfer).*(coin|point|eco)|(coin|point|eco).*(convert|exchange|transfer)'`);
 ok(r.rows[0].n === 0, 'no conversion / transfer function between EcoPuan and World Coins');
 r = await as(MEHMET, 'select count(*)::int n from public.world_coin_transactions');
@@ -443,23 +458,50 @@ const cAyse = await coins(AYSE);
 r = await as(AYSE, 'select public.redeem_reward($1) x', [cafe]);
 ok(!r.error && (await coins(AYSE)) === cAyse, 'redeeming EcoPuan for a reward leaves World Coins as they were');
 
-// sky themes: must be owned
-r = await as(NEWBIE, `select public.set_world_sky('sunset') x`);
-ok(r.error?.code === '42501', 'sky theme not owned: refused');
-await addContributions(NEWBIE, 4); // +100 -> 210
-r = await as(NEWBIE, `select public.buy_world_item('sky_sunset') x`);
-ok(r.rows?.[0].x.balance === 10, 'buy "Gün batımı gökyüzü": 210 -> 10');
-r = await as(NEWBIE, `select public.set_world_sky('sunset') x`);
-ok(r.rows?.[0].x.sky_theme === 'sunset' && (await myWorld(NEWBIE)).sky_theme === 'sunset', 'owned theme applied and saved');
-r = await as(NEWBIE, `select public.set_world_sky('day') x`);
-ok(r.rows?.[0].x.sky_theme === 'day', 'default sky is always free');
-
-// history for the shop screen
+// history for the page
 r = await as(NEWBIE, 'select public.get_world_shop() s');
 const mine = r.rows?.[0].s;
-ok(mine.signed_in && mine.balance === 10 && mine.items.find((i) => i.id === 'fish_school').owned === 3, 'shop shows my balance and owned counts');
-ok(mine.history[0].kind === 'contribution' || mine.history[0].kind === 'purchase', 'shop shows the coin history');
-ok(mine.history.some((h) => h.kind === 'purchase' && h.amount === -80 && h.item_id === 'fish_school'), 'purchase recorded with -80 and the item');
+ok(mine.signed_in && mine.balance === 15 && mine.items.find((i) => i.id === 'wind_turbine').owned === 8, 'shop shows my balance and owned counts');
+ok(mine.history.some((h) => h.kind === 'purchase' && h.amount === -5 && h.item_id === 'pine_grove'), 'purchase recorded with -5 and the object');
+
+// a retired object bought in the old shop is refunded exactly once
+const shopSql = fs.readFileSync(path.join(migDir, '20261204110000_world_garden_shop.sql'), 'utf8');
+await db.query(`select private.world_wallet_add($1, 200, 'contribution', null, null, 'test')`, [MEHMET]);
+const rich = await coins(MEHMET);
+await db.query(`select private.world_wallet_add($1, -160, 'purchase', null, 'fish_school', 'test')`, [MEHMET]);
+await db.query(`insert into public.user_world_items (user_id, item_id, quantity) values ($1, 'fish_school', 2)`, [MEHMET]);
+await db.exec('begin;\n' + shopSql + '\ncommit;');
+ok((await coins(MEHMET)) === rich, 'old purchase refunded: ' + rich);
+await db.exec('begin;\n' + shopSql + '\ncommit;');
+ok((await coins(MEHMET)) === rich, 'and not refunded twice');
+ok((await db.query(`select count(*)::int n from public.user_world_items where item_id = 'fish_school'`)).rows[0].n === 0, 'the retired object is no longer owned');
+
+// ---------------------------------------------------------------------------
+// My World level rewards (real EcoPuan)
+// ---------------------------------------------------------------------------
+console.log('\n[world level rewards]');
+const { playerLevel } = await import(pathToFileURL(path.join(root, 'src', 'earthcare', 'world', 'model.ts')).href);
+const table = (await db.query('select g as total, private.world_player_level(g) as level from generate_series(0, 120) g order by g')).rows;
+ok(table.every((x) => playerLevel(x.total).level === x.level), 'server and app agree on the level for 0..120 contributions');
+const beforeLv = await bal(NEWBIE);
+await addContributions(NEWBIE, 1); // 14 -> 15: level 7 again
+w = await myWorld(NEWBIE);
+const gained = (await bal(NEWBIE)) - beforeLv;
+const reportPoints = (await db.query(`select points from public.points_transactions where user_id = $1 and transaction_type = 'report_reward' order by created_at desc, points desc limit 1`, [NEWBIE])).rows[0].points;
+ok(w.player_level === 7 && gained === reportPoints + 40, 'winning the level again pays again: +' + gained);
+await myWorld(NEWBIE);
+await myWorld(NEWBIE);
+ok((await bal(NEWBIE)) === beforeLv + gained, 'opening My World again pays nothing');
+const levelSql = fs.readFileSync(path.join(migDir, '20261204120100_world_level_rewards.sql'), 'utf8');
+await db.exec(`delete from public.world_level_rewards where user_id = '${NEWBIE}'`);
+const quiet = await bal(NEWBIE);
+await db.exec('begin;\n' + levelSql + '\ncommit;');
+ok((await bal(NEWBIE)) === quiet && (await levelRows(NEWBIE)).p === 0 && (await levelRows(NEWBIE)).n === 6, 'levels reached before the reward existed are recorded, not paid');
+await addContributions(NEWBIE, 3); // 15 -> 18: level 8
+await myWorld(NEWBIE);
+ok((await levelRows(NEWBIE)).p === 40, 'the next new level pays 40');
+r = await as(MEHMET, 'select count(*)::int n from public.world_level_rewards where user_id = $1', [NEWBIE]);
+ok(r.rows[0].n === 0, 'a citizen sees only their own level rewards');
 
 // the migration is idempotent and backfills users who have no coins yet
 await db.exec(`delete from public.world_coin_transactions where user_id = '${MEHMET}'; update public.world_wallets set balance = 0, lifetime_earned = 0 where user_id = '${MEHMET}';`);

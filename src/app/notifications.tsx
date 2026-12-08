@@ -49,7 +49,7 @@ export default function NotificationsScreen() {
       return t('notif.report_status', { c: code, s: status });
     }
     const str = (k: string) => (typeof n.data?.[k] === 'string' || typeof n.data?.[k] === 'number' ? String(n.data[k]) : '');
-    if (n.type === 'system' && n.data?.kind === 'world_level') return t('notif.world_level', { l: str('level') });
+    if (n.type === 'system' && n.data?.kind === 'world_reward') return t('notif.world_reward', { l: str('level'), p: str('points') });
     if (n.type === 'mystery_drop') return t('notif.mystery_drop', { l: str('label'), t: str('title') });
     if (n.type === 'points_adjusted') {
       const delta = Number(n.data?.delta ?? 0);

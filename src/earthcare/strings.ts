@@ -60,6 +60,7 @@ export const LEDGER_LABEL: Record<LedgerType, string> = {
   municipal_adjustment: 'Yetkili puan işlemi',
   municipal_set: 'Yetkili puan ataması',
   reward_redeem: 'Ödül kullanımı',
+  world_level_reward: 'Dünyam seviye ödülü',
 };
 
 /** Ready-made reasons for the admin editor (free text is also allowed). */

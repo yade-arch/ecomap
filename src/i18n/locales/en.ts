@@ -300,7 +300,7 @@ export const en = {
   "notif.points_adjusted": "Staff updated your EcoPoints ({d} EC): {r}",
   "notif.reward_redeemed": "Your reward code is ready: {c}",
   "notif.eco_points": "You earned EcoPoints by walking or cycling!",
-  "notif.world_level": "Your My World reached a new level: {l}/4! Open the My World tab to see it.",
+  "notif.world_reward": "My World reached level {l}: +{p} EcoPuan!",
   "tabs.myworld": "My World",
   "profile.notifications": "Notifications ({n})",
   "profile.panel": "Admin panel",

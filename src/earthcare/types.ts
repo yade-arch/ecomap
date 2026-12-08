@@ -9,7 +9,8 @@ export type LedgerType =
   | 'reversal'
   | 'municipal_adjustment'
   | 'municipal_set'
-  | 'reward_redeem';
+  | 'reward_redeem'
+  | 'world_level_reward';
 
 export interface LedgerEntry {
   id: string;

@@ -1,6 +1,7 @@
 // EARTHCARE · Ana Ekran (reference board, light version): a question line, the user's city photo
 // running edge to edge and fading softly into the mint page at its bottom, a white glass
-// stats card overlapping the photo, the glowing "Çevresel Katkı Bildir" button and four cards.
+// stats card overlapping the photo, the glowing "Çevresel Katkı Bildir" button, the big My World
+// card and three small cards.
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { type Href, useRouter } from 'expo-router';
@@ -15,6 +16,7 @@ import { EcHeader, EcNotice } from '@/earthcare/components/ui';
 import { useEcPoints } from '@/earthcare/points-context';
 import { ec, formatKg, formatPoints, MAX_CONTENT_WIDTH } from '@/earthcare/theme';
 import { useWalk } from '@/earthcare/walk';
+import { HomeCard } from '@/earthcare/world/HomeCard';
 import { useI18n } from '@/i18n';
 import { useAuth } from '@/providers/auth';
 import { glassBg, isDark } from '@/ui/mode';
@@ -107,6 +109,8 @@ export function EarthcareHomeScreen() {
             <GradientButton label="Çevresel Katkı Bildir" icon="camera-outline" height={64} onPress={() => (userId ? go('/ecopuan/contribute') : go('/auth/sign-in'))} />
           </View>
 
+          <HomeCard title={t('tabs.myworld')} contributions={(profile?.reports_count ?? 0) + (profile?.cleans_count ?? 0)} onPress={() => go('/myworld')} />
+
           <View style={styles.grid}>
             <Card
               title="EcoRewards"
@@ -135,16 +139,6 @@ export function EarthcareHomeScreen() {
               icon={
                 <IconTile bg="#FFF6D6">
                   <MaterialCommunityIcons name="target" size={28} color="#E39A00" />
-                </IconTile>
-              }
-            />
-            <Card
-              title={t('tabs.myworld')}
-              sub="Kendi Ekosistemin"
-              onPress={() => go('/myworld')}
-              icon={
-                <IconTile bg="#E3F7E9">
-                  <Ionicons name="earth" size={26} color="#16A34A" />
                 </IconTile>
               }
             />
@@ -214,8 +208,8 @@ const styles = StyleSheet.create({
     Platform.OS === 'web'
       ? ({ borderRadius: 0, boxShadow: '0 0 0 4px rgba(120,235,160,0.35), 0 10px 28px rgba(34,180,90,0.45)' } as object)
       : { borderRadius: 0, shadowColor: '#34C76F', shadowOpacity: 0.5, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 9 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  card: { flexBasis: '46%', flexGrow: 1, alignItems: 'flex-start', gap: 4, borderRadius: 0, paddingVertical: 16, paddingHorizontal: 16, ...glass },
-  cardTitle: { fontSize: 16, fontWeight: '900', color: ds.ink, marginTop: 6 },
-  cardSub: { fontSize: 12.5, color: ds.sub },
+  grid: { flexDirection: 'row', gap: 10 },
+  card: { flex: 1, alignItems: 'flex-start', gap: 3, borderRadius: 0, paddingVertical: 12, paddingHorizontal: 10, ...glass },
+  cardTitle: { fontSize: 13.5, fontWeight: '900', color: ds.ink, marginTop: 5 },
+  cardSub: { fontSize: 11, color: ds.sub },
 });

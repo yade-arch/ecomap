@@ -287,7 +287,7 @@ export const ru: Partial<Strings> = {
   'notif.points_adjusted': 'Сотрудники изменили ваши ЭкоБаллы ({d} EC): {r}',
   'notif.reward_redeemed': 'Код вашей награды готов: {c}',
   'notif.eco_points': 'Вы получили ЭкоБаллы за ходьбу или велосипед!',
-  'notif.world_level': 'Ваш Мир достиг нового уровня: {l}/4! Откройте вкладку «Мой мир».',
+  'notif.world_reward': 'Ваш Мир достиг уровня {l}: +{p} EcoPuan!',
   'tabs.myworld': 'Мой мир',
   'profile.notifications': 'Уведомления ({n})',
   'profile.panel': 'Панель управления',

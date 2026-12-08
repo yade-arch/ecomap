@@ -1,70 +1,56 @@
-// My World shop catalogue (display side). The database (world_shop_items) is the source of truth
-// for prices and limits; this mirror gives each item its icon and lets the shop render offline.
-// tests/world-model.test.mjs checks that it matches the migration exactly.
-
-export type ItemCategory = 'sea' | 'coast' | 'decor';
-export type SkyTheme = 'day' | 'sunset' | 'morning';
+// The objects of My World. The database (world_shop_items) is the source of truth for prices and
+// limits; this mirror lets the tray render offline. tests/world-model.test.mjs checks that both
+// match. `name` and `description` are the database texts, `label` is what the My World page shows.
 
 export type ItemId =
-  | 'seagrass_meadow'
-  | 'fish_school'
-  | 'sea_plants'
-  | 'reef_habitat'
-  | 'rock_formation'
-  | 'dolphins'
   | 'pine_grove'
   | 'coastal_plants'
-  | 'small_pier'
   | 'rocky_shore'
-  | 'seagulls'
-  | 'sailboat'
-  | 'small_boat'
-  | 'sky_sunset'
-  | 'sky_morning';
+  | 'garden_bench'
+  | 'street_lamp'
+  | 'garden_pond'
+  | 'small_pier'
+  | 'solar_panel'
+  | 'wind_turbine';
+
+export type ItemGroup = 'nature' | 'structures' | 'decorations';
 
 export interface CatalogItem {
   id: ItemId;
-  category: ItemCategory;
+  category: 'coast' | 'decor';
   name: string;
   description: string;
   price: number;
   max: number;
-  /** MaterialCommunityIcons name */
-  icon: string;
-  tint: string;
+  label: string;
+  group: ItemGroup;
+  /** height on the island, as a share of the level-1 island width */
+  size: number;
 }
 
-export const CATEGORY_LABELS: Record<ItemCategory, string> = {
-  sea: 'Deniz ve Ekosistem',
-  coast: 'Kıyı ve Doğa',
-  decor: 'Dünya Dekorasyonları',
-};
+export const GROUPS: { id: ItemGroup; label: string }[] = [
+  { id: 'nature', label: 'Nature' },
+  { id: 'structures', label: 'Structures' },
+  { id: 'decorations', label: 'Decorations' },
+];
 
 export const CATALOG: CatalogItem[] = [
-  { id: 'seagrass_meadow', category: 'sea', name: 'Deniz çayırı alanı', description: 'Koyuna yeni bir Posidonia çayırı ekler; balıklara yuva olur.', price: 60, max: 3, icon: 'grass', tint: '#2f855a' },
-  { id: 'fish_school', category: 'sea', name: 'Balık sürüsü', description: 'Koyda yüzen rengârenk yeni bir balık sürüsü.', price: 80, max: 3, icon: 'fish', tint: '#0284c7' },
-  { id: 'sea_plants', category: 'sea', name: 'Su altı bitkileri', description: 'Akıntıyla salınan yosunlar ve deniz bitkileri.', price: 70, max: 2, icon: 'sprout', tint: '#4d7c0f' },
-  { id: 'reef_habitat', category: 'sea', name: 'Deniz tabanı yaşam alanı', description: 'Süngerler, deniz yıldızları ve kestaneleriyle canlı bir dip.', price: 120, max: 2, icon: 'star-four-points', tint: '#ea580c' },
-  { id: 'rock_formation', category: 'sea', name: 'Doğal kaya oluşumu', description: 'Denizden yükselen, canlılara sığınak olan kayalar.', price: 90, max: 2, icon: 'terrain', tint: '#78716c' },
-  { id: 'dolphins', category: 'sea', name: 'Yunus ailesi', description: 'Açıkta zıplayarak yüzen üç yunus.', price: 250, max: 1, icon: 'dolphin', tint: '#0369a1' },
-  { id: 'pine_grove', category: 'coast', name: 'Çam korusu', description: 'Tepelere yeni kızılçamlar diker.', price: 70, max: 3, icon: 'pine-tree', tint: '#166534' },
-  { id: 'coastal_plants', category: 'coast', name: 'Kıyı bitkileri', description: 'Zakkum ve lavantalar kıyıyı renklendirir.', price: 40, max: 3, icon: 'flower', tint: '#db2777' },
-  { id: 'small_pier', category: 'coast', name: 'Küçük iskele', description: 'Karşı kıyıya ahşap bir iskele ve kayığı.', price: 120, max: 1, icon: 'bridge', tint: '#92400e' },
-  { id: 'rocky_shore', category: 'coast', name: 'Kayalık sahil', description: 'Doğal kaya kümeleriyle sahil dekorasyonu.', price: 60, max: 2, icon: 'image-filter-hdr', tint: '#57534e' },
-  { id: 'seagulls', category: 'coast', name: 'Martı sürüsü', description: 'Koyun üstünde süzülen yeni martılar.', price: 50, max: 2, icon: 'bird', tint: '#475569' },
-  { id: 'sailboat', category: 'decor', name: 'Yelkenli', description: 'Koyda rüzgârla süzülen bir yelkenli.', price: 150, max: 3, icon: 'sail-boat', tint: '#1d4ed8' },
-  { id: 'small_boat', category: 'decor', name: 'Küçük tekne', description: 'Dalgalarla hafifçe sallanan bir balıkçı teknesi.', price: 90, max: 3, icon: 'rowing', tint: '#0e7490' },
-  { id: 'sky_sunset', category: 'decor', name: 'Gün batımı gökyüzü', description: 'Dünyanı turuncu-pembe bir gün batımıyla aydınlat.', price: 200, max: 1, icon: 'weather-sunset', tint: '#e11d48' },
-  { id: 'sky_morning', category: 'decor', name: 'Altın sabah ışığı', description: 'Yumuşak, altın renkli bir sabah ışıklandırması.', price: 160, max: 1, icon: 'weather-sunset-up', tint: '#d97706' },
+  { id: 'pine_grove', category: 'coast', name: 'Çam ağacı', description: 'Adana dikebileceğin küçük bir çam.', price: 5, max: 60, label: 'Tree', group: 'nature', size: 0.17 },
+  { id: 'coastal_plants', category: 'coast', name: 'Çiçek öbeği', description: 'Pembe çiçekli bir çalı.', price: 5, max: 60, label: 'Flowers', group: 'nature', size: 0.1 },
+  { id: 'rocky_shore', category: 'coast', name: 'Kaya', description: 'Yosunlu bir kaya kümesi.', price: 5, max: 40, label: 'Rock', group: 'nature', size: 0.085 },
+  { id: 'garden_bench', category: 'decor', name: 'Bank', description: 'Dinlenmek için ahşap bir bank.', price: 10, max: 30, label: 'Bench', group: 'decorations', size: 0.105 },
+  { id: 'street_lamp', category: 'decor', name: 'Fener', description: 'Akşamları sıcak ışık veren bir fener.', price: 10, max: 30, label: 'Lamp', group: 'decorations', size: 0.19 },
+  { id: 'garden_pond', category: 'coast', name: 'Gölet', description: 'Taşlarla çevrili, berrak bir gölet.', price: 20, max: 10, label: 'Pond', group: 'nature', size: 0.1 },
+  { id: 'small_pier', category: 'coast', name: 'Ahşap köprü', description: 'Korkuluklu küçük bir ahşap köprü.', price: 25, max: 8, label: 'Bridge', group: 'structures', size: 0.11 },
+  { id: 'solar_panel', category: 'decor', name: 'Güneş paneli', description: 'Adana temiz enerji üreten bir panel.', price: 30, max: 20, label: 'Solar panel', group: 'structures', size: 0.12 },
+  { id: 'wind_turbine', category: 'decor', name: 'Rüzgâr türbini', description: 'Rüzgârdan elektrik üreten bir türbin.', price: 40, max: 10, label: 'Windmill', group: 'structures', size: 0.29 },
 ];
 
 export const CATALOG_BY_ID = Object.fromEntries(CATALOG.map((i) => [i.id, i])) as Record<ItemId, CatalogItem>;
 
-export const SKY_FOR_ITEM: Partial<Record<ItemId, SkyTheme>> = { sky_sunset: 'sunset', sky_morning: 'morning' };
-
 export type OwnedItems = Partial<Record<ItemId, number>>;
 
-/** How many of an item to draw (never more than its limit, never negative). */
+/** How many of an item the user owns (never more than its limit, never negative). */
 export function ownedCount(items: OwnedItems, id: ItemId): number {
   const n = Math.floor(Number(items[id] ?? 0));
   return Math.max(0, Math.min(CATALOG_BY_ID[id]?.max ?? 0, Number.isFinite(n) ? n : 0));
@@ -72,10 +58,9 @@ export function ownedCount(items: OwnedItems, id: ItemId): number {
 
 /** Shop error codes from the server -> what the user reads. */
 export function shopErrorText(message: string): string {
-  if (message.includes('insufficient_world_coins')) return 'Bunun için yeterli World Coins yok. Onaylanan her katkı World Coins kazandırır.';
-  if (message.includes('item_limit_reached')) return 'Bu nesneden alabileceğin en fazla sayıya ulaştın.';
-  if (message.includes('not_authenticated')) return 'Satın almak için giriş yap.';
-  if (message.includes('theme_not_owned')) return 'Bu gökyüzünü kullanmak için önce satın al.';
-  if (message.includes('item_not_found')) return 'Bu nesne artık mağazada yok.';
-  return 'Mağazaya şu an ulaşılamıyor. İnternet bağlantını kontrol edip tekrar dene.';
+  if (message.includes('insufficient_world_coins')) return 'Not enough World Coins. Every approved contribution earns more.';
+  if (message.includes('item_limit_reached')) return 'You already own as many of these as you can.';
+  if (message.includes('not_authenticated')) return 'Sign in to buy objects.';
+  if (message.includes('item_not_found')) return 'This object is not in the shop right now.';
+  return 'The shop cannot be reached. Check your connection and try again.';
 }

@@ -300,7 +300,7 @@ export const tr: Strings = {
   "notif.points_adjusted": "Yetkililer EcoPuan bakiyeni güncelledi ({d} EC): {r}",
   "notif.reward_redeemed": "Ödül kodun hazır: {c}",
   "notif.eco_points": "Eko-Ulaşım ile EcoPuan kazandın!",
-  "notif.world_level": "Dünyan yeni bir seviyeye ulaştı: Seviye {l}/4! Görmek için Dünyam sekmesine dokun.",
+  "notif.world_reward": "Dünyan seviye {l} oldu: +{p} EcoPuan kazandın!",
   "tabs.myworld": "Dünyam",
   "profile.notifications": "Bildirimler ({n})",
   "profile.panel": "Yönetim paneli",

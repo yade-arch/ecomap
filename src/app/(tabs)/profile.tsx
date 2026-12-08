@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar, ds, PageTitle, softShadow, SoftBackground } from '@/earthcare/components/design';
 import { useEcPoints } from '@/earthcare/points-context';
 import { formatKg, formatPoints } from '@/earthcare/theme';
-import { LEVELS, levelFor, nextLevelInfo } from '@/earthcare/world/model';
+import { playerLevel } from '@/earthcare/world/model';
 
 import { LANGUAGE_NAMES, useI18n } from '@/i18n';
 import { countUnread, deleteMyAccount, fetchBio, saveBio, setMyRoles, updateProfile } from '@/lib/api';
@@ -159,13 +159,12 @@ export default function ProfileScreen() {
   // level and achievements from real, approved contributions (reports_count / cleans_count only
   // grow when a reward is approved, so this matches the "Dünyam" level)
   const contributions = profile.reports_count + profile.cleans_count;
-  const level = levelFor(contributions);
-  const next = nextLevelInfo(contributions);
+  const rank = playerLevel(contributions);
   const badges = [
     { icon: 'camera-outline' as const, label: 'İlk bildirim', done: profile.reports_count >= 1, tint: '#1E88B8' },
     { icon: 'broom' as const, label: 'Temizlik gönüllüsü', done: profile.cleans_count >= 1, tint: '#159B65' },
     { icon: 'medal-outline' as const, label: '10 katkı', done: contributions >= 10, tint: '#E39A00' },
-    { icon: 'earth' as const, label: 'Sağlıklı Ekosistem', done: level === 4, tint: '#0B7A75' },
+    { icon: 'earth' as const, label: 'Dünya seviyesi 10', done: rank.level >= 10, tint: '#0B7A75' },
   ];
 
   // Shared wrapper for every save: busy state, reload the profile, show success or error.
@@ -218,12 +217,12 @@ export default function ProfileScreen() {
             {profile.display_name}
           </Text>
           <Text style={styles.heroSub}>
-            Seviye {level} • {formatPoints(profile.total_points)} EcoPuan
+            Seviye {rank.level} • {formatPoints(profile.total_points)} EcoPuan
           </Text>
           <View style={styles.track}>
-            <View style={[styles.fill, { width: `${Math.round((next ? next.progress : 1) * 100)}%` }]} />
+            <View style={[styles.fill, { width: `${Math.round(rank.progress * 100)}%` }]} />
           </View>
-          <Text style={styles.muted}>{next ? `${LEVELS[next.next].name} için ${next.remaining} onaylı katkı` : LEVELS[4].name}</Text>
+          <Text style={styles.muted}>{`Seviye ${rank.level + 1} için ${rank.remaining} onaylı katkı`}</Text>
         </View>
       </View>
 
