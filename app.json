@@ -15,7 +15,7 @@
       "en": "./locales/en.json"
     },
     "ios": {
-      "bundleIdentifier": "com.ecomap.app",
+      "bundleIdentifier": "com.earthcare.app",
       "supportsTablet": false,
       "config": {
         "usesNonExemptEncryption": false
