@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 
 import { CATALOG, type ItemId, shopErrorText } from './items';
+import { useWorldText } from './strings';
 
 export interface CoinTx {
   amount: number;
@@ -48,6 +49,7 @@ async function fetchShop(): Promise<ShopState> {
 
 export function useWorldShop(userId: string | null, refreshKey: number) {
   const [shop, setShop] = useState<ShopState>(START);
+  const w = useWorldText();
 
   useEffect(() => {
     let active = true;
@@ -66,14 +68,14 @@ export function useWorldShop(userId: string | null, refreshKey: number) {
   /** Returns an error text for the user, or null on success. */
   const buy = useCallback(async (id: ItemId): Promise<string | null> => {
     const { error } = await supabase.rpc('buy_world_item', { p_item: id });
-    if (error) return shopErrorText(error.message);
+    if (error) return shopErrorText(error.message, w);
     try {
       setShop(await fetchShop());
     } catch {
       // bought; the history refreshes next time
     }
     return null;
-  }, []);
+  }, [w]);
 
   return { shop, buy };
 }

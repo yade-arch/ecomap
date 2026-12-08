@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TabGlyph } from '@/earthcare/components/design';
 import { useI18n } from '@/i18n';
 import { paper } from '@/ui/mode';
+import { colors } from '@/ui/theme';
 
 // Bottom bar (reference board): icons only, the active one in a green gradient circle.
 // Titles stay as accessibility labels.
@@ -33,6 +34,7 @@ export default function TabsLayout() {
         tabBarShowLabel: false,
         tabBarStyle: bar,
         tabBarItemStyle: { alignItems: 'center', justifyContent: 'center' },
+        sceneStyle: { backgroundColor: colors.surface },
       }}>
       <Tabs.Screen name="ecopuan" options={{ title: t('tabs.ecopuan'), tabBarIcon: ({ focused }) => <TabGlyph name={focused ? 'home' : 'home-outline'} focused={focused} /> }} />
       <Tabs.Screen

@@ -9,6 +9,7 @@ import { ITEM_ART } from './art';
 import { Coin } from './Coin';
 import { CATALOG, GROUPS, type ItemGroup, type ItemId } from './items';
 import type { PlayerLevel } from './model';
+import { groupKey, itemKey, useWorldText } from './strings';
 import { cardShadow, world } from './theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -32,10 +33,11 @@ export function Bar({ value, height = 6 }: { value: number; height?: number }) {
 }
 
 export function Title({ subtitle }: { subtitle: string }) {
+  const w = useWorldText();
   return (
     <View style={styles.title} pointerEvents="none">
       <Text style={styles.titleText} numberOfLines={1}>
-        My World
+        {w('title')}
       </Text>
       <Text style={styles.subtitle} numberOfLines={1}>
         {subtitle}
@@ -45,11 +47,12 @@ export function Title({ subtitle }: { subtitle: string }) {
 }
 
 export function CoinPill({ coins, onPress }: { coins: number; onPress: () => void }) {
+  const w = useWorldText();
   return (
-    <Press accessibilityLabel={`World Coins: ${coins}`} onPress={onPress} style={[styles.panel, styles.coinPill]}>
+    <Press accessibilityLabel={w('coinsA11y', { n: coins })} onPress={onPress} style={[styles.panel, styles.coinPill]}>
       <Coin size={24} />
       <View>
-        <Text style={styles.coinLabel}>World Coins</Text>
+        <Text style={styles.coinLabel}>{w('coins')}</Text>
         <Text style={styles.coinValue}>{num(coins)}</Text>
       </View>
     </Press>
@@ -57,13 +60,14 @@ export function CoinPill({ coins, onPress }: { coins: number; onPress: () => voi
 }
 
 export function LevelCard({ rank, reward, onPress, style }: { rank: PlayerLevel; reward: number; onPress: () => void; style?: StyleProp<ViewStyle> }) {
-  const next = `${num(rank.toNext)} XP to Lv ${rank.level + 1}${reward ? ` · +${reward} EcoPuan` : ''}`;
+  const w = useWorldText();
+  const next = `${w('toNext', { xp: num(rank.toNext), next: rank.level + 1 })}${reward ? ` · +${reward} EcoPuan` : ''}`;
   return (
-    <Press accessibilityLabel={`Level ${rank.level}. ${next}`} onPress={onPress} style={[styles.panel, styles.level, style]}>
+    <Press accessibilityLabel={`${w('level', { n: rank.level })}. ${next}`} onPress={onPress} style={[styles.panel, styles.level, style]}>
       <Ionicons name="star" size={22} color="#FFC53D" />
       <View style={styles.flex}>
         <View style={styles.levelRow}>
-          <Text style={styles.levelName}>Level {rank.level}</Text>
+          <Text style={styles.levelName}>{w('level', { n: rank.level })}</Text>
           <Text style={styles.small}>
             {num(rank.into)} / {num(rank.span)} XP
           </Text>
@@ -97,6 +101,7 @@ export interface TrayProps {
 }
 
 export function Tray({ group, onGroup, picked, prices, spare, onPick, actions }: TrayProps) {
+  const w = useWorldText();
   return (
     <View style={styles.trayWrap} pointerEvents="box-none">
       {actions}
@@ -104,26 +109,27 @@ export function Tray({ group, onGroup, picked, prices, spare, onPick, actions }:
         <View style={styles.groups}>
           {GROUPS.map((g) => (
             <Press key={g.id} accessibilityRole="tab" accessibilityState={{ selected: group === g.id }} onPress={() => onGroup(g.id)} style={[styles.group, group === g.id && styles.groupOn]}>
-              <Text style={[styles.groupText, group === g.id && { color: world.accent }]}>{g.label}</Text>
+              <Text style={[styles.groupText, group === g.id && { color: world.accent }]}>{w(groupKey(g.id))}</Text>
             </Press>
           ))}
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tiles}>
           {CATALOG.filter((c) => c.group === group).map((c) => {
             const have = spare(c.id);
+            const label = w(itemKey(c.id));
             return (
               <Press
                 key={c.id}
-                accessibilityLabel={have ? `${c.label}, ${have} in your inventory` : `${c.label}, ${prices[c.id]} World Coins, +${c.xp} XP`}
+                accessibilityLabel={have ? w('inInventory', { item: label, n: have }) : w('tileA11y', { item: label, price: prices[c.id], xp: c.xp })}
                 accessibilityState={{ selected: picked === c.id }}
                 onPress={() => onPick(c.id)}
                 style={[styles.tile, picked === c.id && styles.tileOn]}>
                 <Image source={ITEM_ART[c.id].src} style={styles.tileArt} contentFit="contain" />
                 <Text style={styles.tileName} numberOfLines={1}>
-                  {c.label}
+                  {label}
                 </Text>
                 {have ? (
-                  <Text style={styles.owned}>Free · ×{have}</Text>
+                  <Text style={styles.owned}>{w('free', { n: have })}</Text>
                 ) : (
                   <>
                     <View style={styles.price}>
@@ -144,8 +150,9 @@ export function Tray({ group, onGroup, picked, prices, spare, onPick, actions }:
 
 export function ActionButton({ label, icon, coins, primary, onPress, disabled }: { label: string; icon: IconName; coins?: number; primary?: boolean; onPress: () => void; disabled?: boolean }) {
   const color = primary ? world.onAccent : world.ink;
+  const w = useWorldText();
   return (
-    <Press accessibilityLabel={coins ? `${label}, ${coins} World Coins` : label} disabled={disabled} onPress={onPress} style={[styles.panel, styles.action, primary && styles.primary, disabled && styles.pressed]}>
+    <Press accessibilityLabel={coins ? w('withCoins', { label, n: coins }) : label} disabled={disabled} onPress={onPress} style={[styles.panel, styles.action, primary && styles.primary, disabled && styles.pressed]}>
       <Ionicons name={icon} size={17} color={color} />
       <Text style={[styles.actionText, { color }]}>{label}</Text>
       {coins ? (
@@ -193,9 +200,10 @@ export interface Mission {
 }
 
 export function Missions({ missions }: { missions: Mission[] }) {
+  const w = useWorldText();
   return (
     <View style={styles.list}>
-      <Text style={styles.heading}>Daily Missions</Text>
+      <Text style={styles.heading}>{w('dailyMissions')}</Text>
       {missions.map((m) => {
         const complete = m.done >= m.goal;
         return (
@@ -216,9 +224,10 @@ export function Missions({ missions }: { missions: Mission[] }) {
 }
 
 export function Stats({ stats }: { stats: { icon: IconName; value: string; label: string }[] }) {
+  const w = useWorldText();
   return (
     <View style={styles.list}>
-      <Text style={styles.heading}>Your World Stats</Text>
+      <Text style={styles.heading}>{w('stats')}</Text>
       <View style={styles.stats}>
         {stats.map((s) => (
           <View key={s.label} style={styles.stat}>

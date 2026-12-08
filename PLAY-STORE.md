@@ -69,6 +69,7 @@ Her yeni sürümde `eas build -p android --profile production` ile yeni AAB derl
 |---|---|
 | `icon-512.png` | Uygulama simgesi (512×512) |
 | `feature-1024x500.png` | Öne çıkan görsel |
-| `screen-1.png` … `screen-5.png` | Telefon ekran görüntüleri (Ana ekran, Dünyam, Harita, EcoRewards, Dünyanı Geliştir) — 1082×1922 |
+| `screen-1.png` … `screen-4.png` | Telefon ekran görüntüleri (Ana ekran, Dünyam, Harita, EcoRewards) — 1080×1920 |
+| `icon-source.png` | Yeni ikonun orijinali (icon-512 ve uygulama ikonları bundan üretildi) |
 
 **Test hesabı:** İnceleme ekibi için uygulamada yeni bir hesap aç (ör. `playreview+ecomap@...`), şifreyi Play Console → Uygulama erişimi bölümüne yaz. Bu bilgileri bana gönderme.

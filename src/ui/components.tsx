@@ -19,6 +19,7 @@ import {
 import type { Translate } from '@/i18n';
 import type { ReportStatus, Severity } from '@/lib/types';
 
+import { isDark } from './mode';
 import { colors, font, severityColor, spacing } from './theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -148,10 +149,10 @@ export function Centered({ children }: { children: ReactNode }) {
 
 export function LoadingView({ label }: { label?: string }) {
   return (
-    <Centered>
+    <View style={[styles.centered, styles.page]}>
       <ActivityIndicator size="large" color={colors.primary} />
       {label ? <Text style={styles.muted}>{label}</Text> : null}
-    </Centered>
+    </View>
   );
 }
 
@@ -206,13 +207,13 @@ const styles = StyleSheet.create({
   input: {
     minHeight: 48,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: isDark ? '#3E5A4D' : colors.border,
     borderRadius: 0,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     fontSize: font.body,
     color: colors.text,
-    backgroundColor: colors.background,
+    backgroundColor: isDark ? colors.surface : colors.background,
   },
   chip: {
     minHeight: 36,
@@ -230,6 +231,7 @@ const styles = StyleSheet.create({
   badgeLabel: { fontSize: 12, fontWeight: '700', color: '#FFFFFF' },
   notice: { flexDirection: 'row', gap: spacing.sm, padding: spacing.md, borderRadius: 0, alignItems: 'flex-start' },
   noticeText: { flex: 1, fontSize: font.small, lineHeight: 19, fontWeight: '500' },
+  page: { backgroundColor: colors.surface },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.md },
   muted: { fontSize: font.body, color: colors.textMuted },
   emptyText: { textAlign: 'center' },

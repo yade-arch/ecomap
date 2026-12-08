@@ -18,9 +18,11 @@ type Msg = { from: 'me' | 'bot'; text: string };
 const HELLO = 'Merhaba! Ben EcoMap asistanıyım. Uygulama, puanlar, Dünyam ya da çevre hakkında sorabilirsin.';
 const UNAVAILABLE = TOPICS;
 
-async function askModel(question: string, language: string): Promise<string | null> {
+async function askModel(question: string, language: string, history: Msg[]): Promise<string | null> {
   try {
-    const { data, error } = await supabase.functions.invoke('assistant', { body: { question, language } });
+    // the last few turns, so follow-up questions ("and how many?") make sense
+    const recent = history.slice(-6).map((m) => ({ role: m.from === 'me' ? 'user' : 'model', text: m.text.slice(0, 400) }));
+    const { data, error } = await supabase.functions.invoke('assistant', { body: { question, language, history: recent } });
     if (error || !data || typeof data.answer !== 'string') return null;
     return data.answer;
   } catch {
@@ -41,12 +43,14 @@ export function AssistantButton({ bottom = 16 }: { bottom?: number }) {
     const q = raw.trim();
     if (!q || busy) return;
     setText('');
+    const history = msgs.slice(1);
     setMsgs((m) => [...m, { from: 'me', text: q }]);
+    // the built-in answers are Turkish: other languages ask the model first and fall back to them
     const local = matchFaq(q);
-    let answer = local;
+    let answer = language === 'tr' ? local : null;
     if (!answer) {
       setBusy(true);
-      answer = (await askModel(q, language)) ?? UNAVAILABLE;
+      answer = (await askModel(q, language, history)) ?? local ?? UNAVAILABLE;
       setBusy(false);
     }
     setMsgs((m) => [...m, { from: 'bot', text: answer ?? UNAVAILABLE }]);

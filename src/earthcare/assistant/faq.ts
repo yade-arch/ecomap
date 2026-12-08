@@ -102,7 +102,7 @@ export const FAQ: Faq[] = [
   },
   {
     keys: ['seviye atla', 'seviye nasıl', 'seviye artır'],
-    answer: 'Dünyam seviyesi sadece onaylanan katkılarla artar: 3 katkıda İyileşen Dünya, 7’de Dengeli Dünya, 15’te Sağlıklı Ekosistem. Mağazadan eşya almak seviyeyi değiştirmez.',
+    answer: 'Dünyam’da XP topladıkça seviye atlarsın: onaylanan her bildirim ya da temizlik 100 XP, aldığın her eşya 30–40 XP verir. Her yeni seviye adanı büyütür ve hesabına 30 EcoPuan ekler.',
   },
   {
     keys: ['world coin kazan', 'coin nasıl', 'coin kazan'],
@@ -196,8 +196,8 @@ export const FAQ: Faq[] = [
     answer: 'EcoRewards ekranındaki bakiyene dokunarak puan geçmişini görebilirsin: kazandığın ve harcadığın her puan orada listelenir.',
   },
   {
-    keys: ['satın al', 'mağaza', 'dünyanı geliştir', 'yunus', 'tekne', 'çam'],
-    answer: 'Dünyam ekranında "Dünyanı Geliştir"e bas; deniz, kıyı ve dekor ürünleri var. Önce "Dünyamda önizle" ile görüp sonra World Coins ile satın alabilirsin.',
+    keys: ['satın al', 'mağaza', 'dünyanı geliştir', 'eşya', 'ağaç', 'çam', 'yerleştir'],
+    answer: 'Dünyam ekranının altındaki raftan (Doğa, Yapılar, Süsler) bir eşya seç, çimene dokunup yerini belirle ve "Yerleştir"e bas. Ağaç, çiçek, kaya, bank, fener, gölet, köprü, güneş paneli ve rüzgâr türbini var; fiyatlar 5–40 World Coins.',
   },
   {
     keys: ['ecopuan', 'puan', 'kazan', 'puan nasıl'],
@@ -226,11 +226,11 @@ export const FAQ: Faq[] = [
   {
     keys: ['dünyam', 'my world', 'ada', 'seviye', 'dünya'],
     answer:
-      'Dünyam, katkılarınla temizlenen kendi 3D adandır. 4 seviye var: Kirli Dünya, İyileşen Dünya, Dengeli Dünya, Sağlıklı Ekosistem. Seviye sadece onaylanan katkılarla artar. "Dünyanı Geliştir" ile World Coins harcayarak yunus, tekne, çam gibi şeyler ekleyebilirsin.',
+      'Dünyam, gökyüzünde süzülen kendi adandır. Onaylanan katkılarla World Coins kazanır, ağaç, çiçek, gölet gibi eşyalar alıp istediğin yere koyarsın. Her katkı ve her eşya XP verir; seviye atladıkça adan büyür ve her seviye 30 EcoPuan kazandırır. Yeşil Başlangıç’tan Yeşil Gezegen’e kadar aşamalar var.',
   },
   {
     keys: ['önizle'],
-    answer: 'Mağazada bir ürüne dokun, "Dünyamda önizle"ye bas: ürün satın almadan önce kendi dünyanda görünür. Beğenirsen "Satın al", beğenmezsen "Vazgeç".',
+    answer: 'Raftan bir eşya seçince adanda yarı saydam olarak görünür. Çimene dokunup ya da sürükleyip yerini seç; beğenirsen "Yerleştir", beğenmezsen "Vazgeç". Yerleştirdiğin eşyaya dokunup taşıyabilir ya da kaldırabilirsin.',
   },
   {
     keys: ['gizli hazine', 'hazine', 'bölge'],
@@ -266,6 +266,10 @@ export const FAQ: Faq[] = [
   {
     keys: ['hesap sil', 'hesabımı sil', 'sil'],
     answer: 'Profilin en altındaki "Hesabımı sil" ile hesabını kalıcı olarak silebilirsin. Bildirimlerin haritada isimsiz olarak kalır.',
+  },
+  {
+    keys: ['şikâyet', 'şikayet', 'engelle', 'taciz', 'rahatsız', 'kötü mesaj'],
+    answer: 'Bir bildirimin sohbetinde başkasının mesajının altındaki "Şikâyet et"e basabilirsin; mesaj moderatörlere gider. "Engelle" ile o kişinin mesajlarını bir daha görmezsin. Engellediklerini profilinden geri açabilirsin.',
   },
   {
     keys: ['plastik', 'çözün', 'kaç yıl'],

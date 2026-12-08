@@ -1,6 +1,8 @@
 // The objects of My World. The database (world_shop_items) is the source of truth for prices and
 // limits; this mirror lets the tray render offline. tests/world-model.test.mjs checks that both
 // match. `name` and `description` are the database texts, `label` is what the My World page shows.
+import { type WorldText, worldText } from './texts';
+
 
 export type ItemId =
   | 'pine_grove'
@@ -59,10 +61,10 @@ export function ownedCount(items: OwnedItems, id: ItemId): number {
 }
 
 /** Shop error codes from the server -> what the user reads. */
-export function shopErrorText(message: string): string {
-  if (message.includes('insufficient_world_coins')) return 'Not enough World Coins. Every approved contribution earns more.';
-  if (message.includes('item_limit_reached')) return 'You already own as many of these as you can.';
-  if (message.includes('not_authenticated')) return 'Sign in to buy objects.';
-  if (message.includes('item_not_found')) return 'This object is not in the shop right now.';
-  return 'The shop cannot be reached. Check your connection and try again.';
+export function shopErrorText(message: string, w: WorldText = worldText('en')): string {
+  if (message.includes('insufficient_world_coins')) return w('errCoins');
+  if (message.includes('item_limit_reached')) return w('maxOwned');
+  if (message.includes('not_authenticated')) return w('errSignIn');
+  if (message.includes('item_not_found')) return w('errMissing');
+  return w('errShop');
 }

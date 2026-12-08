@@ -11,19 +11,21 @@ import { ISLAND_SIZE } from './garden';
 import { Bar, num } from './hud';
 import { CATALOG_BY_ID } from './items';
 import { type PlayerLevel, stageIndex, STAGES } from './model';
+import { itemKey, useWorldText, type WorldKey } from './strings';
 import { cardShadow, world } from './theme';
 import type { CoinTx } from './use-world-shop';
 
 export function Sheet({ visible, title, onClose, children }: { visible: boolean; title: string; onClose: () => void; children: ReactNode }) {
   const insets = useSafeAreaInsets();
+  const w = useWorldText();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.scrim}>
-        <Pressable style={styles.flex} accessibilityLabel="Close" onPress={onClose} />
+        <Pressable style={styles.flex} accessibilityLabel={w('close')} onPress={onClose} />
         <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 14) }]}>
           <View style={styles.head}>
             <Text style={styles.title}>{title}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="Close" hitSlop={10} onPress={onClose} style={styles.close}>
+            <Pressable accessibilityRole="button" accessibilityLabel={w('close')} hitSlop={10} onPress={onClose} style={styles.close}>
               <Ionicons name="close" size={20} color={world.ink} />
             </Pressable>
           </View>
@@ -36,17 +38,18 @@ export function Sheet({ visible, title, onClose, children }: { visible: boolean;
 
 export function Journey({ rank, reward }: { rank: PlayerLevel; reward: number }) {
   const current = stageIndex(rank.level);
+  const w = useWorldText();
   return (
     <>
       <View style={styles.box}>
         <Text style={styles.strong}>
-          Level {rank.level} · {STAGES[current].name}
+          {w('level', { n: rank.level })} · {w(STAGES[current].key as WorldKey)}
         </Text>
         <Bar value={rank.progress} />
         <Text style={styles.muted}>
-          {num(rank.toNext)} XP to level {rank.level + 1}. An approved report or cleanup gives 100 XP, every object you buy 30–40 XP.
+          {w('xpLine', { xp: num(rank.toNext), next: rank.level + 1 })}
         </Text>
-        <Text style={styles.muted}>{reward ? `Every new level pays ${reward} EcoPuan and makes your island bigger.` : 'Every new level makes your island bigger.'}</Text>
+        <Text style={styles.muted}>{reward ? w('rewardText', { n: reward }) : w('growText')}</Text>
       </View>
       {STAGES.map((s, i) => {
         const open = i <= current;
@@ -58,9 +61,9 @@ export function Journey({ rank, reward }: { rank: PlayerLevel; reward: number })
             </View>
             <View style={styles.flex}>
               <Text style={styles.strong}>
-                Lv {s.level} · {s.name}
+                {w('lv', { n: s.level })} · {w(s.key as WorldKey)}
               </Text>
-              <Text style={styles.muted}>{s.text}</Text>
+              <Text style={styles.muted}>{w(`${s.key}t` as WorldKey)}</Text>
             </View>
             <Ionicons name={open ? 'checkmark-circle' : 'lock-closed'} size={20} color={open ? world.accent : world.muted} />
           </View>
@@ -70,22 +73,23 @@ export function Journey({ rank, reward }: { rank: PlayerLevel; reward: number })
   );
 }
 
-const historyTitle = (t: CoinTx) => (t.item_id && Object.hasOwn(CATALOG_BY_ID, t.item_id) ? CATALOG_BY_ID[t.item_id as keyof typeof CATALOG_BY_ID].label : (t.note ?? 'World Coins'));
+const historyTitle = (t: CoinTx, w: ReturnType<typeof useWorldText>) => (t.item_id && Object.hasOwn(CATALOG_BY_ID, t.item_id) ? w(itemKey(t.item_id)) : (t.note ?? w('coins')));
 
 export function Coins({ coins, earn, history }: { coins: number; earn: { report: number; cleanup: number }; history: CoinTx[] }) {
+  const w = useWorldText();
   return (
     <>
       <View style={[styles.box, styles.balance]}>
         <Coin size={44} />
         <Text style={styles.big}>{num(coins)}</Text>
         <Text style={styles.muted}>
-          +{earn.report} for every approved report · +{earn.cleanup} for every approved cleanup. World Coins are only for My World.
+          {w('earnLine', { r: earn.report, c: earn.cleanup })}
         </Text>
       </View>
       {history.map((t, i) => (
         <View key={i} style={styles.tx}>
           <Text style={[styles.strong, styles.flex]} numberOfLines={1}>
-            {historyTitle(t)}
+            {historyTitle(t, w)}
           </Text>
           <Text style={[styles.strong, t.amount > 0 && { color: world.accent }]}>
             {t.amount > 0 ? '+' : ''}
@@ -99,13 +103,14 @@ export function Coins({ coins, earn, history }: { coins: number; earn: { report:
 }
 
 export function LevelUpCard({ level, points, onClose }: { level: number; points: number; onClose: () => void }) {
+  const w = useWorldText();
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <View style={[styles.scrim, styles.centre]}>
         <View style={styles.card} accessibilityViewIsModal>
           <Ionicons name="star" size={46} color="#FFC53D" />
-          <Text style={styles.big}>Level {level}!</Text>
-          <Text style={styles.muted}>Your world has grown.</Text>
+          <Text style={styles.big}>{w('levelUp', { n: level })}</Text>
+          <Text style={styles.muted}>{w('grown')}</Text>
           {points ? (
             <View style={styles.reward}>
               <Ionicons name="gift" size={18} color={world.accent} />
@@ -113,7 +118,7 @@ export function LevelUpCard({ level, points, onClose }: { level: number; points:
             </View>
           ) : null}
           <Pressable accessibilityRole="button" onPress={onClose} style={styles.button}>
-            <Text style={styles.buttonText}>See my world</Text>
+            <Text style={styles.buttonText}>{w('seeWorld')}</Text>
           </Pressable>
         </View>
       </View>

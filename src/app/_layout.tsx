@@ -36,6 +36,7 @@ function Navigation() {
       screenOptions={{
         headerTintColor: colors.primaryDark,
         headerTitleStyle: { color: colors.text },
+        headerStyle: { backgroundColor: colors.background },
         headerBackButtonDisplayMode: 'minimal',
         contentStyle: { backgroundColor: colors.background },
       }}>

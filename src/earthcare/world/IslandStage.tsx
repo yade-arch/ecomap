@@ -13,6 +13,7 @@ import { CATALOG_BY_ID, type ItemId } from './items';
 import { hasOrbit, isletCount, worldGrowth } from './model';
 import { useSway } from './motion';
 import { clipped, world } from './theme';
+import { useWorldText } from './strings';
 
 /** the object being placed: new (no key) or one that is being moved */
 export interface Ghost extends Spot {
@@ -52,6 +53,7 @@ export interface StageProps {
 
 export function IslandStage({ width, height, centreY, base, zoom, level, placed, ghost, selected, moving, onGhost, onSelect, onMove }: StageProps) {
   const root = useRef<ViewInstance>(null);
+  const tw = useWorldText();
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const drag = useRef({ x: 0, y: 0, pan, moved: false });
 
@@ -108,7 +110,7 @@ export function IslandStage({ width, height, centreY, base, zoom, level, placed,
           <Islet key={i} spot={spot} w={w} h={h} moving={moving} />
         ))}
 
-        <Image source={ART.island} style={[StyleSheet.absoluteFill, styles.passive]} contentFit="fill" accessibilityLabel={`Your island, level ${level}`} />
+        <Image source={ART.island} style={[StyleSheet.absoluteFill, styles.passive]} contentFit="fill" accessibilityLabel={tw('islandA11y', { n: level })} />
 
         {pieces.map((p) => (
           <Piece

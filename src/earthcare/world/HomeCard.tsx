@@ -7,13 +7,15 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { ART, CLOUD_RATIO } from './art';
 import { ISLAND_SIZE } from './garden';
 import { playerLevel, stageIndex, STAGES } from './model';
+import { useWorldText, type WorldKey } from './strings';
 import { cardShadow, world } from './theme';
 
 export function HomeCard({ title, contributions, itemXp = 0, onPress }: { title: string; contributions: number; itemXp?: number; onPress: () => void }) {
   const rank = playerLevel(contributions, itemXp);
-  const stage = STAGES[stageIndex(rank.level)].name;
+  const w = useWorldText();
+  const stage = w(STAGES[stageIndex(rank.level)].key as WorldKey);
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${title}: Seviye ${rank.level}`} onPress={onPress} style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${title}: ${w('level', { n: rank.level })}`} onPress={onPress} style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
       <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
         <Defs>
           <LinearGradient id="homeWorldSky" x1="0" y1="0" x2="0" y2="1">
@@ -33,11 +35,11 @@ export function HomeCard({ title, contributions, itemXp = 0, onPress }: { title:
         <View style={styles.flex}>
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.sub} numberOfLines={1}>
-            Seviye {rank.level} · {stage}
+            {w('level', { n: rank.level })} · {stage}
           </Text>
         </View>
         <View style={styles.enter}>
-          <Text style={styles.enterText}>Adana git</Text>
+          <Text style={styles.enterText}>{w('goToIsland')}</Text>
           <Ionicons name="arrow-forward" size={16} color={world.onAccent} />
         </View>
       </View>

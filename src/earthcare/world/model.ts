@@ -63,10 +63,10 @@ export function playerLevel(contributions: number, itemXp = 0): PlayerLevel {
 // --- how the island grows -----------------------------------------------------------------
 
 export const STAGES = [
-  { level: 1, name: 'Green Start', text: 'A small, quiet island. Make it yours.' },
-  { level: 5, name: 'Eco Island', text: 'More land to build on, and neighbours in the sky.' },
-  { level: 10, name: 'Nature Valley', text: 'A wide valley with room for a whole forest.' },
-  { level: 15, name: 'Green Planet', text: 'Your world has become a planet of its own.' },
+  { level: 1, key: 's1', name: 'Green Start', text: 'A small, quiet island. Make it yours.' },
+  { level: 5, key: 's5', name: 'Eco Island', text: 'More land to build on, and neighbours in the sky.' },
+  { level: 10, key: 's10', name: 'Nature Valley', text: 'A wide valley with room for a whole forest.' },
+  { level: 15, key: 's15', name: 'Green Planet', text: 'Your world has become a planet of its own.' },
 ] as const;
 
 export function stageIndex(level: number): number {

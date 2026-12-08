@@ -20,6 +20,7 @@ import { contributionsForLevel, playerLevel, stageIndex, STAGES, START_SHARE, ty
 import { useReducedMotion } from './motion';
 import { Coins, Journey, LevelUpCard, Sheet } from './sheets';
 import { Sky } from './Sky';
+import { itemKey, useWorldText, type WorldKey } from './strings';
 import { clipped, world as theme } from './theme';
 import { co2Text, useActivity, WALK_GOAL_KM } from './use-activity';
 import { useGarden } from './use-garden';
@@ -106,6 +107,7 @@ export function MyWorldScreen() {
     return () => clearTimeout(timer);
   }, [notice]);
   const say = (text: string) => setNotice({ text });
+  const w = useWorldText();
 
   // ---- what is on screen ---------------------------------------------------------------------
   const state = sample?.world ?? mine.world;
@@ -134,7 +136,7 @@ export function MyWorldScreen() {
     // newest first: it is always among the objects that are drawn
     garden.change((list) => [{ key: newKey(), id, u: spot.u, v: spot.v }, ...list]);
     setGhost(null);
-    say(bought ? `${CATALOG_BY_ID[id].label} placed: +${CATALOG_BY_ID[id].xp} XP. Tap it to move it.` : `${CATALOG_BY_ID[id].label} placed. Tap it to move it.`);
+    say(bought ? w('placedXp', { item: w(itemKey(id)), xp: CATALOG_BY_ID[id].xp }) : w('placed', { item: w(itemKey(id)) }));
   };
 
   const move = (key: string, spot: Spot) => garden.change((list) => list.map((p) => (p.key === key ? { ...p, u: spot.u, v: spot.v } : p)));
@@ -150,11 +152,11 @@ export function MyWorldScreen() {
     const item = CATALOG_BY_ID[id];
     if (!sample) {
       if (!userId) return router.push('/auth/sign-in');
-      if (shop.status === 'outdated') return say('The new garden shop is not switched on yet.');
-      if (shop.status !== 'ready') return say(shop.status === 'loading' ? 'One moment…' : 'The shop cannot be reached. Check your connection.');
+      if (shop.status === 'outdated') return say(w('shopOff'));
+      if (shop.status !== 'ready') return say(shop.status === 'loading' ? w('oneMoment') : w('shopDown'));
     }
-    if (ownedCount(state.items, id) >= item.max) return say('You already own as many of these as you can.');
-    if (state.world_coins < prices[id]) return say(`You need ${prices[id] - state.world_coins} more World Coins. An approved report earns ${shop.earn.report}.`);
+    if (ownedCount(state.items, id) >= item.max) return say(w('maxOwned'));
+    if (state.world_coins < prices[id]) return say(w('needCoins', { n: prices[id] - state.world_coins, r: shop.earn.report }));
     if (sample) {
       const next = {
         ...sample.world,
@@ -189,14 +191,14 @@ export function MyWorldScreen() {
 
   const walkedKm = Math.max(walk.server?.distance_m ?? 0, walk.steps * 0.75) / 1000;
   const missions: Mission[] = [
-    { key: 'clean', icon: 'leaf', label: 'Clean 3 pollution spots', done: activity.cleanupsToday, goal: 3, progress: `${Math.min(3, activity.cleanupsToday)}/3`, onPress: () => leave('/(tabs)/map') },
-    { key: 'photo', icon: 'camera', label: 'Submit 1 before & after photo', done: activity.photosToday, goal: 1, progress: `${Math.min(1, activity.photosToday)}/1`, onPress: () => leave('/(tabs)/map') },
-    { key: 'walk', icon: 'walk', label: `Walk ${WALK_GOAL_KM} km with EcoMobility`, done: walkedKm, goal: WALK_GOAL_KM, progress: `${Math.min(WALK_GOAL_KM, walkedKm).toFixed(1)}/${WALK_GOAL_KM} km`, onPress: () => leave('/(tabs)/ecopuan/mobility') },
+    { key: 'clean', icon: 'leaf', label: w('mClean'), done: activity.cleanupsToday, goal: 3, progress: `${Math.min(3, activity.cleanupsToday)}/3`, onPress: () => leave('/(tabs)/map') },
+    { key: 'photo', icon: 'camera', label: w('mPhoto'), done: activity.photosToday, goal: 1, progress: `${Math.min(1, activity.photosToday)}/1`, onPress: () => leave('/(tabs)/map') },
+    { key: 'walk', icon: 'walk', label: w('mWalk', { km: WALK_GOAL_KM }), done: walkedKm, goal: WALK_GOAL_KM, progress: `${Math.min(WALK_GOAL_KM, walkedKm).toFixed(1)}/${WALK_GOAL_KM} km`, onPress: () => leave('/(tabs)/ecopuan/mobility') },
   ];
   const stats = [
-    { icon: 'cloud-outline' as const, value: co2Text(Math.max(activity.mobilityM, walkedKm * 1000)), label: 'CO₂ saved' },
-    { icon: 'sparkles-outline' as const, value: num(profile?.cleans_count ?? 0), label: 'cleanups' },
-    { icon: 'leaf-outline' as const, value: num(placed.filter((p) => p.id === 'pine_grove').length), label: 'trees planted' },
+    { icon: 'cloud-outline' as const, value: co2Text(Math.max(activity.mobilityM, walkedKm * 1000)), label: w('co2') },
+    { icon: 'sparkles-outline' as const, value: num(profile?.cleans_count ?? 0), label: w('statCleanups') },
+    { icon: 'leaf-outline' as const, value: num(placed.filter((p) => p.id === 'pine_grove').length), label: w('statTrees') },
   ];
 
   // ---- layout --------------------------------------------------------------------------------
@@ -208,7 +210,7 @@ export function MyWorldScreen() {
   // width of a level-1 island: the world grows from here, the objects keep their size
   const base = frame * START_SHARE;
 
-  const hint = ghost ? 'Tap or drag on the grass to choose the spot.' : placed.length === 0 ? (userId || sample ? 'Your island is waiting: pick something below.' : 'Sign in to build and keep your own world.') : null;
+  const hint = ghost ? w('hintGhost') : placed.length === 0 ? (userId || sample ? w('hintEmpty') : w('hintSignIn')) : null;
   const message = notice?.text ?? (chosen ? null : hint);
   const needsCoins = ghost && !ghost.key && spare(ghost.id) === 0;
 
@@ -223,13 +225,13 @@ export function MyWorldScreen() {
       ) : null}
       {ghost ? (
         <View style={styles.buttons}>
-          <ActionButton label="Cancel" icon="close" onPress={cancel} />
-          <ActionButton label={ghost.key ? 'Done' : busy ? 'Buying…' : 'Place'} icon={ghost.key ? 'checkmark' : 'add'} coins={needsCoins ? prices[ghost.id] : undefined} primary disabled={busy} onPress={() => void place()} />
+          <ActionButton label={w('cancel')} icon="close" onPress={cancel} />
+          <ActionButton label={ghost.key ? w('done') : busy ? w('buying') : w('place')} icon={ghost.key ? 'checkmark' : 'add'} coins={needsCoins ? prices[ghost.id] : undefined} primary disabled={busy} onPress={() => void place()} />
         </View>
       ) : chosen ? (
         <View style={styles.buttons}>
           <ActionButton
-            label="Move"
+            label={w('move')}
             icon="move"
             primary
             onPress={() => {
@@ -238,15 +240,15 @@ export function MyWorldScreen() {
             }}
           />
           <ActionButton
-            label="Put away"
+            label={w('putAway')}
             icon="archive-outline"
             onPress={() => {
               garden.change((list) => list.filter((p) => p.key !== chosen.key));
               cancel();
-              say(`${CATALOG_BY_ID[chosen.id].label} is back in your inventory.`);
+              say(w('backInInventory', { item: w(itemKey(chosen.id)) }));
             }}
           />
-          <ActionButton label="Close" icon="close" onPress={cancel} />
+          <ActionButton label={w('close')} icon="close" onPress={cancel} />
         </View>
       ) : null}
     </View>
@@ -254,8 +256,8 @@ export function MyWorldScreen() {
 
   const zoomButtons = (
     <>
-      <RoundButton icon="add" label="Zoom in" onPress={() => setZoom((z) => Math.min(ZOOMS.length - 1, z + 1))} />
-      <RoundButton icon="remove" label="Zoom out" onPress={() => setZoom((z) => Math.max(0, z - 1))} />
+      <RoundButton icon="add" label={w('zoomIn')} onPress={() => setZoom((z) => Math.min(ZOOMS.length - 1, z + 1))} />
+      <RoundButton icon="remove" label={w('zoomOut')} onPress={() => setZoom((z) => Math.max(0, z - 1))} />
     </>
   );
 
@@ -304,17 +306,17 @@ export function MyWorldScreen() {
               <View style={styles.side}>
                 <Sidebar
                   links={[
-                    { label: 'Home', icon: 'home-outline', onPress: () => router.push('/(tabs)/ecopuan') },
-                    { label: 'Map', icon: 'location-outline', onPress: () => router.push('/(tabs)/map') },
-                    { label: 'My World', icon: 'earth', active: true, onPress: cancel },
-                    { label: 'World Coins', icon: 'bag-outline', onPress: () => open('coins') },
-                    { label: 'Leaderboard', icon: 'stats-chart-outline', onPress: () => router.push('/(tabs)/leaderboard') },
-                    { label: 'Settings', icon: 'settings-outline', onPress: () => router.push('/(tabs)/profile') },
+                    { label: w('home'), icon: 'home-outline', onPress: () => router.push('/(tabs)/ecopuan') },
+                    { label: w('map'), icon: 'location-outline', onPress: () => router.push('/(tabs)/map') },
+                    { label: w('title'), icon: 'earth', active: true, onPress: cancel },
+                    { label: w('coins'), icon: 'bag-outline', onPress: () => open('coins') },
+                    { label: w('leaderboard'), icon: 'stats-chart-outline', onPress: () => router.push('/(tabs)/leaderboard') },
+                    { label: w('settings'), icon: 'settings-outline', onPress: () => router.push('/(tabs)/profile') },
                   ]}
                 />
               </View>
               <View style={styles.wideTitle} pointerEvents="none">
-                <Title subtitle={stage.name} />
+                <Title subtitle={w(stage.key as WorldKey)} />
               </View>
               <View style={styles.column} pointerEvents="box-none">
                 <View style={styles.coinRow}>
@@ -329,7 +331,7 @@ export function MyWorldScreen() {
                 </Panel>
               </View>
               <View style={styles.wideButtons}>
-                <RoundButton icon="map-outline" label="Level journey" onPress={() => open('journey')} />
+                <RoundButton icon="map-outline" label={w('journey')} onPress={() => open('journey')} />
                 {zoomButtons}
               </View>
               <View style={[styles.bottom, { left: SIDEBAR + 12, right: COLUMN }]} pointerEvents="box-none">
@@ -340,14 +342,14 @@ export function MyWorldScreen() {
             <>
               <View style={[styles.hud, { paddingTop: insets.top + 8 }]} pointerEvents="box-none" onLayout={(e) => setHudHeight(e.nativeEvent.layout.height)}>
                 <View style={styles.row} pointerEvents="box-none">
-                  <Title subtitle={stage.name} />
+                  <Title subtitle={w(stage.key as WorldKey)} />
                   <CoinPill coins={state.world_coins} onPress={() => open('coins')} />
                 </View>
                 <LevelCard rank={rank} reward={state.level_reward_points} onPress={() => open('journey')} style={styles.levelNarrow} />
               </View>
               <View style={[styles.buttonsColumn, { top: hudHeight + 8 }]}>
-                <RoundButton icon="map-outline" label="Level journey" onPress={() => open('journey')} />
-                <RoundButton icon="flag-outline" label="Daily missions and stats" onPress={() => open('missions')} />
+                <RoundButton icon="map-outline" label={w('journey')} onPress={() => open('journey')} />
+                <RoundButton icon="flag-outline" label={w('missionsA11y')} onPress={() => open('missions')} />
                 {zoomButtons}
               </View>
               <View style={[styles.bottom, styles.bottomNarrow]} pointerEvents="box-none">
@@ -358,14 +360,14 @@ export function MyWorldScreen() {
         </>
       )}
 
-      <Sheet visible={sheet === 'journey'} title="Level journey" onClose={() => setSheet(null)}>
+      <Sheet visible={sheet === 'journey'} title={w('journey')} onClose={() => setSheet(null)}>
         <Journey rank={rank} reward={state.level_reward_points} />
       </Sheet>
-      <Sheet visible={sheet === 'missions'} title="Today" onClose={() => setSheet(null)}>
+      <Sheet visible={sheet === 'missions'} title={w('today')} onClose={() => setSheet(null)}>
         <Missions missions={missions} />
         <Stats stats={stats} />
       </Sheet>
-      <Sheet visible={sheet === 'coins'} title="World Coins" onClose={() => setSheet(null)}>
+      <Sheet visible={sheet === 'coins'} title={w('coins')} onClose={() => setSheet(null)}>
         <Coins coins={state.world_coins} earn={shop.earn} history={sample ? [] : shop.history} />
       </Sheet>
       {celebration && focused ? (
