@@ -14,7 +14,7 @@ export const FAQ: Faq[] = [
   },
   {
     keys: ['günaydın'],
-    answer: 'Günaydın! Güzel bir gün olsun. Bugün yürüyüşe çıkarsan Eko-Ulaşım ile puan da kazanabilirsin.',
+    answer: 'Günaydın! Güzel bir gün olsun. Bugün bisiklete binersen Eko-Ulaşım ile puan da kazanabilirsin.',
   },
   {
     keys: ['iyi akşamlar', 'iyi geceler'],
@@ -26,7 +26,7 @@ export const FAQ: Faq[] = [
   },
   {
     keys: ['canım sıkılıyor', 'sıkıldım', 'ne yapsam'],
-    answer: 'Kısa bir yürüyüşe çıkıp Eko-Ulaşım ile puan toplayabilir, haritada yakındaki bir kirliliğe bakabilir ya da Dünyam’ını süsleyebilirsin.',
+    answer: 'Bisiklete binip Eko-Ulaşım ile puan toplayabilir, haritada yakındaki bir kirliliğe bakabilir ya da Dünyam’ını süsleyebilirsin.',
   },
   {
     keys: ['seni seviyorum', 'harikasın', 'süpersin', 'çok iyisin'],
@@ -202,7 +202,7 @@ export const FAQ: Faq[] = [
   {
     keys: ['ecopuan', 'puan', 'kazan', 'puan nasıl'],
     answer:
-      'EcoPuan; onaylanan kirlilik bildirimleri, onaylanan temizlikler, yürüyüş/bisiklet (Eko-Ulaşım) ve Gizli Hazine bölgeleriyle kazanılır. Bildirim moderatör ya da otomatik kontrol onaylayınca puan hesabına geçer.',
+      'EcoPuan; onaylanan kirlilik bildirimleri, onaylanan temizlikler, bisiklet (Eko-Ulaşım; iPhone’da yürüyüş de) ve Gizli Hazine bölgeleriyle kazanılır. Bildirim moderatör ya da otomatik kontrol onaylayınca puan hesabına geçer.',
   },
   {
     keys: ['bildir', 'kirlilik bildir', 'nasıl bildir', 'fotoğraf', 'foto'],
@@ -249,7 +249,7 @@ export const FAQ: Faq[] = [
   },
   {
     keys: ['eko-ulaşım', 'eko ulaşım', 'adım', 'yürü', 'bisiklet', 'görev'],
-    answer: 'Eko-Ulaşım (Görevler) ekranında günlük adımların sayılır; yürüyüş ve bisikletle günlük hedefleri tamamlayınca EcoPuan kazanırsın. Adım izni gerekir.',
+    answer: 'Eko-Ulaşım (Görevler) ekranında bisiklet sürüşlerinle EcoPuan kazanırsın. iPhone’da izin verirsen adımların da sayılır.',
   },
   {
     keys: ['şehir', 'konum değiştir', 'fotoğraf değiş'],

@@ -22,11 +22,11 @@
 EARTHCARE ile şehrindeki çevre kirliliğini birkaç saniyede bildir, haritada takip et ve temizliğine katıl.
 
 • Fotoğrafla bildir: Kirliliğin fotoğrafını çek, konum otomatik eklensin. Yapay zekâ fotoğrafı kontrol eder.
-• Harita: Yakındaki kirlilikleri gör, en yakınına tek dokunuşla git, yürüyüş tarifi al.
+• Harita: Yakındaki kirlilikleri gör, en yakınına tek dokunuşla git, yol tarifi al.
 • Temizliğe katıl: Gönüllülerle buluş, temizlik sonrası fotoğrafı yükle, birlikte puan kazanın.
 • EcoPuan ve ödüller: Onaylanan katkılarla EcoPuan kazan, anlaşmalı noktalarda QR kodla kullan.
 • Dünyam: Kendi uçan adanı kur. World Coins ile ağaç, çiçek, bank, gölet, güneş paneli ve rüzgâr türbini al, istediğin yere yerleştir. Her katkı ve her eşya XP kazandırır; seviye atladıkça adan büyür ve her yeni seviye 30 EcoPuan verir.
-• Eko-Ulaşım: Yürü ya da bisiklete bin, günlük hedefleri tamamla.
+• Eko-Ulaşım: Paylaşımlı bisiklete bin, EcoPuan kazan.
 • Gizli Hazine: Haritada süreli açılan bonus bölgeleri yakala.
 • Asistan: Uygulama ve çevre hakkında sorularına cevap veren yardımcı.
 • Koyu / açık mod, 8 dil desteği.
@@ -41,13 +41,13 @@ Daha temiz bir şehir için her katkı önemli.
 - **Hedef kitle:** 13 yaş ve üzeri (13-15, 16-17, 18+). Çocuklara yönelik değil; Aileler Politikası gerekmez.
 - **İçerik derecelendirmesi:** Şiddet/cinsellik/kumar yok; kullanıcılar birbirine mesaj atabiliyor ve fotoğraf paylaşabiliyor (kullanıcı etkileşimi: evet).
 - **Veri güvenliği (Data safety):**
-  - Toplanan: E-posta, ad, kullanıcı kimliği, kesin ve yaklaşık konum, fotoğraflar, uygulama içi mesajlar, fiziksel aktivite (adım), uygulama etkileşimleri, kullanıcının yazdığı diğer içerik (profil yazısı, asistan soruları).
+  - Toplanan: E-posta, ad, kullanıcı kimliği, kesin ve yaklaşık konum, fotoğraflar, uygulama içi mesajlar, uygulama etkileşimleri, kullanıcının yazdığı diğer içerik (profil yazısı, asistan soruları).
   - Reklam kimliği: Kullanılmıyor (AD_ID izni engellendi).
   - Amaç: Uygulama işlevselliği, dolandırıcılık önleme, hesap yönetimi.
   - Paylaşım: Üçüncü taraflarla satış/reklam için paylaşım yok (hizmet sağlayıcılar: Supabase, Google Gemini).
   - Aktarım şifreli: Evet. Kullanıcı silme talep edebilir: Evet (uygulama içinden hesap silme).
 - **Uygulama erişimi:** İnceleme için test hesabı gerekir (e-posta + şifre). İnceleme ekibine özel bir test hesabı açıp bilgilerini Play Console'a gir.
-- **İzinler:** Kamera (bildirim fotoğrafı), konum yalnızca uygulama açıkken (bildirim ve harita), fiziksel aktivite (Eko-Ulaşım adımları), bildirimler. Arka plan konumu, mikrofon, galeri/dosya erişimi, tam ekran bildirim, kesin alarm ve reklam kimliği izinleri engellendi.
+- **İzinler:** Kamera (bildirim fotoğrafı), konum yalnızca uygulama açıkken (bildirim ve harita), bildirimler. Arka plan konumu, mikrofon, galeri/dosya erişimi, tam ekran bildirim, fiziksel aktivite (adım sayma Android’de kapalı), kesin alarm ve reklam kimliği izinleri engellendi.
 - **Kullanıcı içeriği (UGC):** Bildirimler ve sohbet mesajları "Şikâyet et" ile moderatörlere gönderilebilir, kullanıcılar "Engelle" ile engellenebilir; moderatörler şikâyetleri Moderasyon ekranında gizler veya kapatır.
 - **Hedef SDK:** 36 (app.json → expo-build-properties).
 - **Paket adı:** com.earthcare.app

@@ -8,7 +8,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useWalk } from '@/earthcare/walk';
+import { useWalk, WALK_ENABLED } from '@/earthcare/walk';
 import { useAuth } from '@/providers/auth';
 import { isDark } from '@/ui/mode';
 
@@ -193,7 +193,9 @@ export function MyWorldScreen() {
   const missions: Mission[] = [
     { key: 'clean', icon: 'leaf', label: w('mClean'), done: activity.cleanupsToday, goal: 3, progress: `${Math.min(3, activity.cleanupsToday)}/3`, onPress: () => leave('/(tabs)/map') },
     { key: 'photo', icon: 'camera', label: w('mPhoto'), done: activity.photosToday, goal: 1, progress: `${Math.min(1, activity.photosToday)}/1`, onPress: () => leave('/(tabs)/map') },
-    { key: 'walk', icon: 'walk', label: w('mWalk', { km: WALK_GOAL_KM }), done: walkedKm, goal: WALK_GOAL_KM, progress: `${Math.min(WALK_GOAL_KM, walkedKm).toFixed(1)}/${WALK_GOAL_KM} km`, onPress: () => leave('/(tabs)/ecopuan/mobility') },
+    ...(WALK_ENABLED
+      ? [{ key: 'walk', icon: 'walk' as const, label: w('mWalk', { km: WALK_GOAL_KM }), done: walkedKm, goal: WALK_GOAL_KM, progress: `${Math.min(WALK_GOAL_KM, walkedKm).toFixed(1)}/${WALK_GOAL_KM} km`, onPress: () => leave('/(tabs)/ecopuan/mobility') }]
+      : []),
   ];
   const stats = [
     { icon: 'cloud-outline' as const, value: co2Text(Math.max(activity.mobilityM, walkedKm * 1000)), label: w('co2') },

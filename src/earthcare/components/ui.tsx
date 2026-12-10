@@ -22,6 +22,7 @@ import { cardShadow, ec, ecSpace, formatPoints, MAX_CONTENT_WIDTH, rewardTints }
 import { ds, GradientButton, softShadow, SoftBackground } from './design';
 import { BrandMark } from './logos';
 import { isDark, paper } from '@/ui/mode';
+import { WALK_ENABLED } from '@/earthcare/walk';
 
 export type IonName = ComponentProps<typeof Ionicons>['name'];
 
@@ -64,7 +65,7 @@ const MENU: { label: string; icon: IonName; href: Href }[] = [
   { label: 'EcoPuan', icon: 'leaf-outline', href: ECOPUAN_HOME },
   { label: 'Katkı Sağla', icon: 'camera-outline', href: '/ecopuan/contribute' },
   { label: 'Ödüller', icon: 'gift-outline', href: '/ecopuan/rewards' },
-  { label: 'Eko-Ulaşım', icon: 'walk-outline', href: '/ecopuan/mobility' },
+  { label: 'Eko-Ulaşım', icon: WALK_ENABLED ? 'walk-outline' : 'bicycle-outline', href: '/ecopuan/mobility' },
   { label: 'Puan Geçmişi', icon: 'time-outline', href: '/ecopuan/history' },
   { label: 'Bildirimler', icon: 'notifications-outline', href: '/notifications' },
   { label: 'Profil', icon: 'person-outline', href: '/profile' },

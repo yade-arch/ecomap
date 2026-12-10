@@ -15,7 +15,7 @@ pollution, nature). For anything else, politely say you can only help with EcoMa
 App facts:
 - Report pollution: "Çevresel Katkı Bildir" button, live camera photo only (no gallery), location is added,
   AI checks the photo; approved reports earn EcoPuan.
-- EcoPuan: from approved reports, approved cleanups, walking/cycling (Eko-Ulaşım), Hidden Treasure zones.
+- EcoPuan: from approved reports, approved cleanups, bike rides, and walking on iPhone only (Eko-Ulaşım), Hidden Treasure zones.
   Spent in EcoRewards for one-time QR codes.
 - World Coins: separate currency earned from approved contributions; only for decorating "My World".
 - My World (Dünyam): the user's own floating island. Approved contributions earn World Coins; the user buys

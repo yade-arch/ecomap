@@ -1,4 +1,4 @@
-// EcoPuan › Eko-Ulaşım: walking (step counter) and municipal bike rides.
+// EcoPuan › Eko-Ulaşım: walking (step counter, not on Android) and municipal bike rides.
 // Points, daily caps and anti-abuse checks are all on the server (sync_walk_steps, finish_bike_ride).
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState } from 'react';
@@ -9,7 +9,7 @@ import { Card, EcHeader, EcNotice, EcScroll, PrimaryButton, SectionHeader } from
 import { useNow } from '@/earthcare/mystery';
 import { ecErrorText, relativeTime } from '@/earthcare/strings';
 import { ec, formatPoints } from '@/earthcare/theme';
-import { requestWalkPermission, syncWalk, useWalk } from '@/earthcare/walk';
+import { requestWalkPermission, syncWalk, useWalk, WALK_ENABLED } from '@/earthcare/walk';
 import { useAuth } from '@/providers/auth';
 
 // Same rules as the server defaults (app_config eco.*); the server response overrides them.
@@ -114,9 +114,6 @@ function WalkCard() {
           <View style={styles.bar} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: per, now: capped ? per : into }}>
             <View style={[styles.barFill, { width: `${capped ? 100 : Math.round((into / per) * 100)}%` }]} />
           </View>
-          {Platform.OS === 'android' ? (
-            <Text style={styles.note}>{"Android'de adımlar EcoMap açıkken sayılır."}</Text>
-          ) : null}
           {walk.error ? <EcNotice tone="danger" text={ecErrorText({ message: walk.error })} /> : null}
           <PrimaryButton label="Adımları şimdi gönder" icon="sync" tone="outline" loading={walk.syncing} onPress={() => void syncWalk(true)} />
         </>
@@ -231,11 +228,11 @@ export default function MobilityScreen() {
           <MaterialCommunityIcons name="leaf-circle-outline" size={28} color={ec.green} />
           <View>
             <Text style={styles.pageTitleText}>Eko-Ulaşım</Text>
-            <Text style={styles.pageSub}>Yürü, pedala bas, karbonu azalt, EcoPuan kazan.</Text>
+            <Text style={styles.pageSub}>{WALK_ENABLED ? 'Yürü, pedala bas' : 'Pedala bas'}, karbonu azalt, EcoPuan kazan.</Text>
           </View>
         </View>
         {!userId ? <EcNotice tone="info" text="Eko-Ulaşım puanı kazanmak için giriş yap." /> : null}
-        <WalkCard />
+        {WALK_ENABLED ? <WalkCard /> : null}
         <BikeCard />
         <Text style={styles.footnote}>
           CO₂ tasarrufu, aynı mesafenin otomobille gidilmesine göre tahminidir (km başına ~{CO2_G_PER_KM} g). Puanlar ve günlük
@@ -262,7 +259,6 @@ const styles = StyleSheet.create({
   earned: { color: ec.green, fontWeight: '800', fontSize: 13 },
   bar: { height: 10, borderRadius: 0, backgroundColor: ec.mintDeep, overflow: 'hidden' },
   barFill: { height: '100%', backgroundColor: ec.green, borderRadius: 0},
-  note: { color: ec.muted, fontSize: 12 },
   permission: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: ec.mint, borderRadius: 0, padding: 12, flexWrap: 'wrap' },
   permTitle: { fontWeight: '700', color: ec.ink, fontSize: 14.5 },
   permText: { color: ec.text, fontSize: 12.5, lineHeight: 17 },
