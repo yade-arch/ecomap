@@ -134,7 +134,7 @@ export const ru: Partial<Strings> = {
   'board.scope_country': 'Моя страна',
   'board.scope_city': 'Мой город',
   'board.chooseCity': 'Выбрать город',
-  'profile.guestTitle': 'Присоединяйтесь к EcoMap',
+  'profile.guestTitle': 'Присоединяйтесь к EarthCare',
   'profile.guestBody': 'Создайте аккаунт, чтобы сообщать о загрязнении, участвовать в уборках и получать баллы.',
   'profile.displayName': 'Отображаемое имя',
   'profile.city': 'Город',

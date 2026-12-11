@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "EcoMap",
+    "name": "EarthCare",
     "slug": "ecomap",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -80,20 +80,20 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "EcoMap, kirlilik bildirimlerini haritada doğru yere koymak ve yakınınızdaki bildirimleri göstermek için konumunuzu kullanır.",
+          "locationWhenInUsePermission": "EarthCare, kirlilik bildirimlerini haritada doğru yere koymak ve yakınınızdaki bildirimleri göstermek için konumunuzu kullanır.",
           "isIosBackgroundLocationEnabled": false,
           "isAndroidBackgroundLocationEnabled": false,
-          "locationAlwaysAndWhenInUsePermission": "EcoMap konumunuzu yalnızca uygulama açıkken, kirlilik bildirimlerini haritada doğru yere koymak için kullanır; arka planda konum takibi yapmaz.",
-          "locationAlwaysPermission": "EcoMap konumunuzu yalnızca uygulama açıkken, kirlilik bildirimlerini haritada doğru yere koymak için kullanır; arka planda konum takibi yapmaz.",
+          "locationAlwaysAndWhenInUsePermission": "EarthCare konumunuzu yalnızca uygulama açıkken, kirlilik bildirimlerini haritada doğru yere koymak için kullanır; arka planda konum takibi yapmaz.",
+          "locationAlwaysPermission": "EarthCare konumunuzu yalnızca uygulama açıkken, kirlilik bildirimlerini haritada doğru yere koymak için kullanır; arka planda konum takibi yapmaz.",
           "locationFullAccuracyPermission": "Kirlilik bildiriminin haritada tam doğru noktaya konabilmesi için hassas konum gerekir.",
-          "motionUsagePermission": "EcoMap, Eko-Ulaşım bölümünde yürüdüğünüz adımları sayıp EcoPuan kazandırmak için hareket sensörünü kullanır."
+          "motionUsagePermission": "EarthCare, Eko-Ulaşım bölümünde yürüdüğünüz adımları sayıp EcoPuan kazandırmak için hareket sensörünü kullanır."
         }
       ],
       [
         "expo-image-picker",
         {
-          "cameraPermission": "EcoMap, kirlilik ve temizlenen alanların fotoğrafını çekmek için kamerayı kullanır.",
-          "photosPermission": "EcoMap galerinize erişmez; tüm fotoğraflar sahteciliği önlemek için yalnızca uygulama içindeki kamerayla çekilir.",
+          "cameraPermission": "EarthCare, kirlilik ve temizlenen alanların fotoğrafını çekmek için kamerayı kullanır.",
+          "photosPermission": "EarthCare galerinize erişmez; tüm fotoğraflar sahteciliği önlemek için yalnızca uygulama içindeki kamerayla çekilir.",
           "microphonePermission": false
         }
       ],
@@ -102,7 +102,7 @@
       [
         "expo-sensors",
         {
-          "motionPermission": "EcoMap, Eko-Ulaşım bölümünde yürüdüğünüz adımları sayıp EcoPuan kazandırmak için hareket sensörünü kullanır."
+          "motionPermission": "EarthCare, Eko-Ulaşım bölümünde yürüdüğünüz adımları sayıp EcoPuan kazandırmak için hareket sensörünü kullanır."
         }
       ],
       [

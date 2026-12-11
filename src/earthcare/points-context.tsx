@@ -135,7 +135,7 @@ export function EcPointsProvider({ children }: { children: ReactNode }) {
     };
   }, [userId, scheduleSummary]);
 
-  // Keep the shared auth profile (used by older EcoMap screens) in step too.
+  // Keep the shared auth profile (used by older EarthCare screens) in step too.
   useEffect(() => {
     if (lastChange) void refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps

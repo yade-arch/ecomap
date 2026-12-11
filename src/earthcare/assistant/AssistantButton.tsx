@@ -15,7 +15,7 @@ import { paper } from '@/ui/mode';
 
 type Msg = { from: 'me' | 'bot'; text: string };
 
-const HELLO = 'Merhaba! Ben EcoMap asistanıyım. Uygulama, puanlar, Dünyam ya da çevre hakkında sorabilirsin.';
+const HELLO = 'Merhaba! Ben EarthCare asistanıyım. Uygulama, puanlar, Dünyam ya da çevre hakkında sorabilirsin.';
 const UNAVAILABLE = TOPICS;
 
 async function askModel(question: string, language: string, history: Msg[]): Promise<string | null> {
@@ -68,7 +68,7 @@ export function AssistantButton({ bottom = 16 }: { bottom?: number }) {
           <View style={[styles.sheet, { paddingBottom: insets.bottom + 10 }]}>
             <View style={styles.head}>
               <Ionicons name="sparkles" size={18} color={ds.gradTo} />
-              <Text style={styles.title}>EcoMap Asistanı</Text>
+              <Text style={styles.title}>EarthCare Asistanı</Text>
               <Pressable accessibilityRole="button" accessibilityLabel="Kapat" onPress={() => setOpen(false)} hitSlop={10}>
                 <Ionicons name="close" size={22} color={ds.ink} />
               </Pressable>

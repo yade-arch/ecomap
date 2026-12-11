@@ -88,7 +88,7 @@ function WalkCard() {
           <Ionicons name="lock-closed-outline" size={26} color={ec.danger} />
           <View style={styles.flex}>
             <Text style={styles.permTitle}>Hareket izni kapalı</Text>
-            <Text style={styles.permText}>Ayarlar → EcoMap → Hareket ve Fitness iznini aç.</Text>
+            <Text style={styles.permText}>Ayarlar → EarthCare → Hareket ve Fitness iznini aç.</Text>
           </View>
           <PrimaryButton label="Ayarlar" tone="outline" onPress={() => void Linking.openSettings()} style={styles.permBtn} />
         </View>

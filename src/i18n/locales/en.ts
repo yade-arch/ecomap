@@ -157,7 +157,7 @@ export const en = {
   'board.scope_city': 'My city',
   'board.chooseCity': 'Choose city',
 
-  'profile.guestTitle': 'Join EcoMap',
+  'profile.guestTitle': 'Join EarthCare',
   'profile.guestBody': 'Create an account to report pollution, join cleanups and earn points.',
   'profile.displayName': 'Display name',
   'profile.city': 'City',

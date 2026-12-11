@@ -1,4 +1,4 @@
-// EcoMap assistant: answers questions about the app and the environment with Gemini.
+// EarthCare assistant: answers questions about the app and the environment with Gemini.
 // Free-tier only by design: if no free model answers, it returns 503 and the app falls back to
 // its built-in answers instead of paying for a call.
 // Secrets: GEMINI_API_KEY, optional GEMINI_MODEL / GEMINI_BASE_URL (same as the main API).
@@ -9,9 +9,9 @@ const MODELS = (Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.8-flash,gemini-3.6-fla
   .filter(Boolean);
 const ENDPOINT = Deno.env.get('GEMINI_BASE_URL') ?? 'https://generativelanguage.googleapis.com/v1beta/models';
 
-const SYSTEM = `You are the EcoMap / EARTHCARE in-app assistant. Answer briefly (max 5 sentences), friendly,
+const SYSTEM = `You are the EarthCare in-app assistant. Answer briefly (max 5 sentences), friendly,
 in the user's language. Only help with: using the app and environmental topics (waste, recycling,
-pollution, nature). For anything else, politely say you can only help with EcoMap and the environment.
+pollution, nature). For anything else, politely say you can only help with EarthCare and the environment.
 App facts:
 - Report pollution: "Çevresel Katkı Bildir" button, live camera photo only (no gallery), location is added,
   AI checks the photo; approved reports earn EcoPuan.

@@ -145,7 +145,7 @@ export default function PollutionMap({ markers, focus, userLocation, onMarkerPre
   return (
     <iframe
       ref={frame}
-      title="EcoMap"
+      title="EarthCare"
       srcDoc={html}
       style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }}
     />

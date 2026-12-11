@@ -123,7 +123,7 @@ export const de: Partial<Strings> = {
   'board.roleObserver': 'Beobachter',
   'board.roleActivist': 'Aktivist',
 
-  'profile.guestTitle': 'Mach mit bei EcoMap',
+  'profile.guestTitle': 'Mach mit bei EarthCare',
   'profile.guestBody': 'Erstelle ein Konto, um Verschmutzung zu melden, bei Reinigungen mitzumachen und Punkte zu sammeln.',
   'profile.displayName': 'Anzeigename',
   'profile.city': 'Stadt',

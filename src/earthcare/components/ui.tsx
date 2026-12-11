@@ -71,7 +71,7 @@ const MENU: { label: string; icon: IonName; href: Href }[] = [
   { label: 'Profil', icon: 'person-outline', href: '/profile' },
 ];
 
-/** EcoMap menu (opened from the ≡ button): the main app's sections plus the EcoPuan screens. */
+/** EarthCare menu (opened from the ≡ button): the main app's sections plus the EcoPuan screens. */
 function AppMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -80,7 +80,7 @@ function AppMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
       <Pressable style={styles.menuBackdrop} onPress={onClose} accessibilityLabel="Menüyü kapat">
         <Pressable style={[styles.menuPanel, { paddingTop: insets.top + 16 }]} onPress={() => {}}>
           <View style={styles.menuHead}>
-            <Text style={styles.menuTitle}>EcoMap</Text>
+            <Text style={styles.menuTitle}>EarthCare</Text>
           </View>
           {MENU.map((item) => (
             <Pressable

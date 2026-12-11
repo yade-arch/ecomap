@@ -124,7 +124,7 @@ export default function MunicipalityScreen() {
         .map(csvCell)
         .join(','),
     );
-    void Share.share({ title: 'EcoMap.csv', message: [header.join(','), ...rows].join('\n') }).catch(() => {});
+    void Share.share({ title: 'EarthCare.csv', message: [header.join(','), ...rows].join('\n') }).catch(() => {});
   };
 
   const hours = (n: number | null | undefined) => (n == null ? '–' : t('panel.hours', { n }));

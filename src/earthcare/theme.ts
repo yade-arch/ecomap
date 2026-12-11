@@ -1,4 +1,4 @@
-// EARTHCARE design tokens — built on the EcoMap theme (src/ui/theme.ts) so the EcoPuan screens
+// EARTHCARE design tokens — built on the EarthCare theme (src/ui/theme.ts) so the EcoPuan screens
 // share the main app's greens, greys, borders and system font. Change colours in src/ui/theme.ts.
 import { Platform, type ViewStyle } from 'react-native';
 
@@ -7,7 +7,7 @@ import { isDark } from '@/ui/mode';
 import { colors } from '@/ui/theme';
 
 export const ec = {
-  // greens (EcoMap primary family)
+  // greens (EarthCare primary family)
   forest: '#065F46',
   header: colors.primaryDark, // header / hero background
   green: colors.primary, // primary buttons, active states

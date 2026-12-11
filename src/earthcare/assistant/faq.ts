@@ -10,7 +10,7 @@ export const FAQ: Faq[] = [
   },
   {
     keys: ['kimsin', 'sen kimsin', 'adın ne', 'robot musun', 'yapay zeka mısın', 'insan mısın'],
-    answer: 'Ben EcoMap asistanıyım; uygulamayı kullanman ve çevre konularında sana yardım etmek için buradayım. Bir yapay zekâ asistanıyım, insan değilim.',
+    answer: 'Ben EarthCare asistanıyım; uygulamayı kullanman ve çevre konularında sana yardım etmek için buradayım. Bir yapay zekâ asistanıyım, insan değilim.',
   },
   {
     keys: ['günaydın'],
@@ -58,11 +58,11 @@ export const FAQ: Faq[] = [
   },
   {
     keys: ['konum', 'gps', 'konum izni', 'konum açık'],
-    answer: 'Bildirim yaparken ve en yakın kirliliği bulurken konum gerekir. Telefonunun ayarlarından EcoMap için konum iznini "uygulamayı kullanırken" olarak aç. Profil ekranında "Konum izni ayarları" kısayolu da var.',
+    answer: 'Bildirim yaparken ve en yakın kirliliği bulurken konum gerekir. Telefonunun ayarlarından EarthCare için konum iznini "uygulamayı kullanırken" olarak aç. Profil ekranında "Konum izni ayarları" kısayolu da var.',
   },
   {
     keys: ['kamera', 'kamera açılmıyor', 'kamera izni'],
-    answer: 'Kamera açılmıyorsa telefon ayarlarından EcoMap için kamera iznini aç. Bildirimlerde sadece canlı kamera fotoğrafı kabul edilir.',
+    answer: 'Kamera açılmıyorsa telefon ayarlarından EarthCare için kamera iznini aç. Bildirimlerde sadece canlı kamera fotoğrafı kabul edilir.',
   },
   {
     keys: ['profil fotoğrafı', 'fotoğrafımı', 'avatar', 'resmimi'],
@@ -114,7 +114,7 @@ export const FAQ: Faq[] = [
   },
   {
     keys: ['ücretli', 'para', 'ücret', 'bedava'],
-    answer: 'EcoMap’in kullanımı ücretsizdir. Puanlar ve World Coins gerçek parayla alınmaz, sadece katkılarla kazanılır.',
+    answer: 'EarthCare’in kullanımı ücretsizdir. Puanlar ve World Coins gerçek parayla alınmaz, sadece katkılarla kazanılır.',
   },
   {
     keys: ['hata', 'çalışmıyor', 'sorun bildir', 'destek al'],
@@ -150,7 +150,7 @@ export const FAQ: Faq[] = [
   },
   {
     keys: ['merhaba', 'selam'],
-    answer: 'Merhaba! Ben EcoMap asistanıyım. Puanlar, ödüller, bildirim yapma, Dünyam ya da çevre hakkında ne sormak istersin?',
+    answer: 'Merhaba! Ben EarthCare asistanıyım. Puanlar, ödüller, bildirim yapma, Dünyam ya da çevre hakkında ne sormak istersin?',
   },
   {
     keys: ['teşekkür', 'sağol', 'sağ ol', 'eyvallah'],
@@ -164,7 +164,7 @@ export const FAQ: Faq[] = [
   {
     keys: ['nedir', 'ne işe', 'uygulama', 'earthcare', 'ecomap', 'amaç', 'ne yapar'],
     answer:
-      'EARTHCARE / EcoMap, çevre kirliliğini fotoğrafla bildirip haritada takip ettiğin, temizliklere katılıp EcoPuan kazandığın ve katkılarınla kendi 3D dünyanı (Dünyam) temizlediğin bir uygulamadır.',
+      'EarthCare, çevre kirliliğini fotoğrafla bildirip haritada takip ettiğin, temizliklere katılıp EcoPuan kazandığın ve katkılarınla kendi 3D dünyanı (Dünyam) temizlediğin bir uygulamadır.',
   },
   {
     keys: ['kayıt', 'üye', 'giriş', 'şifre', 'parola', 'hesap aç'],

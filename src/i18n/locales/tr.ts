@@ -157,7 +157,7 @@ export const tr: Strings = {
   'board.scope_city': 'Şehrim',
   'board.chooseCity': 'Şehir seç',
 
-  'profile.guestTitle': "EcoMap'e katıl",
+  'profile.guestTitle': "EarthCare'e katıl",
   'profile.guestBody': 'Kirlilik bildirmek, temizliklere katılmak ve puan kazanmak için hesap oluştur.',
   'profile.displayName': 'Görünen ad',
   'profile.city': 'Şehir',
