@@ -23,7 +23,7 @@ const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const UUID_RE = new RegExp(`^${UUID}$`);
 // Statuses after which the uploaded file is of no further use and is removed again.
 const DISCARD_REPORT_UPLOAD = new Set([
-  "not_pollution", "unclear", "duplicate", "rate_limited", "banned", "observer_role_required",
+  "not_pollution", "unclear", "rate_limited", "banned", "observer_role_required",
   "invalid_location", "invalid_photo", "profile_missing", "photo_already_used",
 ]);
 const DISCARD_CLEANUP_UPLOAD = new Set([
@@ -129,10 +129,13 @@ async function submitReport(admin: SupabaseClient, ai: VisionProvider | null, us
   }
 
   // 1. Cheap checks first, so an AI request is not wasted on duplicates or banned users.
-  const pre = await admin.rpc("report_precheck", { p_user: userId, p_latitude: latitude, p_longitude: longitude });
+  // "Report anyway" after the duplicate warning. The flag is only sent to the database when set.
+  const force = body.force === true ? { p_force: true } : {};
+  const pre = await admin.rpc("report_precheck", { p_user: userId, p_latitude: latitude, p_longitude: longitude, ...force });
   if (pre.error) throw new Error(pre.error.message);
   if (pre.data?.status !== "ok") {
-    await discard(admin, "report-photos", photoPath);
+    // A duplicate keeps its photo: the reporter may still send it with "report anyway".
+    if (pre.data?.status !== "duplicate") await discard(admin, "report-photos", photoPath);
     return json(pre.data);
   }
 
@@ -157,6 +160,7 @@ async function submitReport(admin: SupabaseClient, ai: VisionProvider | null, us
     p_description: text(body.description, 500),
     p_user_severity: text(body.user_severity, 10),
     p_ai: analysis,
+    ...force,
   });
   if (error) throw new Error(error.message);
   if (DISCARD_REPORT_UPLOAD.has(data?.status)) await discard(admin, "report-photos", photoPath);

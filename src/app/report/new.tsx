@@ -60,6 +60,8 @@ export default function NewReportScreen() {
   const [step, setStep] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  // Set by "report anyway" after the duplicate warning; stays on for the new photo.
+  const [anyway, setAnyway] = useState(false);
 
   const locate = useCallback(async () => {
     setLocating(true);
@@ -125,8 +127,7 @@ export default function NewReportScreen() {
   };
 
   // userSeverity: only sent when the AI was down and the user picked it.
-  // force: "report anyway" after a duplicate warning.
-  const send = async (userSeverity: Severity | null, force = false) => {
+  const send = async (userSeverity: Severity | null) => {
     if (!userId || !photo) return;
     if (!coords) {
       setError(t('new.locationMissing'));
@@ -162,7 +163,7 @@ export default function NewReportScreen() {
         country: place?.country ?? null,
         description: note.trim() || null,
         userSeverity,
-        force,
+        force: anyway,
       };
       // Pollution goes through the AI check; roads, parks and storm damage are recorded directly.
       const result =
@@ -281,8 +282,12 @@ export default function NewReportScreen() {
           <Button
             label={t('new.reportAnyway')}
             variant="secondary"
-            icon="send"
-            onPress={() => { setOutcome(null); setPhase('form'); void send(null, true); }}
+            icon="camera"
+            onPress={() => {
+              setAnyway(true);
+              startOver();
+              void choose();
+            }}
           />
         ) : null}
         {outcome.retry ? <Button label={t('new.retake')} icon="camera" onPress={startOver} /> : null}

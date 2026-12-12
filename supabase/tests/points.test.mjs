@@ -554,5 +554,30 @@ ok((await db.query('select status from public.content_reports where id = $1', [f
 r = await as(AYSE, 'delete from public.user_blocks where blocker_id = $1 and blocked_id = $2', [AYSE, MEHMET]);
 ok(!r.error, 'a block can be undone');
 
+console.log('\n[report anyway]');
+const spot = async (force) => {
+  const p = AYSE + '/' + crypto.randomUUID() + '.jpg';
+  return (await db.query('select public.submit_report($1,$2,null,$3,$4,$5,null,null,null,null,$6,null' + (force ? ',true' : '') + ') as r',
+    [AYSE, p, 'image/jpeg', 36.5, 28.5, 'low'])).rows[0].r;
+};
+const firstAtSpot = await spot(false);
+ok(firstAtSpot.status === 'created', 'first report at a new spot is published');
+ok((await spot(false)).status === 'duplicate', 'a second one at the same spot is warned about');
+const balanceBefore = await bal(AYSE);
+const forced = await spot(true);
+ok(forced.status === 'pending_review' && forced.report_id !== firstAtSpot.report_id,
+  '"report anyway" saves it for a moderator');
+ok((await bal(AYSE)) === balanceBefore, 'and pays nothing until approved');
+r = await as(AYSE, 'select public.submit_report($1,$2,null,$3,$4,$5,null,null,null,null,$6,null,true)', [AYSE, AYSE + '/x.jpg', 'image/jpeg', 36.5, 28.5, 'low']);
+ok(!!r.error, 'the app still cannot call submit_report itself');
+
+
+console.log('\n[unchecked photo]');
+const balanceUnchecked = await bal(AYSE);
+const unchecked = (await db.query('select public.submit_report($1,$2,1000,$3,$4,$5,null,null,null,null,$6,null) as r',
+  [AYSE, AYSE + '/' + crypto.randomUUID() + '.jpg', 'image/jpeg', 36.9, 28.9, 'low'])).rows[0].r;
+ok(unchecked.status === 'pending_review', 'a pollution photo the AI could not check waits for a moderator');
+ok(unchecked.points === 0 && (await bal(AYSE)) === balanceUnchecked, 'and pays nothing yet');
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

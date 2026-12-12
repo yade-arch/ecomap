@@ -42,6 +42,9 @@ function displayName(city: string): string {
   return first.charAt(0).toLocaleUpperCase('tr-TR') + first.slice(1);
 }
 
+// Muğla is the pilot province: a profile saying "Muğla" gets the Marmaris photo.
+PHOTOS.mugla = PHOTOS.marmaris;
+
 export function cityPhoto(city: string | null | undefined): CityPhoto {
   if (!city?.trim()) return PHOTOS.marmaris;
   return PHOTOS[key(city)] ?? { ...NATURE, city: displayName(city) };

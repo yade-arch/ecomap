@@ -245,22 +245,19 @@ export default function MapScreen() {
             ))}
             {loading ? <ActivityIndicator color={colors.primary} /> : null}
           </View>
-          <View style={styles.spacer} />
-          {profile ? (
-            // Live EcoPuan balance; opens the EARTHCARE points & rewards module.
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('common.points', { n: liveBalance ?? profile.total_points })}
-              accessibilityHint="EcoPuan ve ödüller"
-              onPress={() => router.navigate(ECOPUAN_HOME)}
-              style={({ pressed }) => [styles.points, pressed && styles.pressed]}>
-              <Ionicons name="star" size={14} color="#F2A900" />
-              <Text style={styles.pointsLabel}>{liveBalance ?? profile.total_points}</Text>
-            </Pressable>
-          ) : (
-            <View />
-          )}
         </View>
+        {profile ? (
+          // Live EcoPuan balance; opens the EARTHCARE points & rewards module.
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('common.points', { n: liveBalance ?? profile.total_points })}
+            accessibilityHint="EcoPuan ve ödüller"
+            onPress={() => router.navigate(ECOPUAN_HOME)}
+            style={({ pressed }) => [styles.points, pressed && styles.pressed]}>
+            <Ionicons name="star" size={14} color="#F2A900" />
+            <Text style={styles.pointsLabel}>{liveBalance ?? profile.total_points}</Text>
+          </Pressable>
+        ) : null}
         {drops.slice(0, 2).map((d) => (
           // Gizli Hazine: live zone with countdown; tap to fly there.
           <Pressable
@@ -396,8 +393,8 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   headerBack: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: glassBg(0.96), ...softShadow },
-  spacer: { flex: 1 },
   points: {
+    alignSelf: 'flex-end',
     minHeight: 36,
     paddingHorizontal: 10,
     borderRadius: 0,
@@ -408,7 +405,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   pointsLabel: { fontSize: font.small, fontWeight: '800', color: ds.ink },
-  filters: { flexDirection: 'row', flexShrink: 1, gap: 6, alignItems: 'center', backgroundColor: glassBg(0.96), borderRadius: 0, padding: 5, ...softShadow },
+  filters: { flexDirection: 'row', flexShrink: 1, flexWrap: 'wrap', gap: 6, alignItems: 'center', backgroundColor: glassBg(0.96), borderRadius: 0, padding: 5, ...softShadow },
   filterChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 0, borderWidth: 1, borderColor: '#DCEAE3', backgroundColor: paper },
   filterChipOn: { backgroundColor: ds.gradTo, borderColor: ds.gradTo },
   filterText: { fontSize: 13, fontWeight: '700', color: ds.ink },
