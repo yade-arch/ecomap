@@ -31,6 +31,14 @@ export interface ReleaseNotes {
 /** Newest first. Plain words, no technical terms. */
 export const RELEASE_NOTES: ReleaseNotes[] = [
   {
+    release: 21,
+    title: 'Sürüm 21',
+    items: [
+      { icon: 'language-outline', title: 'Bildirim ekranı seçtiğin dilde', text: 'Fotoğraf, konum ve gönderme adımlarının yazıları artık 8 dilde.' },
+      { icon: 'phone-portrait-outline', title: 'Gönder düğmesi tuşların üstünde', text: 'Telefonun alt tuşları açılsa bile Gönder düğmesine binmez.' },
+    ],
+  },
+  {
     release: 20,
     title: 'Sürüm 20',
     items: [
