@@ -8,7 +8,9 @@ import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { MysteryDropAlerts } from '@/earthcare/drop-alerts';
+import { NotificationsProvider } from '@/earthcare/notifications-live';
 import { EcPointsRoot } from '@/earthcare/points-context';
+import { WhatsNewPrompt } from '@/earthcare/whats-new';
 import { WalkTracker } from '@/earthcare/walk';
 import { I18nProvider, useI18n } from '@/i18n';
 import { isConfigured } from '@/lib/config';
@@ -49,7 +51,8 @@ function Navigation() {
       <Stack.Screen name="auth/sign-up" options={{ title: t('common.signUp'), presentation: 'modal' }} />
       <Stack.Screen name="moderation" options={{ title: t('mod.title') }} />
       <Stack.Screen name="municipality" options={{ title: t('panel.title') }} />
-      <Stack.Screen name="notifications" options={{ title: t('notif.title') }} />
+      <Stack.Screen name="notifications" options={{ headerShown: false }} />
+      <Stack.Screen name="whats-new" options={{ headerShown: false }} />
       <Stack.Screen name="points/[userId]" options={{ title: t('panel.sectionPoints') }} />
     </Stack>
   );
@@ -61,10 +64,13 @@ export default function RootLayout() {
       <I18nProvider>
         <AuthProvider>
           <EcPointsRoot>
-            <StatusBar style="dark" />
-            <MysteryDropAlerts />
-            <WalkTracker />
-            <Navigation />
+            <NotificationsProvider>
+              <StatusBar style="dark" />
+              <MysteryDropAlerts />
+              <WalkTracker />
+              <Navigation />
+              <WhatsNewPrompt />
+            </NotificationsProvider>
           </EcPointsRoot>
         </AuthProvider>
       </I18nProvider>

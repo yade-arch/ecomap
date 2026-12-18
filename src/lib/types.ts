@@ -48,7 +48,8 @@ export interface LeaderboardEntry extends PublicProfile {
   total_points: number;
   reports_count: number;
   cleans_count: number;
-  user_roles: { role: AppRole }[];
+  created_at?: string | null;
+  user_roles?: { role: AppRole }[];
 }
 
 export interface Access {

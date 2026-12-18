@@ -10,8 +10,8 @@ import { playerLevel, stageIndex, STAGES } from './model';
 import { useWorldText, type WorldKey } from './strings';
 import { cardShadow, world } from './theme';
 
-export function HomeCard({ title, contributions, itemXp = 0, onPress }: { title: string; contributions: number; itemXp?: number; onPress: () => void }) {
-  const rank = playerLevel(contributions, itemXp);
+export function HomeCard({ title, itemXp, onPress }: { title: string; itemXp: number; onPress: () => void }) {
+  const rank = playerLevel(itemXp);
   const w = useWorldText();
   const stage = w(STAGES[stageIndex(rank.level)].key as WorldKey);
   return (

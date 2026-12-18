@@ -5,13 +5,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 
 import { MysteryAdminPanel } from '@/earthcare/components/mystery-admin-panel';
 import { PointsAdminPanel } from '@/earthcare/components/points-admin-panel';
 import { formatDateTime, type StringKey, useI18n } from '@/i18n';
 import { fetchMuniReports, fetchMuniStats } from '@/lib/api';
 import { TR_CITIES } from '@/lib/config';
+import { SelectField } from '@/ui/select';
 import { errorKey } from '@/lib/errors';
 import { publicPhotoUrl } from '@/lib/supabase';
 import type { MuniStats, Report } from '@/lib/types';
@@ -19,6 +20,8 @@ import { MuniBadge } from '@/municipal/MuniSection';
 import { useAuth } from '@/providers/auth';
 import { Button, Chip, EmptyView, LoadingView, Notice, SeverityBadge } from '@/ui/components';
 import { colors, font, radius, spacing } from '@/ui/theme';
+
+const CITY_OPTIONS = TR_CITIES.map((c) => ({ value: c as string, label: c }));
 
 type Filter = 'open' | 'mine' | 'closed' | 'all';
 type Section = 'reports' | 'points' | 'drops';
@@ -55,9 +58,7 @@ export default function MunicipalityScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // City filter: default = user's own city; null = all cities
-  const [cityFilter, setCityFilter] = useState<string | null>(profile?.city ?? null);
-  const [showCityPicker, setShowCityPicker] = useState(false);
-
+  const [cityFilter, setCityFilter] = useState<string | null>(profile?.city ?? null);
   const load = useCallback(async () => {
     try {
       const [r, s] = await Promise.all([fetchMuniReports(filter, userId, cityFilter), fetchMuniStats()]);
@@ -171,19 +172,13 @@ export default function MunicipalityScreen() {
       </View>
 
       {/* City selector */}
-      <TouchableOpacity style={styles.cityBtn} onPress={() => setShowCityPicker((v) => !v)} activeOpacity={0.7}>
-        <Ionicons name="location-outline" size={16} color={colors.primary} />
-        <Text style={styles.cityBtnText}>{cityFilter ?? t('panel.allCities')}</Text>
-        <Ionicons name={showCityPicker ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />
-      </TouchableOpacity>
-      {showCityPicker ? (
-        <View style={styles.cityGrid}>
-          <Chip label={t('panel.allCities')} selected={cityFilter === null} onPress={() => { setCityFilter(null); setShowCityPicker(false); }} />
-          {TR_CITIES.map((c) => (
-            <Chip key={c} label={c} selected={cityFilter === c} onPress={() => { setCityFilter(c); setShowCityPicker(false); }} />
-          ))}
-        </View>
-      ) : null}
+      <SelectField
+        title={t('panel.allCities')}
+        icon="location-outline"
+        value={cityFilter ?? ''}
+        options={[{ value: '', label: t('panel.allCities') }, ...CITY_OPTIONS]}
+        onChange={(c) => setCityFilter(c || null)}
+      />
 
       <View style={styles.chips}>
         {FILTERS.map((f) => (

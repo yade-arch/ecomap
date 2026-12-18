@@ -7,6 +7,8 @@ export interface MapMarker {
   latitude: number;
   longitude: number;
   kind: MarkerKind;
+  /** records at this spot, shown on the pin when more than one */
+  count?: number;
 }
 
 /** Changing `key` tells the map to move, even when the coordinates are the same as last time. */

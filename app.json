@@ -58,7 +58,8 @@
         "android.permission.FOREGROUND_SERVICE_LOCATION",
         "android.permission.ACCESS_MEDIA_LOCATION",
         "com.google.android.gms.permission.AD_ID"
-      ]
+      ],
+      "versionCode": 13
     },
     "web": {
       "output": "single",
@@ -109,7 +110,8 @@
         "expo-notifications",
         {
           "icon": "./assets/images/android-icon-monochrome.png",
-          "color": "#059669"
+          "color": "#059669",
+          "defaultChannel": "alerts"
         }
       ],
       "expo-image",
@@ -135,9 +137,9 @@
         }
       },
       "eas": {
-        "projectId": "691eb0f9-a838-40f4-8875-f3cc53c30d87"
+        "projectId": "8bcf49b5-df7c-4e96-b99a-ccd0435ae3a9"
       }
     },
-    "owner": "high_voltage"
+    "owner": "highvoltage"
   }
 }

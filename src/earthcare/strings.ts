@@ -10,7 +10,7 @@ const ERRORS: Record<string, string> = {
   reason_required: 'Kısaca bir sebep yaz.',
   user_not_found: 'Kullanıcı bulunamadı.',
   insufficient_points: 'Bunun için yeterli EcoPuanın yok.',
-  reward_not_found: 'Bu ödül artık kullanılamıyor.',
+  reward_not_found: 'Bu rozet artık alınamıyor.',
   rate_limited: 'Çok fazla deneme oldu. Biraz sonra tekrar dene.',
   banned: 'Hesabın bu işlem için engellendi.',
   code_not_found: 'Kod bulunamadı.',
@@ -59,7 +59,7 @@ export const LEDGER_LABEL: Record<LedgerType, string> = {
   reversal: 'Puan iadesi / iptal',
   municipal_adjustment: 'Yetkili puan işlemi',
   municipal_set: 'Yetkili puan ataması',
-  reward_redeem: 'Ödül kullanımı',
+  reward_redeem: 'Rozet',
   world_level_reward: 'Dünyam seviye ödülü',
 };
 

@@ -4,7 +4,7 @@
 // The step count is sent to the server (sync_walk_steps), which decides the EcoPuan and the daily cap.
 import { Pedometer } from 'expo-sensors';
 import { useEffect, useSyncExternalStore } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth';
@@ -65,9 +65,20 @@ async function startCounting() {
     // keep the last value
   }
   // Live updates: re-read the total, which already contains the new steps.
-  subscription = Pedometer.watchStepCount(() => {
-    void readTodayIos().then((steps) => set({ steps })).catch(() => {});
-  });
+  subscription = Pedometer.watchStepCount(() => void refreshSteps());
+}
+
+// Re-reads today's total; a newly completed reward step is sent at once instead of at the next minute tick.
+async function refreshSteps() {
+  try {
+    const steps = await readTodayIos();
+    const per = state.server?.steps_per_reward ?? 3000;
+    const earnedMore = Math.floor(steps / per) > Math.floor(state.steps / per);
+    set({ steps });
+    if (earnedMore) await syncWalk();
+  } catch {
+    // keep the last value
+  }
 }
 
 /** Checks availability and permission without prompting; starts counting if already allowed. */
@@ -134,8 +145,13 @@ export function WalkTracker() {
     if (!userId || !WALK_ENABLED) return;
     void initWalk().then(() => syncWalk(true));
     const id = setInterval(() => void syncWalk(), 60_000);
+    // Steps taken while the app was in the background are read as soon as it is opened again.
+    const app = AppState.addEventListener('change', (next) => {
+      if (next === 'active' && state.permission === 'granted') void refreshSteps().then(() => syncWalk());
+    });
     return () => {
       clearInterval(id);
+      app.remove();
       stopWalk();
     };
   }, [userId]);

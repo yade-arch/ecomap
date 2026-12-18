@@ -12,25 +12,21 @@ registerHooks({
   },
 });
 
-const { contributionsForLevel, START_SHARE, isletCount,playerLevel, stageIndex, STAGES, worldFromTotal, worldGrowth } = await import('../src/earthcare/world/model.ts');
+const { START_SHARE, isletCount, playerLevel, stageIndex, STAGES, worldFromTotal, worldGrowth, xpForLevel } = await import('../src/earthcare/world/model.ts');
 const { CATALOG, ownedCount, shopErrorText } = await import('../src/earthcare/world/items.ts');
 const { clampToGrass, depthScale, freeSpot, GRASS, onGrass, readPlaced, spareCount, visiblePlaced } = await import('../src/earthcare/world/garden.ts');
 
-test('levels: neither instant nor endless (2 contributions at first, 6 later)', () => {
-  assert.deepEqual(playerLevel(0), { level: 1, xp: 0, into: 0, span: 200, progress: 0, toNext: 200, remaining: 2 });
+test('levels come from object XP alone', () => {
+  assert.deepEqual(playerLevel(0), { level: 1, xp: 0, into: 0, span: 200, progress: 0, toNext: 200 });
   assert.equal(playerLevel(-3).level, 1);
-  for (const [total, level] of [[1, 1], [2, 2], [4, 3], [8, 4], [9, 5], [26, 10], [48, 14], [49, 15], [54, 15], [55, 16]]) {
-    assert.equal(playerLevel(total).level, level, `${total} contributions -> Lv ${level}`);
+  for (const [xp, level] of [[199, 1], [200, 2], [430, 3], [900, 5], [2600, 10], [4899, 14], [4900, 15], [5500, 16]]) {
+    assert.equal(playerLevel(xp).level, level, `${xp} XP -> Lv ${level}`);
   }
   for (let lv = 2; lv < 40; lv++) {
-    const step = contributionsForLevel(lv + 1) - contributionsForLevel(lv);
-    assert.ok(step >= 2 && step <= 6, `Lv ${lv}: ${step} contributions to the next`);
+    const step = xpForLevel(lv + 1) - xpForLevel(lv);
+    assert.ok(step >= 200 && step <= 600, `Lv ${lv}: ${step} XP to the next`);
   }
-  assert.equal(playerLevel(3).progress, 0.5);
-  assert.equal(playerLevel(3).remaining, 1);
-  // objects bought give XP too: 1 contribution + 3 trees (90 XP) = 190 XP, one more tree is level 2
-  assert.deepEqual([playerLevel(1, 90).level, playerLevel(1, 120).level, playerLevel(1, 120).into], [1, 2, 20]);
-  assert.equal(playerLevel(0, 4900).level, playerLevel(49).level);
+  assert.equal(playerLevel(300).progress, 0.5);
 });
 
 test('the island grows with the level', () => {

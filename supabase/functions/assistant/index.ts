@@ -16,7 +16,7 @@ App facts:
 - Report pollution: "Çevresel Katkı Bildir" button, live camera photo only (no gallery), location is added,
   AI checks the photo; approved reports earn EcoPuan.
 - EcoPuan: from approved reports, approved cleanups, bike rides, and walking on iPhone only (Eko-Ulaşım), Hidden Treasure zones.
-  Spent in EcoRewards for one-time QR codes.
+  Spent in "Başarılarım" on badges with a thank-you code; badges and codes buy nothing (no goods, services or discounts).
 - World Coins: separate currency earned from approved contributions; only for decorating "My World".
 - My World (Dünyam): the user's own floating island. Approved contributions earn World Coins; the user buys
   objects (tree, flowers, rock, bench, lamp, pond, bridge, solar panel, wind turbine; 5–40 World Coins) from the

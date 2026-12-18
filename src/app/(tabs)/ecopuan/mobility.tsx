@@ -54,6 +54,8 @@ function WalkCard() {
   const earned = s?.points_today ?? 0;
   const capped = earned >= cap;
   const into = steps % per;
+  // What today's steps are worth right now (the server confirms it on the next send).
+  const due = Math.max(earned, Math.min(cap, Math.floor(steps / per) * pts));
   const meters = s?.distance_m ?? steps * M_PER_STEP;
 
   return (
@@ -103,6 +105,9 @@ function WalkCard() {
               icon={<MaterialCommunityIcons name="molecule-co2" size={22} color={ec.greenBright} />}
             />
           </View>
+          <Text style={styles.live} accessibilityLiveRegion="polite">
+            Şu ana kadar hak edilen: {due} EC{due > earned ? ` (${due - earned} EC gönderiliyor)` : ''}
+          </Text>
           <View style={styles.progressHead}>
             <Text style={styles.progressText}>
               {capped ? 'Bugünkü yürüyüş limitine ulaştın 🎉' : `Sonraki +${pts} EC için ${formatPoints(per - into)} adım`}
@@ -254,6 +259,7 @@ const styles = StyleSheet.create({
   stat: { flex: 1, alignItems: 'center', gap: 2, backgroundColor: ec.bg, borderRadius: 0, paddingVertical: 10, paddingHorizontal: 4 },
   statValue: { fontWeight: '800', fontSize: 17, color: ec.ink },
   statLabel: { fontSize: 11.5, color: ec.muted, textAlign: 'center' },
+  live: { color: ec.ink, fontSize: 15, fontWeight: '800', textAlign: 'center' },
   progressHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   progressText: { flex: 1, color: ec.text, fontSize: 13, fontWeight: '600' },
   earned: { color: ec.green, fontWeight: '800', fontSize: 13 },

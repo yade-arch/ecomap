@@ -20,6 +20,7 @@
     "expo-linking": "~58.0.17",
     "expo-localization": "~58.0.5",
     "expo-location": "~58.0.24",
+    "expo-navigation-bar": "~58.0.4",
     "expo-notifications": "~58.1.11",
     "expo-router": "~58.0.35",
     "expo-sensors": "~58.0.5",
@@ -59,7 +60,7 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "test:db": "node supabase/tests/points.test.mjs",
-    "test:world": "node --test tests/world-model.test.mjs"
+    "test:world": "node --test tests/"
   },
   "private": true
 }

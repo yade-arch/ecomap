@@ -1,6 +1,7 @@
 // "My World" — pure rules shared by the screen, the data hook and the tests (no React).
-// XP: 100 for every approved contribution plus the XP of every object bought. The database
-// mirrors this table (private.world_player_level) and pays real EcoPuan once for every new level.
+// XP comes ONLY from objects bought with World Coins and placed on the island; reports and cleanups
+// never add to it. The database mirrors this table (private.world_player_level) and pays real EcoPuan
+// once for every new level.
 
 import type { OwnedItems } from './items';
 
@@ -16,19 +17,15 @@ export interface WorldState {
   level_reward_points: number;
 }
 
-export const XP_PER_CONTRIBUTION = 100;
-
-/** Approved contributions needed for levels 1..15: two per level at first, slowly more later. */
-const LEVEL_AT = [0, 2, 4, 6, 9, 12, 15, 18, 22, 26, 30, 34, 39, 44, 49];
+/** XP needed for levels 1..15: small steps at first, slowly bigger later. */
+const LEVEL_AT = [0, 200, 400, 600, 900, 1200, 1500, 1800, 2200, 2600, 3000, 3400, 3900, 4400, 4900];
 /** every level after the table */
-const STEP_AFTER = 6;
+const STEP_AFTER = 600;
 
-export function contributionsForLevel(level: number): number {
+export function xpForLevel(level: number): number {
   const top = LEVEL_AT.length;
   return level <= top ? LEVEL_AT[Math.max(1, level) - 1] : LEVEL_AT[top - 1] + (level - top) * STEP_AFTER;
 }
-
-export const xpForLevel = (level: number): number => contributionsForLevel(level) * XP_PER_CONTRIBUTION;
 
 export interface PlayerLevel {
   level: number;
@@ -39,25 +36,15 @@ export interface PlayerLevel {
   progress: number;
   /** XP still missing for the next level */
   toNext: number;
-  /** approved contributions that would reach the next level on their own */
-  remaining: number;
 }
 
-export function playerLevel(contributions: number, itemXp = 0): PlayerLevel {
-  const xp = Math.max(0, Math.floor(contributions) || 0) * XP_PER_CONTRIBUTION + Math.max(0, Math.floor(itemXp) || 0);
+export function playerLevel(itemXp: number): PlayerLevel {
+  const xp = Math.max(0, Math.floor(itemXp) || 0);
   let level = 1;
   while (xp >= xpForLevel(level + 1)) level += 1;
   const from = xpForLevel(level);
   const to = xpForLevel(level + 1);
-  return {
-    level,
-    xp,
-    into: xp - from,
-    span: to - from,
-    progress: (xp - from) / (to - from),
-    toNext: to - xp,
-    remaining: Math.ceil((to - xp) / XP_PER_CONTRIBUTION),
-  };
+  return { level, xp, into: xp - from, span: to - from, progress: (xp - from) / (to - from), toNext: to - xp };
 }
 
 // --- how the island grows -----------------------------------------------------------------

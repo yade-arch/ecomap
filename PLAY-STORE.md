@@ -24,7 +24,7 @@ EARTHCARE ile şehrindeki çevre kirliliğini birkaç saniyede bildir, haritada 
 • Fotoğrafla bildir: Kirliliğin fotoğrafını çek, konum otomatik eklensin. Yapay zekâ fotoğrafı kontrol eder.
 • Harita: Yakındaki kirlilikleri gör, en yakınına tek dokunuşla git, yol tarifi al.
 • Temizliğe katıl: Gönüllülerle buluş, temizlik sonrası fotoğrafı yükle, birlikte puan kazanın.
-• EcoPuan ve ödüller: Onaylanan katkılarla EcoPuan kazan, anlaşmalı noktalarda QR kodla kullan.
+• EcoPuan ve rozetler: Onaylanan katkılarla EcoPuan kazan, çevre rozetleri topla.
 • Dünyam: Kendi uçan adanı kur. World Coins ile ağaç, çiçek, bank, gölet, güneş paneli ve rüzgâr türbini al, istediğin yere yerleştir. Her katkı ve her eşya XP kazandırır; seviye atladıkça adan büyür ve her yeni seviye 30 EcoPuan verir.
 • Eko-Ulaşım: Paylaşımlı bisiklete bin, EcoPuan kazan.
 • Gizli Hazine: Haritada süreli açılan bonus bölgeleri yakala.
@@ -56,7 +56,7 @@ Daha temiz bir şehir için her katkı önemli.
 
 - Uygulama ikonu 512×512 PNG (assets/images/icon.png'den üretilebilir).
 - Öne çıkan görsel 1024×500.
-- En az 2 telefon ekran görüntüsü (öneri: Ana ekran, Harita, Dünyam, EcoRewards, Asistan).
+- En az 2 telefon ekran görüntüsü (öneri: Ana ekran, Harita, Dünyam, Başarılarım, Asistan).
 
 ## 5. Sonraki güncellemeler
 
@@ -69,7 +69,7 @@ Her yeni sürümde `eas build -p android --profile production` ile yeni AAB derl
 |---|---|
 | `icon-512.png` | Uygulama simgesi (512×512) |
 | `feature-1024x500.png` | Öne çıkan görsel |
-| `screen-1.png` … `screen-4.png` | Telefon ekran görüntüleri (Ana ekran, Dünyam, Harita, EcoRewards) — 1080×1920 |
+| `screen-1.png` … `screen-4.png` | Telefon ekran görüntüleri (Ana ekran, Dünyam, Harita, Başarılarım) — 1080×1920 |
 | `icon-source.png` | Yeni ikonun orijinali (icon-512 ve uygulama ikonları bundan üretildi) |
 
 **Test hesabı:** İnceleme ekibi için uygulamada yeni bir hesap aç (ör. `playreview+ecomap@...`), şifreyi Play Console → Uygulama erişimi bölümüne yaz. Bu bilgileri bana gönderme.

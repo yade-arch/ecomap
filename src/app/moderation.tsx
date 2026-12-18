@@ -13,6 +13,7 @@ import { formatDistance } from '@/lib/geo';
 import { publicPhotoUrl } from '@/lib/supabase';
 import type { CleanupSubmission, Report } from '@/lib/types';
 import { useAuth } from '@/providers/auth';
+import { ExtraPhotos } from '@/ui/extra-photos';
 import { Button, EmptyView, LoadingView, Notice, SectionTitle, SeverityBadge, StatusBadge } from '@/ui/components';
 import { colors, font, spacing } from '@/ui/theme';
 
@@ -155,6 +156,7 @@ export default function ModerationScreen() {
       {reports.map((item) => (
         <View key={item.id} style={styles.card}>
           <Image source={{ uri: publicPhotoUrl('report-photos', item.photo_path) }} style={styles.photoWide} contentFit="cover" />
+          <ExtraPhotos reportId={item.id} />
           <View style={styles.badges}>
             <SeverityBadge severity={item.severity} t={t} />
             <StatusBadge status={item.report_status} t={t} />

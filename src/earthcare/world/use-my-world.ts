@@ -73,7 +73,7 @@ export function useMyWorld() {
     setState({ uid, world: next });
     if (!fromServer) return;
     writeJson(cacheKey(uid), next);
-    const level = playerLevel(next.approved_contributions, next.item_xp).level;
+    const level = playerLevel(next.item_xp).level;
     const seen = readJson<number>(seenKey(uid));
     if (seen !== null && level > seen) {
       setLevelUp({ level, points: (level - seen) * next.level_reward_points });

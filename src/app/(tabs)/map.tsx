@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ds, softShadow } from '@/earthcare/components/design';
@@ -13,11 +13,12 @@ import { ECOPUAN_HOME } from '@/earthcare/components/ui';
 import { dropEnd, dropLabel, formatRemaining, useDrops } from '@/earthcare/mystery';
 import { useEcPoints } from '@/earthcare/points-context';
 import { useI18n } from '@/i18n';
-import { fetchReports } from '@/lib/api';
+import { fetchReports, getReportsVersion } from '@/lib/api';
 import { type Coords, distanceMeters, formatDistance, getCurrentCoords } from '@/lib/geo';
 import { publicPhotoUrl, supabase } from '@/lib/supabase';
 import type { Report } from '@/lib/types';
 import PollutionMap from '@/map/PollutionMap';
+import { sameSpot } from '@/map/spread';
 import type { MapFocus, MapMarker, MapZone, MarkerKind } from '@/map/types';
 import { useAuth } from '@/providers/auth';
 import { Button, Notice, SeverityBadge, StatusBadge } from '@/ui/components';
@@ -68,39 +69,45 @@ export default function MapScreen() {
   const focusKey = useRef(0);
   const centredOnce = useRef(false);
 
+  const loaded = useRef({ at: 0, key: '' });
+
   const load = useCallback(async () => {
     try {
+      const version = getReportsVersion();
       setReports(await fetchReports());
+      loaded.current = { at: Date.now(), key: `${userId}:${version}` };
       setFailed(false);
     } catch {
       setFailed(true);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [userId]);
 
-  // Reload whenever the screen comes back into view (e.g. after creating a report).
+  // On screen: reload if this phone changed something or the list is a minute old, then follow
+  // live changes (debounced). Off screen: no listener and no requests.
   useFocusEffect(
     useCallback(() => {
-      void load();
-    }, [load]),
+      const { at, key } = loaded.current;
+      if (key !== `${userId}:${getReportsVersion()}` || Date.now() - at > 60_000) void load();
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      const channel = supabase
+        .channel(`map-reports-${Date.now()}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'pollution_reports' }, () => {
+          loaded.current.at = 0;
+          if (timer) clearTimeout(timer);
+          timer = setTimeout(() => void load(), 1500);
+        })
+        .subscribe();
+      return () => {
+        if (timer) {
+          clearTimeout(timer);
+          loaded.current.at = 0;
+        }
+        void supabase.removeChannel(channel);
+      };
+    }, [load, userId]),
   );
-
-  // Live updates: any change to a report refreshes the list (debounced).
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const channel = supabase
-      .channel('map-reports')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'pollution_reports' }, () => {
-        if (timer) clearTimeout(timer);
-        timer = setTimeout(() => void load(), 600);
-      })
-      .subscribe();
-    return () => {
-      if (timer) clearTimeout(timer);
-      void supabase.removeChannel(channel);
-    };
-  }, [load, userId]);
 
   const moveTo = useCallback((coords: Coords, zoomedIn: boolean) => {
     focusKey.current += 1;
@@ -136,11 +143,14 @@ export default function MapScreen() {
   );
 
   const markers = useMemo<MapMarker[]>(
-    () => visible.map((r) => ({ id: r.id, latitude: r.latitude, longitude: r.longitude, kind: markerKind(r) })),
+    // the saved coordinates, untouched; count = how many records share the spot
+    () => visible.map((r) => ({ id: r.id, latitude: r.latitude, longitude: r.longitude, kind: markerKind(r), count: sameSpot(visible, r).length })),
     [visible],
   );
 
   const selected = useMemo(() => reports.find((r) => r.id === selectedId) ?? null, [reports, selectedId]);
+
+  const here = useMemo(() => (selected ? sameSpot(visible, selected) : []), [visible, selected]);
 
   const centreOnMe = async () => {
     const coords = await locate();
@@ -195,7 +205,7 @@ export default function MapScreen() {
   // Reporting needs an account, so guests are sent to sign in first.
   const openNew = () => {
     if (!userId) router.push('/auth/sign-in');
-    else router.push('/report/new');
+    else router.push('/ecopuan/contribute');
   };
 
   return (
@@ -321,6 +331,27 @@ export default function MapScreen() {
         </View>
         </View>
 
+        {selected && here.length > 1 ? (
+          <View style={styles.spot}>
+            <Text style={styles.spotTitle}>Bu noktada {here.length} kayıt</Text>
+            <ScrollView style={styles.spotList}>
+              {here.map((r) => (
+                <Pressable
+                  key={r.id}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: r.id === selected.id }}
+                  onPress={() => setSelectedId(r.id)}
+                  style={[styles.spotRow, r.id === selected.id && styles.spotRowOn]}>
+                  <Image source={{ uri: publicPhotoUrl('report-photos', r.photo_path) }} style={styles.spotPhoto} contentFit="cover" />
+                  <Text style={styles.spotText} numberOfLines={1}>
+                    {t(`category.${r.ai_category ?? 'unknown'}`)} · {new Date(r.created_at).toLocaleDateString()}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        ) : null}
+
         {selected ? (
           <Pressable
             accessibilityRole="button"
@@ -415,6 +446,13 @@ const styles = StyleSheet.create({
   fabs: { alignItems: 'flex-end', gap: spacing.md },
   bottomRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.md },
   nearest: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 46, paddingHorizontal: 14, backgroundColor: paper, borderWidth: 1.5, borderColor: ds.gradTo, ...softShadow },
+  spot: { backgroundColor: paper, borderWidth: 1.5, borderColor: ds.gradTo, padding: 8, gap: 4, ...softShadow },
+  spotTitle: { fontSize: 13, fontWeight: '800', color: ds.gradTo },
+  spotList: { maxHeight: 132 },
+  spotRow: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 4 },
+  spotRowOn: { backgroundColor: colors.surface },
+  spotPhoto: { width: 36, height: 36, backgroundColor: colors.surface },
+  spotText: { flex: 1, fontSize: 13, fontWeight: '600', color: ds.ink },
   nearestText: { color: ds.gradTo, fontWeight: '800', fontSize: 14 },
   fabSmall: {
     width: 48,

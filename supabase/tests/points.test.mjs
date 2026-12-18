@@ -153,6 +153,9 @@ catch (e) { ok(e.message === 'audit_log_is_append_only', 'even superuser UPDATE 
 try { await db.exec('delete from public.points_audit_log'); ok(false, 'superuser DELETE blocked'); }
 catch (e) { ok(e.message === 'audit_log_is_append_only', 'even superuser DELETE blocked by trigger'); }
 
+// The partner rewards are switched off in the app; re-enabled here to keep testing the redeem mechanics.
+await db.query('update public.rewards set active = true');
+
 console.log('\n[rewards]');
 const cafe = (await db.query(`select id from public.rewards where slug = 'halk_cafe'`)).rows[0].id;
 const bike = (await db.query(`select id from public.rewards where slug = 'bike_rental'`)).rows[0].id;
@@ -349,9 +352,8 @@ ok(w.current_level === 4 && w.contributions_to_next === 0 && w.next_level_at ===
 ok(['sea_turtle', 'sailboat', 'sun_rays'].every((e) => w.unlocked_elements.includes(e)), 'level 4 unlocks the sea turtle, sailboat and sun rays');
 const levelRows = async (uid) => (await db.query(`select count(*)::int n, coalesce(sum(points), 0)::int p from public.world_level_rewards where user_id = $1`, [uid])).rows[0];
 const rewardNotes = async (uid) => (await db.query(`select count(*)::int n from public.notifications where user_id = $1 and type = 'system' and data->>'kind' = 'world_reward'`, [uid])).rows[0].n;
-ok(w.player_level === 7 && w.level_reward_points === 30 && w.item_xp === 0, '15 contributions: My World level 7, a level pays 30');
-ok((await levelRows(NEWBIE)).n === 6 && w.level_points_earned === 180, 'levels 2..7 paid 30 EcoPuan each');
-ok((await rewardNotes(NEWBIE)) === 6, 'one in-app notification per new level');
+ok(w.player_level === 1 && w.level_reward_points === 30 && w.item_xp === 0, '15 contributions without any object: the island stays at level 1');
+ok((await levelRows(NEWBIE)).n === 0 && w.level_points_earned === 0 && (await rewardNotes(NEWBIE)) === 0, 'and nothing is paid for it');
 
 // persistence: reading again changes nothing (reopening the app loads the same world)
 const again = await myWorld(NEWBIE);
@@ -362,7 +364,7 @@ const lastReport = (await db.query(`select report_id from public.points_transact
 await db.query(`select private.reverse_report_reward($1, 'test')`, [lastReport]);
 w = await myWorld(NEWBIE);
 ok(w.approved_contributions === 14 && w.current_level === 3, 'a reversed approval leaves My World (back to level 3)');
-ok(w.player_level === 6 && w.level_points_earned === 150 && (await levelRows(NEWBIE)).n === 5, 'the lost level gives its 30 EcoPuan back');
+ok(w.player_level === 1, 'the island is not touched by reports being approved or reversed');
 
 // security
 r = await as(MEHMET, 'select count(*)::int n from public.user_worlds');
@@ -485,37 +487,26 @@ await db.exec('update public.world_shop_items set xp = case when price >= 20 the
 console.log('\n[world level rewards]');
 const { playerLevel } = await import(pathToFileURL(path.join(root, 'src', 'earthcare', 'world', 'model.ts')).href);
 const table = (await db.query('select g * 10 as xp, private.world_player_level(g * 10) as level from generate_series(0, 1200) g order by g')).rows;
-ok(table.every((x) => playerLevel(0, x.xp).level === x.level), 'server and app agree on the level for 0..12000 XP');
-ok(table.every((x) => x.xp % 100 !== 0 || playerLevel(x.xp / 100).level === x.level), 'and for 0..120 contributions');
+ok(table.every((x) => playerLevel(x.xp).level === x.level), 'server and app agree on the level for 0..12000 XP');
 const beforeLv = await bal(NEWBIE);
-await addContributions(NEWBIE, 1); // 14 -> 15: level 7 again
+await addContributions(NEWBIE, 1);
 w = await myWorld(NEWBIE);
-const gained = (await bal(NEWBIE)) - beforeLv;
 const reportPoints = (await db.query(`select points from public.points_transactions where user_id = $1 and transaction_type = 'report_reward' order by created_at desc, points desc limit 1`, [NEWBIE])).rows[0].points;
-ok(w.player_level === 7 && gained === reportPoints + 30, 'winning the level again pays again: +' + gained);
-await myWorld(NEWBIE);
-await myWorld(NEWBIE);
-ok((await bal(NEWBIE)) === beforeLv + gained, 'opening My World again pays nothing');
-const levelSql = fs.readFileSync(path.join(migDir, '20261204120100_world_level_rewards.sql'), 'utf8');
-await db.exec(`delete from public.world_level_rewards where user_id = '${NEWBIE}'`);
-const quiet = await bal(NEWBIE);
-await db.exec('begin;\n' + levelSql + '\ncommit;');
-ok((await bal(NEWBIE)) === quiet && (await levelRows(NEWBIE)).p === 0 && (await levelRows(NEWBIE)).n === 6, 'levels reached before the reward existed are recorded, not paid');
-await addContributions(NEWBIE, 3); // 15 -> 18: level 8
-await myWorld(NEWBIE);
-ok((await levelRows(NEWBIE)).p === 30, 'the next new level pays 30');
+ok(w.player_level === 1 && (await bal(NEWBIE)) === beforeLv + reportPoints, 'a new report pays only its own points; the island does not move');
 
-// buying an object gives its XP; enough XP is a new level, paid like any other
+// only buying an object gives XP; enough XP is a new level, paid once
 await db.query(`select private.world_wallet_add($1, 100, 'contribution', null, null, 'test')`, [NEWBIE]);
 r = await as(NEWBIE, `select public.buy_world_item('rocky_shore') x`);
 w = await myWorld(NEWBIE);
-ok(r.rows?.[0].x.xp === 30 && w.item_xp === 30 && w.player_level === 8, 'a rock gives 30 XP (1830 XP, still level 8)');
+ok(r.rows?.[0].x.xp === 30 && w.item_xp === 30 && w.player_level === 1, 'a rock gives 30 XP (still level 1)');
 ok((await db.query(`select xp from public.world_shop_items where id = 'wind_turbine'`)).rows[0].xp === 40, 'a windmill gives 40 XP');
 await db.exec(`update public.world_shop_items set xp = 400 where id = 'rocky_shore'`);
 const ecoBeforeXp = await bal(NEWBIE);
 await as(NEWBIE, `select public.buy_world_item('rocky_shore') x`);
 w = await myWorld(NEWBIE);
-ok(w.item_xp === 430 && w.player_level === 9 && (await bal(NEWBIE)) === ecoBeforeXp + 30, 'XP from objects reaches level 9 and pays 30 EcoPuan');
+ok(w.item_xp === 430 && w.player_level === 3 && (await bal(NEWBIE)) === ecoBeforeXp + 60, 'XP from objects reaches level 3 and pays 30 EcoPuan for each new level');
+await myWorld(NEWBIE);
+ok((await bal(NEWBIE)) === ecoBeforeXp + 60 && (await levelRows(NEWBIE)).n === 2, 'opening My World again pays nothing');
 await db.exec(`update public.world_shop_items set xp = 30 where id = 'rocky_shore'`);
 r = await as(NEWBIE, `update public.user_worlds set item_xp = 99999 where user_id = $1`, [NEWBIE]);
 ok((await myWorld(NEWBIE)).item_xp === 430, 'XP cannot be edited from the app');
@@ -554,6 +545,39 @@ ok((await db.query('select status from public.content_reports where id = $1', [f
 r = await as(AYSE, 'delete from public.user_blocks where blocker_id = $1 and blocked_id = $2', [AYSE, MEHMET]);
 ok(!r.error, 'a block can be undone');
 
+console.log('\n[push tokens]');
+const TOKEN = 'ExponentPushToken[abcdefghijklmnop]';
+r = await as(AYSE, 'select public.register_push_token($1, $2)', [TOKEN, 'android']);
+ok(!r.error, 'a signed-in user can register this phone for push');
+r = await as(MEHMET, 'select public.register_push_token($1, $2)', [TOKEN, 'android']);
+ok(!r.error && (await db.query('select user_id from public.push_tokens where token = $1', [TOKEN])).rows[0].user_id === MEHMET,
+  'the phone moves to whoever signed in on it last');
+r = await as(MEHMET, 'select token from public.push_tokens', []);
+ok(!!r.error, 'tokens cannot be read from the app');
+r = await as(AYSE, 'select public.register_push_token($1, $2)', ['not-a-token', 'android']);
+ok(!!r.error, 'something that is not a push token is refused');
+await as(AYSE, 'select public.unregister_push_token($1)', [TOKEN]);
+ok((await db.query('select count(*)::int as n from public.push_tokens')).rows[0].n === 1, 'another account cannot remove it');
+await as(MEHMET, 'select public.unregister_push_token($1)', [TOKEN]);
+ok((await db.query('select count(*)::int as n from public.push_tokens')).rows[0].n === 0, 'the owner removes it at sign-out');
+
+// a stand-in for pg_net, to see what the database would send to push-notify
+await db.exec(`create schema if not exists net;
+  create table public.test_pushes (body jsonb);
+  create function net.http_post(url text, body jsonb, headers jsonb, timeout_milliseconds int default 5000) returns bigint
+    language sql as 'insert into public.test_pushes values (body); select 1::bigint';`);
+await db.query(`select private.notify($1, 'cleanup_joined', null, '{}'::jsonb)`, [AYSE]);
+let pushed = (await db.query('select body from public.test_pushes')).rows;
+ok(pushed.length === 1 && pushed[0].body.notification_ids.length === 1, 'every kind of notification asks for a phone push');
+await db.exec('truncate public.test_pushes');
+await db.query(`insert into public.notifications (user_id, type) select $1, 'system' from generate_series(1, 1201)`, [AYSE]);
+pushed = (await db.query('select jsonb_array_length(body->\'notification_ids\') as n from public.test_pushes')).rows.map((x) => x.n).sort((a, b) => b - a);
+ok(pushed.join() === '500,500,201', `a large fan-out is sent in parts of 500 (got ${pushed.join()})`);
+await db.query(`delete from public.notifications where user_id = $1 and type in ('system', 'cleanup_joined')`, [AYSE]);
+await db.exec('drop schema net cascade; drop table public.test_pushes');
+r = await as(MEHMET, 'select * from public.push_tickets', []);
+ok(!!r.error, 'push tickets cannot be read from the app');
+
 console.log('\n[report anyway]');
 const spot = async (force) => {
   const p = AYSE + '/' + crypto.randomUUID() + '.jpg';
@@ -565,9 +589,13 @@ ok(firstAtSpot.status === 'created', 'first report at a new spot is published');
 ok((await spot(false)).status === 'duplicate', 'a second one at the same spot is warned about');
 const balanceBefore = await bal(AYSE);
 const forced = await spot(true);
-ok(forced.status === 'pending_review' && forced.report_id !== firstAtSpot.report_id,
-  '"report anyway" saves it for a moderator');
-ok((await bal(AYSE)) === balanceBefore, 'and pays nothing until approved');
+ok(forced.status === 'created' && forced.report_id !== firstAtSpot.report_id,
+  '"report anyway" publishes a second, separate report');
+ok((await bal(AYSE)) > balanceBefore, 'and pays points at once');
+// sent by another account, so the daily limits counted below for the first one stay as they are
+const third = (await db.query('select public.submit_report($1,$2,null,$3,$4,$5,null,null,null,null,$6,null,true) as r',
+  [MEHMET, MEHMET + '/' + crypto.randomUUID() + '.jpg', 'image/jpeg', 36.5, 28.5, 'low'])).rows[0].r;
+ok(third.status === 'created' && third.report_id !== forced.report_id, 'a third one at exactly the same coordinates is saved too');
 r = await as(AYSE, 'select public.submit_report($1,$2,null,$3,$4,$5,null,null,null,null,$6,null,true)', [AYSE, AYSE + '/x.jpg', 'image/jpeg', 36.5, 28.5, 'low']);
 ok(!!r.error, 'the app still cannot call submit_report itself');
 
@@ -576,8 +604,114 @@ console.log('\n[unchecked photo]');
 const balanceUnchecked = await bal(AYSE);
 const unchecked = (await db.query('select public.submit_report($1,$2,1000,$3,$4,$5,null,null,null,null,$6,null) as r',
   [AYSE, AYSE + '/' + crypto.randomUUID() + '.jpg', 'image/jpeg', 36.9, 28.9, 'low'])).rows[0].r;
-ok(unchecked.status === 'pending_review', 'a pollution photo the AI could not check waits for a moderator');
-ok(unchecked.points === 0 && (await bal(AYSE)) === balanceUnchecked, 'and pays nothing yet');
+ok(unchecked.status === 'created', 'a pollution photo the AI could not check is published');
+ok(unchecked.points > 0 && (await bal(AYSE)) === balanceUnchecked + unchecked.points, 'and pays the report points at once, without any cleanup');
+
+const spam = [];
+for (let i = 0; i < 5; i++) {
+  spam.push((await db.query('select public.submit_report($1,$2,1000,$3,$4,$5,null,null,null,null,$6,null) as r',
+    [AYSE, AYSE + `/0000000${i}-aaaa-4aaa-8aaa-aaaaaaaaaaaa.jpg`, 'image/jpeg', 37.1 + i / 100, 28.1, 'low'])).rows[0].r);
+}
+const paidToday = (await db.query(`select count(*)::int as n from public.points_transactions pt join public.pollution_reports pr on pr.id = pt.report_id
+  where pt.user_id = $1 and pt.transaction_type = 'report_reward' and pr.ai_analysis_status = 'unavailable'`, [AYSE])).rows[0].n;
+ok(paidToday === 3, `at most 3 unchecked reports a day earn points (got ${paidToday})`);
+ok(spam.every((s) => s.status === 'created'), 'reports over the limit are still published');
+ok(spam[4].points === 0, 'and earn nothing');
+
+console.log('\n[new report notifications]');
+const reportRows = (await db.query(`select id, reporter_id from public.pollution_reports where report_status = 'active' order by created_at`)).rows;
+ok(reportRows.length > 0, 'there are published reports to check');
+const aReport = reportRows.find((x) => x.reporter_id === AYSE);
+const noteTo = async (uid, reportId) =>
+  (await db.query(`select count(*)::int n from public.notifications where user_id = $1 and type = 'new_report' and report_id = $2`, [uid, reportId])).rows[0].n;
+ok(aReport && (await noteTo(MEHMET, aReport.id)) === 1, 'other users get one "new_report" notification for a published report');
+ok(aReport && (await noteTo(AYSE, aReport.id)) === 0, 'the reporter does not notify themselves');
+const noteData = aReport ? (await db.query(`select data from public.notifications where user_id = $1 and type = 'new_report' and report_id = $2`, [MEHMET, aReport.id])).rows[0]?.data : null;
+ok(noteData && typeof noteData.reporter === 'string' && 'place' in noteData && 'kind' in noteData, 'the notification carries reporter, place and kind');
+const pendingId = (await db.query(`select id from public.pollution_reports where report_status = 'pending_review' limit 1`)).rows[0]?.id;
+if (pendingId) {
+  const before = (await db.query(`select count(*)::int n from public.notifications where type = 'new_report' and report_id = $1`, [pendingId])).rows[0].n;
+  ok(before === 0, 'a report waiting for review notifies nobody yet');
+  await db.query(`update public.pollution_reports set report_status = 'active' where id = $1`, [pendingId]);
+  const after = (await db.query(`select count(*)::int n from public.notifications where type = 'new_report' and report_id = $1`, [pendingId])).rows[0].n;
+  ok(after > 0, 'approving it sends the notification');
+}
+r = await as(MEHMET, `select count(*)::int n from public.notifications`);
+ok(!r.error && r.rows[0].n > 0, 'a user reads their own notifications');
+r = await as(MEHMET, `select count(*)::int n from public.notifications where user_id <> $1`, [MEHMET]);
+ok(!r.error && r.rows[0].n === 0, "and never anyone else's");
+
+console.log('\n[leaderboard rank]');
+const ordered = (await db.query(`select id from public.profiles where not leaderboard_hidden
+  order by total_points desc, reports_count + cleans_count desc, created_at asc, id asc`)).rows.map((x) => x.id);
+let rankOk = true;
+for (let i = 0; i < ordered.length; i++) {
+  const rr = await as(ordered[i], 'select public.get_my_rank() as r');
+  if (rr.error || rr.rows[0].r !== i + 1) rankOk = false;
+}
+ok(ordered.length > 1 && rankOk, 'get_my_rank matches the list order for every user, ties included');
+
+r = await as(MEHMET, 'select public.get_my_earthcare_summary() as s');
+ok(!r.error && typeof r.rows[0].s.lifetime_points === 'number' && r.rows[0].s.lifetime_points >= r.rows[0].s.total_points,
+  'the summary has lifetime_points, never below the balance');
+
+console.log('\n[extra report photos]');
+const upload = async (uid, stored = true) => {
+  const p = uid + '/' + crypto.randomUUID() + '.jpg';
+  if (stored) await db.query(`insert into storage.objects (bucket_id, name) values ('report-photos', $1)`, [p]);
+  return p;
+};
+const attach = async (uid, reportId, paths) => {
+  const x = await as(uid, 'select public.add_report_photos($1, $2) as r', [reportId, paths]);
+  return x.error ? x.error.message : x.rows[0].r.status;
+};
+const mainPath = await upload(MEHMET);
+const own = (await db.query('select public.submit_report($1,$2,null,$3,$4,$5,null,null,null,null,$6,null) as r',
+  [MEHMET, mainPath, 'image/jpeg', 38.4, 27.1, 'low'])).rows[0].r.report_id;
+const [one, two, three] = [await upload(MEHMET), await upload(MEHMET), await upload(MEHMET)];
+ok((await attach(AYSE, own, [await upload(AYSE)])) === 'report_not_found', "nobody adds photos to someone else's report");
+ok((await attach(MEHMET, own, [one, await upload(AYSE)])) === 'invalid_photo', "a path in another user's folder is refused");
+ok((await attach(MEHMET, own, [await upload(MEHMET, false)])) === 'photo_missing', 'a file that was never uploaded is refused');
+ok((await attach(MEHMET, own, [mainPath])) === 'photo_already_used', 'a used photo is refused');
+ok((await attach(MEHMET, own, [one, one])) === 'photo_already_used', 'the same photo twice is refused');
+ok((await attach(MEHMET, own, [one, two, three])) === 'too_many_photos', 'three extra photos are refused');
+ok((await attach('anon', own, [one])) !== 'saved', 'signed-out callers are refused');
+const extraCount = async () => (await db.query(`select count(*)::int n from public.pollution_photos where report_id = $1 and kind = 'evidence'`, [own])).rows[0].n;
+ok((await extraCount()) === 0, 'a refused call saves nothing');
+ok((await attach(MEHMET, own, [one, two])) === 'saved' && (await extraCount()) === 2, 'the reporter adds two extra photos');
+ok((await attach(MEHMET, own, [three])) === 'too_many_photos', 'and no more after that');
+const seen = await as(AYSE, `select path from public.pollution_photos where report_id = $1 and kind = 'evidence' order by path`, [own]);
+ok(seen.rows?.map((x) => x.path).join() === [one, two].sort().join(), 'others can see them on a published report');
+// created_at is locked by a trigger: switched off only to age the report
+await db.exec('alter table public.pollution_reports disable trigger user');
+await db.query(`update public.pollution_reports set created_at = now() - interval '2 hours' where id = $1`, [own]);
+await db.exec('alter table public.pollution_reports enable trigger user');
+ok((await attach(MEHMET, own, [three])) === 'report_not_open', 'an old report takes no more photos');
+
+console.log('\n[photo checks]');
+{
+  const q = async (sql, params) => (await db.query(sql, params)).rows[0].r;
+  const start = (uid, p) => q('select public.start_photo_check($1, $2) as r', [uid, p]);
+  const finish = (uid, p, ai) => q('select public.finish_photo_check($1, $2, $3) as r', [uid, p, ai]);
+  const ai = (over) => ({ is_pollution: true, image_quality: 'ok', confidence: 0.95, ...over });
+  const good = await upload(MEHMET), bad = await upload(MEHMET);
+  ok((await start(MEHMET, good)).status === 'ok', 'a new photo may be checked');
+  ok((await finish(MEHMET, good, null)) === 'unavailable', 'no AI answer is "unavailable"');
+  ok((await start(MEHMET, good)).status === 'ok', 'and can be retried');
+  ok((await finish(MEHMET, good, ai())) === 'accept', 'a clear pollution photo passes');
+  ok((await start(MEHMET, good)).status === 'done', 'the stored answer is reused');
+  await start(MEHMET, bad);
+  ok((await finish(MEHMET, bad, ai({ is_pollution: false }))) === 'not_pollution', 'a photo without pollution is flagged');
+  ok((await start(AYSE, good)).status === 'invalid_photo', "nobody checks another user's photo");
+  ok(!!(await as(MEHMET, 'select public.start_photo_check($1, $2)', [MEHMET, good])).error, 'the app cannot call the check functions itself');
+  ok(!!(await as(MEHMET, 'select * from public.photo_checks')).error, 'and cannot read the table');
+  const fresh = (await db.query('select public.submit_report($1,$2,null,$3,$4,$5,null,null,null,null,$6,null) as r',
+    [MEHMET, await upload(MEHMET), 'image/jpeg', 38.9, 27.9, 'low'])).rows[0].r.report_id;
+  ok((await attach(MEHMET, fresh, [bad])) === 'not_pollution', 'a flagged extra photo is not attached');
+  ok((await attach(MEHMET, fresh, [good])) === 'saved', 'a passed one is');
+  await db.query(`update public.photo_checks set attempts = 60 where path = $1`, [good]);
+  ok((await start(MEHMET, await upload(MEHMET))).status === 'rate_limited', 'checks are limited per day');
+}
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -11,8 +11,10 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { AssistantButton } from '@/earthcare/assistant/AssistantButton';
 import { cityPhoto } from '@/earthcare/city-photos';
-import { ds, GradientButton, IconTile, softShadow } from '@/earthcare/components/design';
+import { Avatar, ds, GradientButton, IconTile, softShadow } from '@/earthcare/components/design';
+import { LevelBadge } from '@/earthcare/components/levels';
 import { EcHeader, EcNotice } from '@/earthcare/components/ui';
+import { levelFor } from '@/earthcare/levels';
 import { useEcPoints } from '@/earthcare/points-context';
 import { ec, formatKg, formatPoints, MAX_CONTENT_WIDTH } from '@/earthcare/theme';
 import { useWalk } from '@/earthcare/walk';
@@ -24,7 +26,7 @@ import { glassBg, isDark } from '@/ui/mode';
 
 const BALANCE_INFO =
   'Onaylanan bildirim ve temizliklerin ile yerel etkinliklerden EcoPuan kazanırsın. ' +
-  'Puanlarını şehrindeki ödüllerde kullanabilirsin.';
+  'Puanlarınla Başarılarım bölümünden çevre rozetleri alabilirsin.';
 
 // the page colour the photo melts into (same as the header)
 const PAGE = ds.bgTop;
@@ -34,13 +36,14 @@ export function EarthcareHomeScreen() {
   const { width } = useWindowDimensions();
   const { t } = useI18n();
   const { userId, access, profile } = useAuth();
-  const { balance, summary, lastChange, loading, error, reload } = useEcPoints();
+  const { balance, earned, summary, loading, error, reload } = useEcPoints();
   const [refreshing, setRefreshing] = useState(false);
   const walk = useWalk();
 
   const photo = cityPhoto(profile?.city);
   const photoHeight = Math.round(Math.min(width * 0.5, 230));
   const go = (href: Href) => router.push(href);
+  const level = levelFor(earned ?? profile?.total_points ?? 0);
   const steps = walk.permission === 'granted' ? Math.max(walk.steps, walk.server?.steps ?? 0) : null;
 
   const info = () => {
@@ -56,7 +59,7 @@ export function EarthcareHomeScreen() {
 
   return (
     <View style={styles.root}>
-      <EcHeader variant="home" bellDot={!!lastChange} />
+      <EcHeader variant="home" />
       <ScrollView style={styles.flex} contentContainerStyle={styles.scroll} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={ec.green} />}>
         {/* city photo, edge to edge, melting into the page at the top and bottom */}
         <View style={[styles.photo, { height: photoHeight }]}>
@@ -88,6 +91,24 @@ export function EarthcareHomeScreen() {
             <Stat icon={<Ionicons name="trophy" size={26} color="#F2A900" />} value={summary ? String(summary.contributions) : '—'} label="Onaylı Katkı" />
           </View>
 
+          {userId && profile ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={`${profile.display_name}, ${level.current.name}. Profil`} onPress={() => go('/profile')} style={({ pressed }) => [styles.me, pressed && styles.pressed]}>
+              <Avatar name={profile.display_name} uri={profile.avatar_url} size={48} />
+              <View style={styles.flex}>
+                <Text style={styles.meName} numberOfLines={1}>
+                  {profile.display_name}
+                </Text>
+                <Text style={styles.meSub} numberOfLines={1}>
+                  {level.current.name} • {level.next ? `${level.next.name} için ${formatPoints(level.remaining)} EC` : 'En üst seviye'}
+                </Text>
+                <View style={styles.meTrack}>
+                  <View style={[styles.meFill, { width: `${Math.round(level.progress * 100)}%`, backgroundColor: level.current.tint }]} />
+                </View>
+              </View>
+              <LevelBadge level={level.current} reached size={44} />
+            </Pressable>
+          ) : null}
+
           {access.is_municipality_admin ? (
             <Pressable
               accessibilityRole="button"
@@ -103,23 +124,23 @@ export function EarthcareHomeScreen() {
               <Ionicons name="chevron-forward" size={20} color={ec.infoDark} />
             </Pressable>
           ) : null}
-          {!userId ? <EcNotice tone="info" text="EcoPuan biriktirmek ve ödül almak için giriş yap." /> : null}
+          {!userId ? <EcNotice tone="info" text="EcoPuan biriktirmek ve rozet almak için giriş yap." /> : null}
           {error && !loading ? <EcNotice tone="danger" text={error} /> : null}
 
           <View style={styles.ctaGlow}>
             <GradientButton label="Çevresel Katkı Bildir" icon="camera-outline" height={64} onPress={() => (userId ? go('/ecopuan/contribute') : go('/auth/sign-in'))} />
           </View>
 
-          <HomeCard title={t('tabs.myworld')} contributions={(profile?.reports_count ?? 0) + (profile?.cleans_count ?? 0)} itemXp={cachedItemXp(profile?.id)} onPress={() => go('/myworld')} />
+          <HomeCard title={t('tabs.myworld')} itemXp={cachedItemXp(profile?.id)} onPress={() => go('/myworld')} />
 
           <View style={styles.grid}>
             <Card
-              title="EcoRewards"
-              sub="Ödüller"
+              title="Başarılarım"
+              sub="Rozetler"
               onPress={() => go('/ecopuan/rewards')}
               icon={
                 <IconTile bg="#FFF1E0">
-                  <Ionicons name="gift" size={26} color="#F28C28" />
+                  <Ionicons name="ribbon" size={26} color="#F28C28" />
                 </IconTile>
               }
             />
@@ -143,6 +164,12 @@ export function EarthcareHomeScreen() {
                 </IconTile>
               }
             />
+          </View>
+
+          {/* footer card: white, soft shadow, kept clear of the chat button at the bottom right */}
+          <View style={styles.team}>
+            <Image source={require('@/assets/images/high-voltage.png')} style={styles.teamLogo} contentFit="contain" accessibilityLabel="İTK High Voltage logosu" />
+            <Text style={styles.teamText}>İTK High Voltage tarafından geliştirildi</Text>
           </View>
         </View>
       </ScrollView>
@@ -190,7 +217,7 @@ const glass = {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: PAGE },
   flex: { flex: 1 },
-  scroll: { paddingBottom: 28 },
+  scroll: { paddingBottom: 110 },
   column: { width: '100%', maxWidth: MAX_CONTENT_WIDTH, alignSelf: 'center', paddingHorizontal: 16 },
   pressed: { opacity: 0.9, transform: [{ scale: 0.985 }] },
   photo: { width: '100%', overflow: 'hidden' },
@@ -210,6 +237,14 @@ const styles = StyleSheet.create({
       ? ({ borderRadius: 0, boxShadow: '0 0 0 4px rgba(120,235,160,0.35), 0 10px 28px rgba(34,180,90,0.45)' } as object)
       : { borderRadius: 0, shadowColor: '#34C76F', shadowOpacity: 0.5, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 9 },
   grid: { flexDirection: 'row', gap: 10 },
+  me: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, ...glass },
+  meName: { fontSize: 16, fontWeight: '900', color: ds.ink },
+  meSub: { fontSize: 12.5, fontWeight: '600', color: ds.sub, marginTop: 1 },
+  meTrack: { height: 6, backgroundColor: ds.track, overflow: 'hidden', marginTop: 6 },
+  meFill: { height: '100%' },
+  team: { flexDirection: 'row', alignItems: 'center', gap: 14, alignSelf: 'center', width: '100%', maxWidth: 420, marginTop: 4, marginBottom: 12, paddingVertical: 14, paddingHorizontal: 16, backgroundColor: isDark ? ds.card : '#FFFFFF', borderWidth: 1, borderColor: ds.cardBorder, ...softShadow },
+  teamLogo: { width: 64, height: 64 },
+  teamText: { flex: 1, fontSize: 13.5, fontWeight: '700', color: ds.ink, lineHeight: 19 },
   card: { flex: 1, alignItems: 'flex-start', gap: 3, borderRadius: 0, paddingVertical: 12, paddingHorizontal: 10, ...glass },
   cardTitle: { fontSize: 13.5, fontWeight: '900', color: ds.ink, marginTop: 5 },
   cardSub: { fontSize: 11, color: ds.sub },

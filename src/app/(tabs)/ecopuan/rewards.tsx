@@ -1,30 +1,50 @@
-// EARTHCARE · EcoRewards (reference board): title, gold EcoPuan coin with the balance pill and a
-// list of rewards. Tapping a reward asks for confirmation, then creates its one-time QR code
-// (points are only spent when the server says so). Unused codes are listed below.
+// EARTHCARE · Başarılarım: EcoPuan is turned into a badge with a thank-you code. A badge and its code
+// buy nothing anywhere (no goods, services or discounts) — keep it that way: the Play Store
+// declaration says the app has no financial features.
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, Linking, Platform, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, RadialGradient, Stop, Text as SvgText } from 'react-native-svg';
 
 import { fetchMyRedemptions, redeemReward } from '@/earthcare/api';
 import { ds, softShadow } from '@/earthcare/components/design';
-import { EcNotice, EcScroll, RewardGlyph } from '@/earthcare/components/ui';
+import { LevelLadder, LevelSummary } from '@/earthcare/components/levels';
+import { EcHeader, EcNotice, EcScroll, RewardGlyph } from '@/earthcare/components/ui';
 import { useEcPoints } from '@/earthcare/points-context';
 import { ecErrorText, relativeTime } from '@/earthcare/strings';
 import { ec, formatPoints, rewardTints } from '@/earthcare/theme';
 import type { Redemption, Reward } from '@/earthcare/types';
 import { useRewards } from '@/earthcare/use-rewards';
 import { useAuth } from '@/providers/auth';
+import { useI18n } from '@/i18n';
 import { confirm } from '@/ui/components';
 import { glassBg } from '@/ui/mode';
 
+// Information only: these places are shown as a list, not as something EcoPuan or a badge can be spent on.
+// No cost, no button, no "use" wording — the Play Store declaration says the app has no financial features.
+const LOCAL_PLACES = [
+  { icon: 'bicycle', title: 'Bisiklet Kiralama', sub: 'Marmaris Belediyesi', search: 'Bisiklet kiralama Marmaris' },
+  { icon: 'cafe', title: 'Halk Cafe', sub: 'Marmaris', search: 'Halk Cafe Marmaris' },
+  { icon: 'car', title: 'Otopark', sub: 'Marmaris Belediyesi', search: 'Otopark Marmaris' },
+  { icon: 'bread', title: 'Halk Ekmek', sub: 'Marmaris', search: 'Halk Ekmek Marmaris' },
+] as const;
+
+/** Shows the place on a map (the phone's map app, or the browser). Nothing is claimed about the place itself. */
+function showOnMap(search: string) {
+  const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(search)}`;
+  if (Platform.OS === 'web') {
+    if (typeof window !== 'undefined') window.open(url, '_blank', 'noopener');
+    return;
+  }
+  void Linking.openURL(url).catch(() => {});
+}
+
 export default function RewardsScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { userId } = useAuth();
-  const { balance, reload } = useEcPoints();
+  const { t } = useI18n();
+  const { balance, earned, reload } = useEcPoints();
   const { rewards, loading, error: catalogError, reload: reloadRewards } = useRewards();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +54,7 @@ export default function RewardsScreen() {
   const loadCodes = useCallback(async () => {
     if (!userId) return setCodes([]);
     try {
-      setCodes((await fetchMyRedemptions(userId)).filter((r) => r.status === 'issued' && new Date(r.expires_at) > new Date()));
+      setCodes((await fetchMyRedemptions(userId)));
     } catch {
       // the list is a convenience; errors are shown for actions only
     }
@@ -50,8 +70,8 @@ export default function RewardsScreen() {
     if (!userId) return router.push('/auth/sign-in');
     setError(null);
     const ok = await confirm(
-      `${reward.title} için ${reward.cost} EcoPuan harcanacak ve tek kullanımlık QR kod oluşacak. Devam edelim mi?`,
-      'QR Kod Oluştur',
+      `${reward.title} rozeti için ${reward.cost} EcoPuan kullanılacak ve bir teşekkür kodu oluşacak. Kod hiçbir yerde ürün ya da indirim kazandırmaz. Devam edelim mi?`,
+      'Rozeti Al',
       'Vazgeç',
     );
     if (!ok) return;
@@ -75,21 +95,14 @@ export default function RewardsScreen() {
 
   return (
     <View style={styles.flex}>
-      <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Geri" onPress={() => (router.canGoBack() ? router.back() : router.replace('/ecopuan' as never))} hitSlop={10} style={styles.back}>
-          <Ionicons name="chevron-back" size={22} color={ds.ink} />
-        </Pressable>
-        <View style={styles.titleRow}>
-          <Text style={styles.title} accessibilityRole="header">
-            EcoRewards
-          </Text>
-          <Ionicons name="gift" size={22} color="#F28C28" />
-        </View>
-        <View style={styles.back} />
-      </View>
+      <EcHeader variant="sub" title={t('menu.achievements')} titleIcon="ribbon" />
 
       <EcScroll refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={ec.green} />}>
-        <Text style={styles.subtitle}>EcoPuan&apos;larını Marmaris hizmetlerinde kullan!</Text>
+        <Text style={styles.subtitle}>Kazandığın EcoPuan arttıkça rozetin yükselir.</Text>
+
+        {/* the one badge ladder (same on Profil and EcoPuan) */}
+        {userId ? <LevelSummary earned={earned} /> : null}
+        <LevelLadder earned={userId ? earned : null} />
 
         {/* coin + balance */}
         <Pressable accessibilityRole="button" accessibilityLabel={`Bakiye: ${userId ? formatPoints(balance) : 'giriş yapılmadı'} EcoPuan. Puan detayları`} onPress={() => router.push(userId ? '/ecopuan/history' : '/auth/sign-in')} style={styles.hero}>
@@ -100,12 +113,13 @@ export default function RewardsScreen() {
             </Text>
             <Text style={styles.balanceUnit}>EcoPuan</Text>
           </View>
-          <Text style={styles.heroLink}>{userId ? 'Puan geçmişini gör ›' : 'Ödül almak için giriş yap ›'}</Text>
+          <Text style={styles.heroLink}>{userId ? 'Puan geçmişini gör ›' : 'Rozet almak için giriş yap ›'}</Text>
         </Pressable>
 
         {catalogError ? <EcNotice tone="danger" text={catalogError} /> : null}
         {error ? <EcNotice tone="danger" text={error} /> : null}
 
+        <Text style={styles.section}>Teşekkür Kodu Al</Text>
         <View style={styles.list}>
           {loading && rewards.length === 0 ? <ActivityIndicator color={ec.green} style={styles.loader} /> : null}
           {rewards.map((r, i) => {
@@ -117,7 +131,7 @@ export default function RewardsScreen() {
               <Pressable
                 key={r.id}
                 accessibilityRole="button"
-                accessibilityLabel={`${r.title}, ${r.cost} EcoPuan. QR kod oluştur`}
+                accessibilityLabel={`${r.title}, ${r.cost} EcoPuan. Rozeti al`}
                 accessibilityState={{ disabled: blocked }}
                 disabled={blocked}
                 onPress={() => void create(r)}
@@ -137,7 +151,7 @@ export default function RewardsScreen() {
 
         {codes.length > 0 ? (
           <>
-            <Text style={styles.section}>Kullanıma hazır kodlarım</Text>
+            <Text style={styles.section}>Teşekkür kodlarım</Text>
             {codes.map((c) => (
               <Pressable
                 key={c.id}
@@ -146,7 +160,7 @@ export default function RewardsScreen() {
                 style={({ pressed }) => [styles.codeRow, pressed && styles.pressed]}>
                 <MaterialCommunityIcons name="qrcode-scan" size={22} color={ds.gradTo} />
                 <View style={styles.flex}>
-                  <Text style={styles.rowTitle}>{c.reward?.title ?? 'Ödül'}</Text>
+                  <Text style={styles.rowTitle}>{c.reward?.title ?? 'Rozet'}</Text>
                   <Text style={styles.codeMeta}>
                     {c.code} · {relativeTime(c.created_at)}
                   </Text>
@@ -156,6 +170,33 @@ export default function RewardsScreen() {
             ))}
           </>
         ) : null}
+
+        <Text style={styles.section}>Marmaris&apos;te çevre dostu noktalar</Text>
+        <View style={styles.list}>
+          {LOCAL_PLACES.map((p, i) => {
+            const tint = rewardTints[p.icon];
+            return (
+              <Pressable
+                key={p.title}
+                accessibilityRole="button"
+                accessibilityLabel={`${p.title}, ${p.sub}. Haritada göster`}
+                onPress={() => showOnMap(p.search)}
+                style={({ pressed }) => [styles.row, i > 0 && styles.rowLine, pressed && styles.pressed]}>
+                <View style={[styles.rowIcon, { backgroundColor: tint.bg }]}>
+                  <RewardGlyph icon={p.icon} size={26} />
+                </View>
+                <View style={styles.flex}>
+                  <Text style={styles.rowTitle} numberOfLines={1}>
+                    {p.title}
+                  </Text>
+                  <Text style={styles.placeSub}>{p.sub}</Text>
+                </View>
+                <Ionicons name="location-outline" size={20} color={ds.gradTo} />
+              </Pressable>
+            );
+          })}
+        </View>
+        <Text style={styles.note}>Bir noktaya dokununca haritada gösterilir. Bu liste yalnızca bilgi amaçlıdır. EcoPuan, rozetler ve teşekkür kodları bu noktalarda ürün, hizmet ya da indirim karşılığı değildir.</Text>
 
         <Pressable accessibilityRole="button" onPress={() => router.push(userId ? '/ecopuan/contribute' : '/auth/sign-in')} style={styles.banner}>
           <Ionicons name="camera" size={26} color="#fff" />
@@ -209,6 +250,8 @@ const styles = StyleSheet.create({
   rowIcon: { width: 48, height: 48, borderRadius: 0, alignItems: 'center', justifyContent: 'center' },
   rowTitle: { fontSize: 15, fontWeight: '800', color: ds.ink },
   rowCost: { fontSize: 13, fontWeight: '700', color: ds.gradTo, marginTop: 2 },
+  placeSub: { fontSize: 13, color: ec.muted, marginTop: 2 },
+  note: { fontSize: 11.5, color: ec.muted, lineHeight: 16 },
   pressed: { opacity: 0.85 },
   dim: { opacity: 0.55 },
   section: { fontSize: 17, fontWeight: '900', color: ds.ink },

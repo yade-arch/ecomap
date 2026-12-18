@@ -45,6 +45,10 @@ export const rewardTints: Record<string, { fg: string; bg: string; btn: string }
   cafe: { fg: '#EA580C', bg: '#FFF7ED', btn: '#EA580C' },
   car: { fg: colors.info, bg: '#EFF6FF', btn: '#2563EB' },
   bread: { fg: '#92400E', bg: '#FEF3C7', btn: '#D97706' },
+  leaf: { fg: '#15803D', bg: '#ECFDF5', btn: '#16A34A' },
+  water: { fg: '#1D4ED8', bg: '#EFF6FF', btn: '#2563EB' },
+  recycle: { fg: '#0F766E', bg: '#F0FDFA', btn: '#0D9488' },
+  tree: { fg: '#92400E', bg: '#FEF3C7', btn: '#D97706' },
 };
 
 export const ecRadius = { sm: 8, md: 12, lg: 16, xl: 20, xxl: 28, pill: 999 } as const;

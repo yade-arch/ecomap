@@ -33,11 +33,10 @@ async function captureLocation(): Promise<Pick<PhotoCapture, 'latitude' | 'longi
   try {
     const permission = await Location.requestForegroundPermissionsAsync();
     if (!permission.granted) return none;
-    const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 6000));
-    const position = await Promise.race([
-      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
-      timeout,
-    ]);
+    // a fix from the last seconds is as good as a new one and costs no waiting
+    const recent = await Location.getLastKnownPositionAsync({ maxAge: 15_000, requiredAccuracy: 50 });
+    const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000));
+    const position = recent ?? (await Promise.race([Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }), timeout]));
     const fix = position ?? (await Location.getLastKnownPositionAsync({ maxAge: 60_000 }));
     if (!fix) return none;
     return { latitude: fix.coords.latitude, longitude: fix.coords.longitude, accuracy: fix.coords.accuracy ?? null };
@@ -63,6 +62,9 @@ export async function pickPhoto(): Promise<PickedPhoto | null> {
   return { uri: asset.uri, width: asset.width, height: asset.height, capture: { ...where, capturedAt } };
 }
 
+// 30 days: a photo never changes under the same name
+const PHOTO_CACHE_SECONDS = '2592000';
+
 /**
  * Shrinks the photo to a sensible size, converts it to JPEG and uploads it into the
  * signed-in user's own folder, then records the capture metadata (GPS + server time).
@@ -73,6 +75,8 @@ export async function uploadPhoto(
   bucket: 'report-photos' | 'cleanup-photos',
   userId: string,
 ): Promise<string> {
+  const started = Date.now();
+  // re-encoding also drops the EXIF data; the location travels separately (photo.capture)
   const context = ImageManipulator.manipulate(photo.uri);
   const longest = Math.max(photo.width, photo.height);
   if (longest > MAX_PHOTO_SIDE) {
@@ -88,13 +92,16 @@ export async function uploadPhoto(
 
   const bytes = base64ToBytes(saved.base64);
   const path = `${userId}/${Crypto.randomUUID()}.jpg`;
+  const shrunk = Date.now();
   const { error } = await supabase.storage
     .from(bucket)
-    .upload(path, bytes.buffer as ArrayBuffer, { contentType: 'image/jpeg', upsert: false });
+    .upload(path, bytes.buffer as ArrayBuffer, { contentType: 'image/jpeg', cacheControl: PHOTO_CACHE_SECONDS, upsert: false });
   if (error) {
     const lower = error.message.toLowerCase();
     throw new ApiError(lower.includes('network') || lower.includes('fetch') ? 'network_error' : 'photo_missing');
   }
+
+  console.log(`[timing] photo ${Math.round(bytes.length / 1024)} KB: shrink ${shrunk - started} ms, upload ${Date.now() - shrunk} ms`);
 
   // Capture metadata; the database adds its own timestamp. A failure here must not lose the report.
   const { error: metaError } = await supabase.rpc('record_photo_capture', {
@@ -152,7 +159,7 @@ export async function uploadAvatar(photo: PickedPhoto, userId: string): Promise<
   const saved = await rendered.saveAsync({ compress: 0.85, format: SaveFormat.JPEG, base64: true });
   if (!saved.base64) throw new ApiError('photo_missing');
   const path = `${userId}/${Crypto.randomUUID()}.jpg`;
-  const { error } = await supabase.storage.from('avatars').upload(path, base64ToBytes(saved.base64).buffer as ArrayBuffer, { contentType: 'image/jpeg', upsert: false });
+  const { error } = await supabase.storage.from('avatars').upload(path, base64ToBytes(saved.base64).buffer as ArrayBuffer, { contentType: 'image/jpeg', cacheControl: PHOTO_CACHE_SECONDS, upsert: false });
   if (error) throw new ApiError('photo_missing');
   return supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl;
 }

@@ -7,8 +7,8 @@ export const LANGUAGES = ['tr', 'en', 'de', 'fr', 'es', 'it', 'ru', 'ar'] as con
 export type Language = (typeof LANGUAGES)[number];
 
 /** Longest side of an uploaded photo, in pixels. Keeps uploads small on mobile data. */
-export const MAX_PHOTO_SIDE = 1600;
-export const PHOTO_QUALITY = 0.75;
+export const MAX_PHOTO_SIDE = 1024;
+export const PHOTO_QUALITY = 0.72;
 
 /** Turkish cities for profile city picker. */
 export const TR_CITIES = [

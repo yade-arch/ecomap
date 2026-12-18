@@ -4,7 +4,7 @@
 // they look the same on web and on phones.
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import type { ComponentProps, ReactNode } from 'react';
+import { type ComponentProps, type ReactNode, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, type StyleProp, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
@@ -59,7 +59,10 @@ const AVATAR_COLORS = ['#159B65', '#1E88B8', '#E8833A', '#7C5CC4', '#C2185B', '#
 
 /** Round avatar: the photo when there is one, otherwise initials on a colour from the name. */
 export function Avatar({ name, size = 44, uri }: { name: string; size?: number; uri?: string | null }) {
-  if (uri) return <Image source={{ uri }} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#E3EAE7' }} contentFit="cover" />;
+  const [failed, setFailed] = useState<string | null>(null);
+  if (uri && failed !== uri) {
+    return <Image source={{ uri }} onError={() => setFailed(uri)} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#E3EAE7' }} contentFit="cover" />;
+  }
   const initials = name
     .trim()
     .split(/\s+/)

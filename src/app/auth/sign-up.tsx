@@ -1,27 +1,28 @@
 // Sign-up screen: name, city, email, password and the user's roles
 // (observer = reports pollution, activist = joins cleanups).
 
-import { Ionicons } from '@expo/vector-icons';
+
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { useI18n } from '@/i18n';
 import { TR_CITIES } from '@/lib/config';
+import { SelectField } from '@/ui/select';
 import { errorKey } from '@/lib/errors';
 import type { AppRole } from '@/lib/types';
 import { useAuth } from '@/providers/auth';
-import { Button, Chip, Field, Notice, SectionTitle } from '@/ui/components';
+import { Button, Field, Notice, SectionTitle } from '@/ui/components';
 import { colors, font, spacing } from '@/ui/theme';
+
+const CITY_OPTIONS = TR_CITIES.map((c) => ({ value: c as string, label: c }));
 
 export default function SignUpScreen() {
   const { t } = useI18n();
   const { signUp } = useAuth();
   const router = useRouter();
   const [displayName, setDisplayName] = useState('');
-  const [city, setCity] = useState('');
-  const [showCityPicker, setShowCityPicker] = useState(false);
-  const [email, setEmail] = useState('');
+  const [city, setCity] = useState('');  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [observer, setObserver] = useState(true);
   const [activist, setActivist] = useState(true);
@@ -83,17 +84,7 @@ export default function SignUpScreen() {
         autoCapitalize="words"
       />
       <Text style={styles.fieldLabel}>{t('profile.city')}</Text>
-      <TouchableOpacity style={styles.cityBtn} onPress={() => setShowCityPicker((v) => !v)} activeOpacity={0.7}>
-        <Text style={[styles.cityBtnText, !city && styles.cityPlaceholder]}>{city || t('profile.chooseCity')}</Text>
-        <Ionicons name={showCityPicker ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />
-      </TouchableOpacity>
-      {showCityPicker ? (
-        <View style={styles.cityGrid}>
-          {TR_CITIES.map((c) => (
-            <Chip key={c} label={c} selected={city === c} onPress={() => { setCity(c); setShowCityPicker(false); }} />
-          ))}
-        </View>
-      ) : null}
+      <SelectField title={t('profile.chooseCity')} placeholder={t('profile.chooseCity')} icon="location-outline" value={city || null} options={CITY_OPTIONS} onChange={setCity} />
       <Field
         label={t('auth.email')}
         value={email}

@@ -16,7 +16,7 @@ import { freeSpot, readPlaced, spareCount, type Spot, visiblePlaced } from './ga
 import { ActionButton, CoinPill, LevelCard, type Mission, Missions, num, Panel, RoundButton, Sidebar, Stats, Title, Tray } from './hud';
 import { type Ghost, IslandStage } from './IslandStage';
 import { CATALOG, CATALOG_BY_ID, type ItemGroup, type ItemId, ownedCount } from './items';
-import { contributionsForLevel, playerLevel, stageIndex, STAGES, START_SHARE, type WorldState, worldFromTotal } from './model';
+import { playerLevel, stageIndex, STAGES, START_SHARE, type WorldState, worldFromTotal, xpForLevel } from './model';
 import { useReducedMotion } from './motion';
 import { Coins, Journey, LevelUpCard, Sheet } from './sheets';
 import { Sky } from './Sky';
@@ -54,7 +54,8 @@ function devSample(): { world: WorldState; levelUp: LevelUp | null } | null {
   }
   const spareEach = q.get('fill') === '1' ? 4 : 0;
   return {
-    world: worldFromTotal(contributionsForLevel(level), {
+    world: worldFromTotal(0, {
+      item_xp: xpForLevel(level),
       world_coins: Number(q.get('coins') ?? 100) || 0,
       level_reward_points: 30,
       items: Object.fromEntries(CATALOG.map((c) => [c.id, Math.max(spareEach, kept.filter((p) => p.id === c.id).length)])),
@@ -111,7 +112,7 @@ export function MyWorldScreen() {
 
   // ---- what is on screen ---------------------------------------------------------------------
   const state = sample?.world ?? mine.world;
-  const rank = playerLevel(state.approved_contributions, state.item_xp);
+  const rank = playerLevel(state.item_xp);
   const stage = STAGES[stageIndex(rank.level)];
   const prices = shop.prices;
   const placed = visiblePlaced(garden.placed, state.items);
@@ -164,7 +165,7 @@ export function MyWorldScreen() {
         item_xp: sample.world.item_xp + item.xp,
         items: { ...sample.world.items, [id]: ownedCount(sample.world.items, id) + 1 },
       };
-      const level = playerLevel(next.approved_contributions, next.item_xp).level;
+      const level = playerLevel(next.item_xp).level;
       setSample({ world: next, levelUp: level > rank.level ? { level, points: (level - rank.level) * next.level_reward_points } : sample.levelUp });
       return stand(id, { u, v }, true);
     }

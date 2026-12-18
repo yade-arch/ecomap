@@ -32,7 +32,7 @@ function buildHtml(): string {
 ${isDark ? '  .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9); } .leaflet-container { background: #0E1A16; }' : ''}
   .leaflet-container .leaflet-control-attribution { font-size: 8px; line-height: 1.2; padding: 0 4px; background: rgba(255,255,255,0.6); color: rgba(0,0,0,0.55); box-shadow: none; }
   html, body, #map { height: 100%; margin: 0; background: #e5e7eb; }
-  .pin { width: 24px; height: 24px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 1px 5px rgba(0,0,0,.45); box-sizing: border-box; }
+  .pin { width: 24px; height: 24px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 1px 5px rgba(0,0,0,.45); box-sizing: border-box; color: #fff; font: 800 11px system-ui, sans-serif; display: flex; align-items: center; justify-content: center; }
   .zone { width: 34px; height: 34px; border-radius: 50%; background: #F59E0B; border: 3px solid #fff; box-shadow: 0 1px 6px rgba(0,0,0,.45); box-sizing: border-box; color: #fff; font: 800 11px/28px system-ui, sans-serif; text-align: center; }
   .zone-tip { background: #92400E; color: #fff; border: 0; font: 700 11px system-ui, sans-serif; }
   .zone-tip:before { display: none; }
@@ -69,7 +69,7 @@ if (window.L) {
       layer.clearLayers();
       (m.markers || []).forEach(function (k) {
         var icon = L.divIcon({ className: '', iconSize: [24, 24], iconAnchor: [12, 12],
-          html: '<div class="pin" style="background:' + (COLORS[k.kind] || '#999') + '"></div>' });
+          html: '<div class="pin" style="background:' + (COLORS[k.kind] || '#999') + '">' + (k.count > 1 ? Number(k.count) : '') + '</div>' });
         L.marker([k.latitude, k.longitude], { icon: icon }).addTo(layer).on('click', function (e) {
           L.DomEvent.stopPropagation(e);
           send({ type: 'markerPress', id: k.id });

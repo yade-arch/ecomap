@@ -6,7 +6,7 @@ export type Faq = { keys: string[]; answer: string };
 export const FAQ: Faq[] = [
   {
     keys: ['nasılsın', 'nasılsınız', 'naber', 'ne haber', 'iyi misin', 'napıyorsun', 'ne yapıyorsun'],
-    answer: 'İyiyim, teşekkür ederim! Bugün dünyayı biraz daha temiz yapmak için buradayım. Sen nasılsın? Puanların, ödüllerin ya da Dünyam hakkında yardımcı olabilirim.',
+    answer: 'İyiyim, teşekkür ederim! Bugün dünyayı biraz daha temiz yapmak için buradayım. Sen nasılsın? Puanların, rozetlerin ya da Dünyam hakkında yardımcı olabilirim.',
   },
   {
     keys: ['kimsin', 'sen kimsin', 'adın ne', 'robot musun', 'yapay zeka mısın', 'insan mısın'],
@@ -45,8 +45,8 @@ export const FAQ: Faq[] = [
     answer: 'Kodun süresi dolduysa ya da daha önce kullanıldıysa geçersiz olur. Süresi dolmuş kodlar için harcanan puan iade edilmez; bu yüzden kodu almadan önce kullanacağın yere gitmeye hazır olduğundan emin ol. Bir sorun varsa bildirimler bölümünden bize yaz.',
   },
   {
-    keys: ['hangi ödül', 'ödüller neler', 'ne alabilirim', 'bisiklet', 'otopark', 'kafe'],
-    answer: 'EcoRewards ekranında şu an geçerli ödülleri görürsün: bisiklet kiralama, otopark, kafe ve benzeri anlaşmalı hizmetler. Her ödülün yanında kaç EcoPuan gerektiği yazar; puanın yetmeyen ödüller soluk görünür.',
+    keys: ['hangi ödül', 'ödüller neler', 'ne alabilirim', 'rozet', 'başarı'],
+    answer: 'Başarılarım ekranında EcoPuan ile alabileceğin çevre rozetlerini görürsün. Rozetler ve kodları hiçbir yerde ürün, hizmet ya da indirim kazandırmaz.',
   },
   {
     keys: ['puan gelmedi', 'puanım gelmedi', 'puan eklenmedi', 'neden puan'],
@@ -150,7 +150,7 @@ export const FAQ: Faq[] = [
   },
   {
     keys: ['merhaba', 'selam'],
-    answer: 'Merhaba! Ben EarthCare asistanıyım. Puanlar, ödüller, bildirim yapma, Dünyam ya da çevre hakkında ne sormak istersin?',
+    answer: 'Merhaba! Ben EarthCare asistanıyım. Puanlar, rozetler, bildirim yapma, Dünyam ya da çevre hakkında ne sormak istersin?',
   },
   {
     keys: ['teşekkür', 'sağol', 'sağ ol', 'eyvallah'],
@@ -159,7 +159,7 @@ export const FAQ: Faq[] = [
   {
     keys: ['kod', 'qr kod', 'kodu', 'kod aldım', 'kodu aldıktan', 'nerede kullan', 'nasıl kullan', 'okut', 'anlaşmalı'],
     answer:
-      'QR kodu aldıktan sonra ödülün geçerli olduğu anlaşmalı noktaya git (ör. bisiklet kiralama, otopark, kafe) ve kodu görevliye göster ya da okut. Kod tek kullanımlıktır ve süresi dolmadan kullanmalısın. Kullanılmamış kodlarını EcoRewards ekranında "Kullanıma hazır kodlarım" bölümünde görebilirsin.',
+      'Rozet aldığında bir teşekkür kodu oluşur. Kod katkının hatırasıdır; hiçbir yerde ürün, hizmet ya da indirim karşılığı yoktur. Kodlarını Başarılarım ekranında görebilirsin.',
   },
   {
     keys: ['nedir', 'ne işe', 'uygulama', 'earthcare', 'ecomap', 'amaç', 'ne yapar'],
@@ -177,7 +177,7 @@ export const FAQ: Faq[] = [
   },
   {
     keys: ['bildirim', 'zil', 'haber'],
-    answer: 'Sağ üstteki zil simgesi bildirimlerini açar: bildiriminin durumu, temizlik onayları, Gizli Hazine ve ödül kodları burada görünür.',
+    answer: 'Sağ üstteki zil simgesi bildirimlerini açar: bildiriminin durumu, temizlik onayları, Gizli Hazine ve teşekkür kodları burada görünür.',
   },
   {
     keys: ['geri dönüşüm', 'geri dönüştür', 'ayrıştır', 'ayır', 'çöp', 'atık', 'kağıt', 'cam', 'metal'],
@@ -193,7 +193,7 @@ export const FAQ: Faq[] = [
   },
   {
     keys: ['puan düş', 'puanım', 'bakiye', 'geçmiş'],
-    answer: 'EcoRewards ekranındaki bakiyene dokunarak puan geçmişini görebilirsin: kazandığın ve harcadığın her puan orada listelenir.',
+    answer: 'Başarılarım ekranındaki bakiyene dokunarak puan geçmişini görebilirsin: kazandığın ve harcadığın her puan orada listelenir.',
   },
   {
     keys: ['satın al', 'mağaza', 'dünyanı geliştir', 'eşya', 'ağaç', 'çam', 'yerleştir'],
@@ -216,12 +216,12 @@ export const FAQ: Faq[] = [
   {
     keys: ['ödül', 'ecorewards', 'qr', 'harca', 'kupon'],
     answer:
-      'EcoRewards ekranında puanlarını ödüllere çevirebilirsin. Bir ödüle dokun, onayla; tek kullanımlık QR kod oluşur. Kodu ilgili noktada okutman yeterli. Puan, kod oluşturulduğunda düşülür.',
+      'Başarılarım ekranında puanlarınla rozet alabilirsin. Bir rozete dokun, onayla; teşekkür kodun oluşur. Puan o anda düşülür.',
   },
   {
     keys: ['world coin', 'wc', 'coin'],
     answer:
-      'World Coins, EcoPuan’dan ayrı bir para birimidir ve sadece Dünyam’ı geliştirmek için kullanılır. Onaylanan her katkı World Coins kazandırır. EcoPuan ile ödül alınır, World Coins ile dünyana eşya eklenir.',
+      'World Coins, EcoPuan’dan ayrı bir para birimidir ve sadece Dünyam’ı geliştirmek için kullanılır. Onaylanan her katkı World Coins kazandırır. EcoPuan ile rozet alınır, World Coins ile dünyana eşya eklenir.',
   },
   {
     keys: ['dünyam', 'my world', 'ada', 'seviye', 'dünya'],
@@ -319,6 +319,6 @@ export function matchFaq(question: string): string | null {
 
 /** Shown when nothing matches and the AI is not available. */
 export const TOPICS =
-  'Şu konularda hemen yardımcı olabilirim: EcoPuan, kirlilik bildirme, ödüller ve QR, World Coins, Dünyam, Gizli Hazine, harita ve yol tarifi, temizlik, Eko-Ulaşım, geri dönüşüm, dil ve şehir ayarları. Sorunu bu kelimelerden biriyle sorabilirsin.';
+  'Şu konularda hemen yardımcı olabilirim: EcoPuan, kirlilik bildirme, rozetler, World Coins, Dünyam, Gizli Hazine, harita ve yol tarifi, temizlik, Eko-Ulaşım, geri dönüşüm, dil ve şehir ayarları. Sorunu bu kelimelerden biriyle sorabilirsin.';
 
 export const SUGGESTIONS = ['EcoPuan nasıl kazanılır?', 'Kirlilik nasıl bildirilir?', 'Gizli Hazine nedir?', 'World Coins ne işe yarar?'];

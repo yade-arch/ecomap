@@ -32,6 +32,7 @@ import { publicPhotoUrl, supabase } from '@/lib/supabase';
 import type { ChatMessage, Participant, Report } from '@/lib/types';
 import { MuniSection } from '@/municipal/MuniSection';
 import { useAuth } from '@/providers/auth';
+import { ExtraPhotos } from '@/ui/extra-photos';
 import { Button, EmptyView, LoadingView, Notice, SectionTitle, SeverityBadge, StatusBadge, confirm } from '@/ui/components';
 import { colors, font, spacing } from '@/ui/theme';
 
@@ -317,6 +318,8 @@ export default function ReportDetailScreen() {
             </View>
           ) : null}
         </View>
+
+        <ExtraPhotos reportId={report.id} />
 
         <View style={styles.badges}>
           <SeverityBadge severity={report.severity} t={t} />

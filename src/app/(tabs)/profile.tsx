@@ -4,36 +4,37 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
-import { Avatar, ds, PageTitle, softShadow, SoftBackground } from '@/earthcare/components/design';
+import { Avatar, ds, softShadow, SoftBackground } from '@/earthcare/components/design';
+import { LevelLadder } from '@/earthcare/components/levels';
+import { EcHeader } from '@/earthcare/components/ui';
+import { levelFor } from '@/earthcare/levels';
 import { useEcPoints } from '@/earthcare/points-context';
 import { formatKg, formatPoints } from '@/earthcare/theme';
-import { playerLevel } from '@/earthcare/world/model';
-import { cachedItemXp } from '@/earthcare/world/use-my-world';
 
 import { LANGUAGE_NAMES, useI18n } from '@/i18n';
 import { type BlockedUser, countUnread, deleteMyAccount, fetchBio, fetchBlocked, saveBio, setMyRoles, unblockUser, updateProfile } from '@/lib/api';
 import { LANGUAGES, type Language, TR_CITIES } from '@/lib/config';
+import { SelectField } from '@/ui/select';
 import { errorKey } from '@/lib/errors';
 import { pickAvatar, uploadAvatar } from '@/lib/photo';
 import type { AppRole } from '@/lib/types';
 import { useAuth } from '@/providers/auth';
-import { Button, Chip, EmptyView, Field, Notice, SectionTitle, confirm } from '@/ui/components';
+import { Button, EmptyView, Field, Notice, SectionTitle, confirm } from '@/ui/components';
 import { colors, font, spacing } from '@/ui/theme';
 import { appearanceMode, glassBg, paper, setAppearanceMode } from '@/ui/mode';
+
+const CITY_OPTIONS = TR_CITIES.map((c) => ({ value: c as string, label: c }));
 
 export default function ProfileScreen() {
   const { t, language, setLanguage } = useI18n();
   const { userId, profile, access, session, signOut, refresh } = useAuth();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
-  const { summary } = useEcPoints();
+  const { summary, earned } = useEcPoints();
 
   const [name, setName] = useState('');
   const [city, setCity] = useState('');
-  const [showCityPicker, setShowCityPicker] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'success' | 'danger' | 'warning'; text: string } | null>(null);
   const [unread, setUnread] = useState(0);
@@ -54,7 +55,6 @@ export default function ProfileScreen() {
   }
 
   // Language changes instantly and is also saved to the profile for next time.
-  const [langOpen, setLangOpen] = useState(false);
   const [bio, setBio] = useState('');
   const [avatarBusy, setAvatarBusy] = useState(false);
   useEffect(() => {
@@ -65,7 +65,7 @@ export default function ProfileScreen() {
   // Profile photo: choose from the gallery or take one; uploaded and saved right away.
   const changeAvatar = async () => {
     if (!userId) return;
-    const fromCamera = Platform.OS !== 'web' && !(await confirm('Fotoğrafı nereden seçmek istersin?', 'Galeri', 'Kamera'));
+    const fromCamera = Platform.OS !== 'web' && !(await confirm(t('profile.photoSource'), t('profile.gallery'), t('profile.camera')));
     try {
       const photo = await pickAvatar(fromCamera);
       if (!photo) return;
@@ -88,8 +88,8 @@ export default function ProfileScreen() {
     <View style={styles.modeRow}>
       {(
         [
-          ['light', 'Açık', 'sunny-outline'],
-          ['dark', 'Koyu', 'moon-outline'],
+          ['light', 'menu.appearanceLight', 'sunny-outline'],
+          ['dark', 'menu.appearanceDark', 'moon-outline'],
         ] as const
       ).map(([mode, label, icon]) => (
         <Pressable
@@ -98,46 +98,31 @@ export default function ProfileScreen() {
           accessibilityState={{ selected: appearanceMode === mode }}
           onPress={() => {
             if (mode === appearanceMode) return;
-            if (!setAppearanceMode(mode)) setNotice({ tone: 'success', text: 'Görünüm kaydedildi. Uygulamayı kapatıp açınca uygulanır.' });
+            if (!setAppearanceMode(mode)) setNotice({ tone: 'success', text: t('profile.appearanceSaved') });
           }}
           style={[styles.modeBtn, appearanceMode === mode && styles.modeBtnOn]}>
           <Ionicons name={icon} size={16} color={appearanceMode === mode ? '#fff' : ds.ink} />
-          <Text style={[styles.modeText, appearanceMode === mode && { color: '#fff' }]}>{label}</Text>
+          <Text style={[styles.modeText, appearanceMode === mode && { color: '#fff' }]}>{t(label)}</Text>
         </Pressable>
       ))}
     </View>
   );
 
-  // drop-down: the current language; tap to open the list
   const languagePicker = (
-    <View style={styles.langBox}>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: langOpen }} onPress={() => setLangOpen((o) => !o)} style={styles.langRow}>
-        <Ionicons name="language" size={18} color={ds.gradTo} />
-        <Text style={styles.langCurrent}>{LANGUAGE_NAMES[language]}</Text>
-        <Ionicons name={langOpen ? 'chevron-up' : 'chevron-down'} size={18} color={ds.sub} />
-      </Pressable>
-      {langOpen
-        ? LANGUAGES.filter((code) => code !== language).map((code) => (
-            <Pressable
-              key={code}
-              accessibilityRole="button"
-              onPress={() => {
-                chooseLanguage(code);
-                setLangOpen(false);
-              }}
-              style={({ pressed }) => [styles.langOption, pressed && { opacity: 0.7 }]}>
-              <Text style={styles.langOptionText}>{LANGUAGE_NAMES[code]}</Text>
-            </Pressable>
-          ))
-        : null}
-    </View>
+    <SelectField
+      title={t('profile.language')}
+      icon="language"
+      value={language}
+      options={LANGUAGES.map((code) => ({ value: code, label: LANGUAGE_NAMES[code] }))}
+      onChange={chooseLanguage}
+    />
   );
 
   if (!userId || !profile) {
     return (
       <View style={styles.screen}>
       <SoftBackground />
-      <PageTitle icon="person-circle-outline" title={t('tabs.profile')} top={insets.top} />
+      <EcHeader variant="home" title={t('tabs.profile')} titleIcon="person-circle-outline" />
       <ScrollView style={styles.transparent} contentContainerStyle={styles.content}>
         <EmptyView
           icon="person-circle-outline"
@@ -157,16 +142,9 @@ export default function ProfileScreen() {
     );
   }
 
-  // level and achievements from real, approved contributions (reports_count / cleans_count only
-  // grow when a reward is approved) plus the XP of the objects bought in "Dünyam"
+  // badge level: the same ladder as Başarılarım and the EcoPuan home (levels.ts), from the EcoPuan earned
   const contributions = profile.reports_count + profile.cleans_count;
-  const rank = playerLevel(contributions, cachedItemXp(profile.id));
-  const badges = [
-    { icon: 'camera-outline' as const, label: 'İlk bildirim', done: profile.reports_count >= 1, tint: '#1E88B8' },
-    { icon: 'broom' as const, label: 'Temizlik gönüllüsü', done: profile.cleans_count >= 1, tint: '#159B65' },
-    { icon: 'medal-outline' as const, label: '10 katkı', done: contributions >= 10, tint: '#E39A00' },
-    { icon: 'earth' as const, label: 'Dünya seviyesi 10', done: rank.level >= 10, tint: '#0B7A75' },
-  ];
+  const level = levelFor(earned ?? profile.total_points);
 
   // Shared wrapper for every save: busy state, reload the profile, show success or error.
   const run = async (work: () => Promise<void>) => {
@@ -206,10 +184,10 @@ export default function ProfileScreen() {
   return (
     <View style={styles.screen}>
     <SoftBackground />
-    <PageTitle icon="person-circle-outline" title={t('tabs.profile')} top={insets.top} />
+    <EcHeader variant="home" title={t('tabs.profile')} titleIcon="person-circle-outline" />
     <ScrollView style={styles.transparent} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
       <View style={styles.hero}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Profil fotoğrafını değiştir" onPress={changeAvatar} disabled={avatarBusy}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('profile.changePhoto')} onPress={changeAvatar} disabled={avatarBusy}>
           <Avatar name={profile.display_name} size={68} uri={profile.avatar_url} />
           <View style={styles.avatarEdit}>{avatarBusy ? <ActivityIndicator size="small" color="#fff" /> : <Ionicons name="camera" size={14} color="#fff" />}</View>
         </Pressable>
@@ -218,22 +196,22 @@ export default function ProfileScreen() {
             {profile.display_name}
           </Text>
           <Text style={styles.heroSub}>
-            Seviye {rank.level} • {formatPoints(profile.total_points)} EcoPuan
+            {level.current.name} • {formatPoints(profile.total_points)} EC
           </Text>
           <View style={styles.track}>
-            <View style={[styles.fill, { width: `${Math.round(rank.progress * 100)}%` }]} />
+            <View style={[styles.fill, { width: `${Math.round(level.progress * 100)}%`, backgroundColor: level.current.tint }]} />
           </View>
-          <Text style={styles.muted}>{`Seviye ${rank.level + 1} için ${rank.remaining} onaylı katkı`}</Text>
+          <Text style={styles.muted}>{level.next ? `${level.next.name} için ${formatPoints(level.remaining)} EC kaldı` : 'En üst seviyedesin!'}</Text>
         </View>
       </View>
 
       {/* about me */}
       <View style={styles.bioBox}>
-        <Text style={styles.fieldLabel}>Hakkımda</Text>
+        <Text style={styles.fieldLabel}>{t('profile.about')}</Text>
         <TextInput
           value={bio}
           onChangeText={setBio}
-          placeholder="Kendini kısaca anlat (en fazla 160 karakter)"
+          placeholder={t('profile.aboutHint')}
           placeholderTextColor={colors.textMuted}
           multiline
           maxLength={160}
@@ -241,7 +219,7 @@ export default function ProfileScreen() {
         />
         <View style={styles.bioRow}>
           <Text style={styles.muted}>{bio.length}/160</Text>
-          <Button label="Açıklamayı kaydet" variant="secondary" onPress={() => void run(() => saveBio(userId, bio))} />
+          <Button label={t('profile.saveAbout')} variant="secondary" onPress={() => void run(() => saveBio(userId, bio))} />
         </View>
       </View>
 
@@ -249,33 +227,21 @@ export default function ProfileScreen() {
         <View style={styles.stat}>
           <MaterialCommunityIcons name="hand-heart-outline" size={26} color={ds.gradTo} />
           <View>
-            <Text style={styles.statLabel}>Onaylı katkın</Text>
+            <Text style={styles.statLabel}>{t('profile.contributions')}</Text>
             <Text style={styles.statValue}>{contributions}</Text>
           </View>
         </View>
         <View style={styles.stat}>
           <MaterialCommunityIcons name="recycle" size={26} color="#1E88B8" />
           <View>
-            <Text style={styles.statLabel}>Toplanan atık</Text>
+            <Text style={styles.statLabel}>{t('profile.waste')}</Text>
             <Text style={styles.statValue}>{summary ? `${formatKg(summary.waste_kg)} kg` : '—'}</Text>
           </View>
         </View>
       </View>
 
-      <Text style={styles.sectionHead}>Başarılarım</Text>
-      <View style={styles.badges}>
-        {badges.map((b) => (
-          <View key={b.label} style={styles.badge} accessible accessibilityLabel={`${b.label}${b.done ? ', kazanıldı' : ', henüz kazanılmadı'}`}>
-            <View style={[styles.badgeIcon, { backgroundColor: b.done ? b.tint : '#E3EAE7' }]}>
-              <MaterialCommunityIcons name={b.icon} size={26} color={b.done ? '#fff' : '#9AAAA4'} />
-            </View>
-            <Text style={[styles.badgeText, !b.done && { color: '#9AAAA4' }]} numberOfLines={2}>
-              {b.label}
-            </Text>
-          </View>
-        ))}
-      </View>
-      <Text style={styles.muted}>{session?.user.email}</Text>
+      <Text style={styles.sectionHead}>{t('menu.achievements')}</Text>
+      <LevelLadder earned={earned ?? profile.total_points} />
 
       {notice ? <Notice tone={notice.tone} text={notice.text} /> : null}
       {access.is_banned ? <Notice tone="danger" text={t('err.banned')} /> : null}
@@ -328,27 +294,18 @@ export default function ProfileScreen() {
 
       {/* City picker */}
       <Text style={styles.fieldLabel}>{t('profile.city')}</Text>
-      <TouchableOpacity style={styles.cityBtn} onPress={() => setShowCityPicker((v) => !v)} activeOpacity={0.7}>
-        <Text style={[styles.cityBtnText, !city && styles.cityPlaceholder]}>{city || t('profile.chooseCity')}</Text>
-        <Ionicons name={showCityPicker ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />
-      </TouchableOpacity>
-      {showCityPicker ? (
-        <View style={styles.cityGrid}>
-          {TR_CITIES.map((c) => (
-            <Chip
-              key={c}
-              label={c}
-              selected={city === c}
-              onPress={() => {
-                // a city choice is saved right away (no need to press Save)
-                setCity(c);
-                setShowCityPicker(false);
-                if (userId) void run(() => updateProfile(userId, { city: c }));
-              }}
-            />
-          ))}
-        </View>
-      ) : null}
+      <SelectField
+        title={t('profile.chooseCity')}
+        placeholder={t('profile.chooseCity')}
+        icon="location-outline"
+        value={city || null}
+        options={CITY_OPTIONS}
+        onChange={(c) => {
+          // a city choice is saved right away (no need to press Save)
+          setCity(c);
+          if (userId) void run(() => updateProfile(userId, { city: c }));
+        }}
+      />
 
       <Button label={t('common.save')} onPress={save} loading={saving} />
 
@@ -377,7 +334,13 @@ export default function ProfileScreen() {
         />
       ) : null}
       <BlockedList userId={userId} />
-      <Button label={t('common.signOut')} icon="log-out-outline" variant="secondary" onPress={() => void signOut()} />
+
+      {/* the e-mail is shown here only, in the person's own account settings */}
+      <SectionTitle>{t('profile.account')}</SectionTitle>
+      <View style={styles.card}>
+        <Text style={styles.fieldLabel}>{t('auth.email')}</Text>
+        <Text style={styles.accountEmail}>{session?.user.email ?? '—'}</Text>
+      </View>
       <Button
         label={t('profile.delete')}
         icon="trash-outline"
@@ -394,6 +357,10 @@ export default function ProfileScreen() {
           })()
         }
       />
+      <Pressable accessibilityRole="button" accessibilityLabel={t('common.signOut')} onPress={() => void signOut()} style={({ pressed }) => [styles.signOut, pressed && { opacity: 0.85 }]}>
+        <Ionicons name="log-out-outline" size={22} color={colors.danger} />
+        <Text style={styles.signOutText}>{t('common.signOut')}</Text>
+      </Pressable>
     </ScrollView>
     </View>
   );
@@ -453,7 +420,10 @@ const styles = StyleSheet.create({
   badge: { flex: 1, alignItems: 'center', gap: 6 },
   badgeIcon: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontSize: 11.5, fontWeight: '700', color: ds.ink, textAlign: 'center' },
-  content: { padding: spacing.lg, gap: spacing.md, flexGrow: 1 },
+  content: { padding: spacing.lg, paddingBottom: 110, gap: spacing.md, flexGrow: 1 },
+  accountEmail: { fontSize: 15, fontWeight: '700', color: ds.ink },
+  signOut: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 56, marginTop: 8, borderWidth: 2, borderColor: colors.danger, backgroundColor: paper },
+  signOutText: { fontSize: 17, fontWeight: '800', color: colors.danger },
   guestActions: { gap: spacing.sm, alignSelf: 'stretch', marginTop: spacing.md },
   header: { gap: 2 },
   name: { fontSize: 21, fontWeight: '900', color: ds.ink },

@@ -3,20 +3,24 @@
 // there are no weekly / monthly tabs: nothing is shown that the server does not provide.)
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useCallback, useRef, useState } from 'react';
+import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
-import { Avatar, ds, PageTitle, softShadow, SoftBackground } from '@/earthcare/components/design';
+import { Avatar, ds, softShadow, SoftBackground } from '@/earthcare/components/design';
+import { EcHeader } from '@/earthcare/components/ui';
 import { useEcPoints } from '@/earthcare/points-context';
 import { formatKg, formatPoints } from '@/earthcare/theme';
 import { useI18n } from '@/i18n';
 import { fetchLeaderboard, fetchMyRank } from '@/lib/api';
 import { TR_CITIES } from '@/lib/config';
+import { SelectField } from '@/ui/select';
+import { placeOf } from '@/lib/leaderboard';
 import type { LeaderboardEntry } from '@/lib/types';
 import { useAuth } from '@/providers/auth';
-import { Button, Chip, EmptyView, LoadingView } from '@/ui/components';
+import { Button, EmptyView, LoadingView } from '@/ui/components';
 import { glassBg, paper } from '@/ui/mode';
+
+const CITY_OPTIONS = TR_CITIES.map((c) => ({ value: c as string, label: c }));
 
 // Gold, silver, bronze for the top three rows.
 const MEDALS = ['#F2B705', '#A7B1BA', '#C77B3A'];
@@ -25,18 +29,15 @@ type ScopeMode = 'all' | 'country' | 'city';
 
 export default function LeaderboardScreen() {
   const { t } = useI18n();
-  const insets = useSafeAreaInsets();
   const { userId, profile } = useAuth();
   const { summary } = useEcPoints();
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
-  const [rank, setRank] = useState<number | null>(null);
+  const [serverRank, setServerRank] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [failed, setFailed] = useState(false);
   const [scopeMode, setScopeMode] = useState<ScopeMode>('all');
   const [selectedCity, setSelectedCity] = useState<string | null>(profile?.city ?? null);
-  const [showCityPicker, setShowCityPicker] = useState(false);
-
   // List and my own rank are fetched in parallel; a failing rank call should not break the list.
   const load = useCallback(async () => {
     try {
@@ -44,7 +45,7 @@ export default function LeaderboardScreen() {
       const country = scopeMode === 'country' ? (profile?.country ?? 'TR') : null;
       const [list, mine] = await Promise.all([fetchLeaderboard(city, country), userId ? fetchMyRank().catch(() => null) : null]);
       setEntries(list);
-      setRank(mine);
+      setServerRank(mine);
       setFailed(false);
     } catch {
       setFailed(true);
@@ -54,14 +55,22 @@ export default function LeaderboardScreen() {
     }
   }, [userId, profile, scopeMode, selectedCity]);
 
-  // Refresh every time the tab is opened, so new points show up right away.
+  // Reload when the tab is opened, but not again within 30 seconds (pull down to force it).
+  const loadedAt = useRef({ at: 0, load });
   useFocusEffect(
     useCallback(() => {
+      if (loadedAt.current.load === load && Date.now() - loadedAt.current.at < 30_000) return;
+      loadedAt.current = { at: Date.now(), load };
       void load();
     }, [load]),
   );
 
-  const title = <PageTitle icon="podium-outline" title={t('tabs.leaderboard')} top={insets.top} />;
+  // "Sıran" comes from the very list shown below, so the two always agree. Only when the person is not
+  // in the shown list (outside the top 50) the server's overall place is used, and only for the overall board.
+  const listPlace = placeOf(entries, userId);
+  const rank = listPlace ?? (scopeMode === 'all' ? serverRank : null);
+
+  const title = <EcHeader variant="home" title={t('tabs.leaderboard')} titleIcon="podium-outline" />;
 
   if (loading) return <LoadingView label={t('common.loading')} />;
   if (failed) {
@@ -104,8 +113,7 @@ export default function LeaderboardScreen() {
                   accessibilityState={{ selected: scopeMode === s }}
                   onPress={() => {
                     setScopeMode(s);
-                    if (s === 'city' && !selectedCity) setShowCityPicker(true);
-                  }}
+                    }}
                   style={[styles.segmentItem, scopeMode === s && styles.segmentOn]}>
                   <Text style={[styles.segmentText, scopeMode === s && styles.segmentTextOn]}>{t(`board.scope_${s}` as never)}</Text>
                 </Pressable>
@@ -113,28 +121,7 @@ export default function LeaderboardScreen() {
             </View>
 
             {scopeMode === 'city' ? (
-              <Pressable accessibilityRole="button" style={styles.cityBtn} onPress={() => setShowCityPicker((v) => !v)}>
-                <Ionicons name="location-outline" size={16} color={ds.gradTo} />
-                <Text style={styles.cityBtnText}>{selectedCity ?? t('board.chooseCity')}</Text>
-                <Ionicons name={showCityPicker ? 'chevron-up' : 'chevron-down'} size={16} color={ds.sub} />
-              </Pressable>
-            ) : null}
-            {scopeMode === 'city' && showCityPicker ? (
-              <ScrollView style={styles.cityList} nestedScrollEnabled showsVerticalScrollIndicator={false}>
-                <View style={styles.cityGrid}>
-                  {TR_CITIES.map((city) => (
-                    <Chip
-                      key={city}
-                      label={city}
-                      selected={selectedCity === city}
-                      onPress={() => {
-                        setSelectedCity(city);
-                        setShowCityPicker(false);
-                      }}
-                    />
-                  ))}
-                </View>
-              </ScrollView>
+              <SelectField title={t('board.chooseCity')} placeholder={t('board.chooseCity')} icon="location-outline" value={selectedCity} options={CITY_OPTIONS} onChange={setSelectedCity} />
             ) : null}
 
             {rank && profile ? (
@@ -144,7 +131,7 @@ export default function LeaderboardScreen() {
                 </View>
                 <View style={styles.flex}>
                   <Text style={styles.mineLabel}>{t('board.myRank', { n: rank })}</Text>
-                  <Text style={styles.mineSub}>{formatPoints(profile.total_points)} EcoPuan</Text>
+                  <Text style={styles.mineSub}>{formatPoints(profile.total_points)} EC</Text>
                 </View>
                 <Ionicons name="trophy" size={26} color="#F2B705" />
               </View>
@@ -171,16 +158,16 @@ export default function LeaderboardScreen() {
           const mine = item.id === userId;
           const meta = [item.city, t('board.reports', { n: item.reports_count }), t('board.cleans', { n: item.cleans_count })].filter(Boolean);
           return (
-            <View style={[styles.row, mine && styles.rowMine]} accessible accessibilityLabel={`${index + 1}. ${item.display_name}, ${item.total_points} EcoPuan`}>
+            <View style={[styles.row, mine && styles.rowMine]} accessible accessibilityLabel={`${index + 1}. ${item.display_name}, ${item.total_points} EC`}>
               <View style={[styles.rank, index < 3 && { backgroundColor: MEDALS[index] }]}>
                 <Text style={[styles.rankText, index < 3 && styles.rankTextTop]}>{index + 1}</Text>
               </View>
-              <Avatar name={item.display_name} size={42} uri={item.avatar_url} />
+              <Avatar name={item.display_name} size={42} uri={mine ? (profile?.avatar_url ?? item.avatar_url) : item.avatar_url} />
               <View style={styles.body}>
                 <Text style={styles.name} numberOfLines={1}>
                   {item.display_name}
                 </Text>
-                <Text style={styles.points}>{formatPoints(item.total_points)} Puan</Text>
+                <Text style={styles.points}>{formatPoints(item.total_points)} EC</Text>
                 <Text style={styles.meta} numberOfLines={1}>
                   {meta.join(' · ')}
                 </Text>
@@ -197,7 +184,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: ds.bgMid },
   flex: { flex: 1 },
   list: { flex: 1, backgroundColor: 'transparent' },
-  content: { paddingHorizontal: 16, paddingBottom: 24, gap: 10, width: '100%', maxWidth: 640, alignSelf: 'center' },
+  content: { paddingHorizontal: 16, paddingBottom: 110, gap: 10, width: '100%', maxWidth: 640, alignSelf: 'center' },
   header: { gap: 12, marginBottom: 2 },
   segment: { flexDirection: 'row', backgroundColor: glassBg(0.75), borderRadius: 0, padding: 4, gap: 4 },
   segmentItem: { flex: 1, paddingVertical: 9, borderRadius: 0, alignItems: 'center' },
