@@ -1,446 +1,402 @@
-// My World tab: a full-screen real-time 3D cove that heals as the user's contributions are approved.
-//  * drag = orbit 360°, pinch / mouse wheel = zoom (limits keep the camera above ground and water)
-//  * tap a fish, the seagrass, a pine, the turtle, litter... = glass info card
-//  * level-up = light burst + camera focus + new life scaling up (see WorldScene)
-//  * World Shop ("Dünyanı Geliştir"): World Coins only, items are added to the 3D world
-import { Ionicons } from '@expo/vector-icons';
-import { Canvas } from '@react-three/fiber';
+// Dünyam (My World): a floating island that starts almost empty. Approved real-world contributions
+// raise the level, the island grows and every new level pays EcoPuan; World Coins buy trees,
+// benches and the rest, which the user places wherever they like. The island fills the screen;
+// everything else floats over it. Wide screens add the sidebar and panels of the design.
 import { useFocusEffect, useRouter } from 'expo-router';
-import { type ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Animated,
-  Modal,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  type ViewStyle,
-} from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { useCallback, useEffect, useState } from 'react';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ds, GradientButton, RingProgress, softShadow, SoftBackground, Steps } from '@/earthcare/components/design';
-import { useEcPoints } from '@/earthcare/points-context';
-import { ec } from '@/earthcare/theme';
+import { useWalk, WALK_ENABLED } from '@/earthcare/walk';
 import { useAuth } from '@/providers/auth';
+import { isDark } from '@/ui/mode';
 
-import { CAMERA_HOME, focusOn, rigPosition } from './camera';
-import { CATALOG, type ItemId, type OwnedItems, type SkyTheme } from './items';
-import { focusPoint } from './layout';
-import { LEVEL_AT, LEVELS, type Level, nextLevelInfo, type Thing, thingInfo } from './model';
-import { OrbitController } from './orbit';
-import { useMyWorld } from './use-my-world';
-import { type WorldApi, WorldScene } from './WorldScene';
-import { CoinBadge, WorldShop } from './WorldShop';
+import { freeSpot, readPlaced, spareCount, type Spot, visiblePlaced } from './garden';
+import { ActionButton, CoinPill, LevelCard, type Mission, Missions, num, Panel, RoundButton, Sidebar, Stats, Title, Tray } from './hud';
+import { type Ghost, IslandStage } from './IslandStage';
+import { CATALOG, CATALOG_BY_ID, type ItemGroup, type ItemId, ownedCount } from './items';
+import { playerLevel, stageIndex, STAGES, START_SHARE, type WorldState, worldFromTotal, xpForLevel } from './model';
+import { useReducedMotion } from './motion';
+import { Coins, Journey, LevelUpCard, Sheet } from './sheets';
+import { Sky } from './Sky';
+import { itemKey, useWorldText, type WorldKey } from './strings';
+import { clipped, world as theme } from './theme';
+import { co2Text, useActivity, WALK_GOAL_KM } from './use-activity';
+import { useGarden } from './use-garden';
+import { type LevelUp, useMyWorld } from './use-my-world';
+import { useWorldShop } from './use-world-shop';
 
-const GLASS: ViewStyle = {
-  backgroundColor: 'rgba(255, 255, 255, 0.88)',
-  borderColor: 'rgba(255, 255, 255, 0.95)',
-  borderWidth: 1,
-  ...softShadow,
-  ...(Platform.OS === 'web' ? ({ backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)' } as ViewStyle) : null),
-};
+const ZOOMS = [0.65, 0.82, 1, 1.3, 1.65];
+const SIDEBAR = 188;
+const COLUMN = 272;
+/** room kept free under the island for the tray */
+const TRAY = 150;
 
-/** Extra goals per level (shown with the level requirement; only contributions decide the level). */
-const KG_GOAL: Record<Level, number> = { 1: 2, 2: 5, 3: 15, 4: 30 };
-const CLEANUP_GOAL: Record<Level, number> = { 1: 1, 2: 1, 3: 3, 4: 5 };
-
-const START_POSITION = rigPosition({ ...CAMERA_HOME, target: CAMERA_HOME.target.clone() }).toArray() as [number, number, number];
+type SheetName = 'journey' | 'missions' | 'coins';
 
 /**
  * Developer test hook, never shown in the UI (development builds on web only):
- *   ?level=3          open the world at level 3
- *   ?level=4&from=2   start at level 2 and play the level-up transformation to 4
- *   &items=all        draw every shop item (max copies);  &sky=sunset|morning  try a sky
- * Release builds ignore it (`__DEV__` is false), so users always see their real level.
+ *   ?sample=1&level=8&coins=300[&levelup=1][&fill=1]   try the page without an account (fill: four
+ *   of every object in the inventory); what was placed before stays owned after a reload; nothing
+ *   is sent
  */
-function devLevels(): { level: Level; from: Level | null; items: OwnedItems | null; sky: SkyTheme | null } | null {
+function devSample(): { world: WorldState; levelUp: LevelUp | null } | null {
   if (!__DEV__ || Platform.OS !== 'web' || typeof window === 'undefined') return null;
   const q = new URLSearchParams(window.location.search);
-  const lv = Number(q.get('level'));
-  const from = Number(q.get('from'));
-  if (!(lv >= 1 && lv <= 4)) return null;
-  const sky = q.get('sky');
+  if (q.get('sample') !== '1') return null;
+  const level = Math.max(1, Number(q.get('level')) || 1);
+  let kept: ReturnType<typeof readPlaced> = [];
+  try {
+    kept = readPlaced(JSON.parse(localStorage.getItem('ec.garden.sample') ?? 'null'));
+  } catch {
+    // nothing stored yet
+  }
+  const spareEach = q.get('fill') === '1' ? 4 : 0;
   return {
-    level: lv as Level,
-    from: from >= 1 && from <= 4 ? (from as Level) : null,
-    items: q.get('items') === 'all' ? Object.fromEntries(CATALOG.map((c) => [c.id, c.max])) : null,
-    sky: sky === 'sunset' || sky === 'morning' ? sky : null,
+    world: worldFromTotal(0, {
+      item_xp: xpForLevel(level),
+      world_coins: Number(q.get('coins') ?? 100) || 0,
+      level_reward_points: 30,
+      items: Object.fromEntries(CATALOG.map((c) => [c.id, Math.max(spareEach, kept.filter((p) => p.id === c.id).length)])),
+    }),
+    levelUp: q.get('levelup') === '1' ? { level, points: 40 } : null,
   };
 }
 
-type Celebration = { level: Level; at: number };
+const newKey = () => `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 export function MyWorldScreen() {
-  const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { world, isDemo, levelUp, dismissLevelUp, reload } = useMyWorld();
+  const insets = useSafeAreaInsets();
   const { userId, profile } = useAuth();
-  const { summary } = useEcPoints();
-  const [goalsOpen, setGoalsOpen] = useState(false);
-  const [dev] = useState(devLevels);
-  const [devLevel, setDevLevel] = useState<Level | null>(dev ? (dev.from ?? dev.level) : null);
-  const [devCelebration, setDevCelebration] = useState<Celebration | null>(null);
+  const mine = useMyWorld();
+  const walk = useWalk();
+  const reduced = useReducedMotion();
+
+  const [dev] = useState(devSample);
+  const [sample, setSample] = useState(dev);
   const [focused, setFocused] = useState(true);
-  const [info, setInfo] = useState<Thing | null>(null);
-  const [help, setHelp] = useState(false);
-  const [shopOpen, setShopOpen] = useState(false);
-  const [skyOverride, setSkyOverride] = useState<SkyTheme | null>(null);
-  const [touched, setTouched] = useState(false);
+  const [visit, setVisit] = useState(0);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [hudHeight, setHudHeight] = useState(112);
+  const [group, setGroup] = useState<ItemGroup>('nature');
+  const [ghost, setGhost] = useState<Ghost | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [zoom, setZoom] = useState(2);
+  const [sheet, setSheet] = useState<SheetName | null>(null);
+  const [notice, setNotice] = useState<{ text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  // dev hook: play the transformation from `from` to `level` once the scene is up
-  useEffect(() => {
-    if (!dev?.from || dev.from === dev.level) return;
-    const timer = setTimeout(() => {
-      if (dev.level > (dev.from ?? 0)) setDevCelebration({ level: dev.level, at: Date.now() });
-      setDevLevel(dev.level);
-    }, 2500);
-    return () => clearTimeout(timer);
-  }, [dev]);
+  const activity = useActivity(userId, visit);
+  const { shop, buy } = useWorldShop(userId, visit);
+  const garden = useGarden(sample ? 'sample' : (userId ?? 'guest'));
 
-  const level: Level = devLevel ?? world.current_level;
-  const total = devLevel ? LEVEL_AT[devLevel] : world.approved_contributions;
-  const next = nextLevelInfo(total);
-
-  // the newest celebration wins (server level-up or a dev preview)
-  const celebration: Celebration | null =
-    devCelebration && (!levelUp || devCelebration.at > levelUp.at) ? devCelebration : levelUp;
-
+  const reload = mine.reload;
   useFocusEffect(
     useCallback(() => {
       setFocused(true);
+      setVisit((v) => v + 1);
+      void reload();
       return () => setFocused(false);
-    }, []),
+    }, [reload]),
   );
 
-  // ---- camera + gestures (imperative, outside React state) -------------------------------
-  const [orbit] = useState(() => new OrbitController());
-  const apiRef = useRef<WorldApi | null>(null);
-  const container = useRef<ComponentRef<typeof View>>(null);
-
   useEffect(() => {
-    orbit.setTapHandler((nx, ny) => {
-      setInfo(apiRef.current?.pick(nx, ny) ?? null);
-      setTouched(true);
-    });
-    orbit.setNode(container.current);
-    const detach = Platform.OS === 'web' ? orbit.attachWeb(container.current as unknown as HTMLElement | null) : () => {};
-    return () => {
-      orbit.setTapHandler(null);
-      detach();
-    };
-  }, [orbit]);
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 4200);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  const say = (text: string) => setNotice({ text });
+  const w = useWorldText();
 
-  const thing = info ? thingInfo(info, level) : null;
+  // ---- what is on screen ---------------------------------------------------------------------
+  const state = sample?.world ?? mine.world;
+  const rank = playerLevel(state.item_xp);
+  const stage = STAGES[stageIndex(rank.level)];
+  const prices = shop.prices;
+  const placed = visiblePlaced(garden.placed, state.items);
+  const spare = (id: ItemId) => spareCount(placed, state.items, id);
+  const chosen = placed.find((p) => p.key === selected) ?? null;
+  const celebration = sample ? sample.levelUp : mine.levelUp;
 
-  const sky: SkyTheme = skyOverride ?? dev?.sky ?? world.sky_theme;
-  const items: OwnedItems = dev?.items ?? world.items;
+  // ---- placing -------------------------------------------------------------------------------
+  const cancel = () => {
+    setGhost(null);
+    setSelected(null);
+    setNotice(null);
+  };
 
-  const onBought = (id: ItemId, quantity: number, view: boolean) => {
-    void reload();
-    if (view) {
-      setShopOpen(false);
-      focusOn(orbit.rig, focusPoint(id, quantity));
+  const pick = (id: ItemId) => {
+    setSelected(null);
+    setNotice(null);
+    setGhost((g) => (g && !g.key && g.id === id ? null : { id, ...freeSpot(placed) }));
+  };
+
+  const stand = (id: ItemId, spot: Spot, bought = false) => {
+    // newest first: it is always among the objects that are drawn
+    garden.change((list) => [{ key: newKey(), id, u: spot.u, v: spot.v }, ...list]);
+    setGhost(null);
+    say(bought ? w('placedXp', { item: w(itemKey(id)), xp: CATALOG_BY_ID[id].xp }) : w('placed', { item: w(itemKey(id)) }));
+  };
+
+  const move = (key: string, spot: Spot) => garden.change((list) => list.map((p) => (p.key === key ? { ...p, u: spot.u, v: spot.v } : p)));
+
+  const place = async () => {
+    if (!ghost || busy) return;
+    const { id, key, u, v } = ghost;
+    if (key) {
+      move(key, { u, v });
+      return cancel();
+    }
+    if (spare(id) > 0) return stand(id, { u, v });
+    const item = CATALOG_BY_ID[id];
+    if (!sample) {
+      if (!userId) return router.push('/auth/sign-in');
+      if (shop.status === 'outdated') return say(w('shopOff'));
+      if (shop.status !== 'ready') return say(shop.status === 'loading' ? w('oneMoment') : w('shopDown'));
+    }
+    if (ownedCount(state.items, id) >= item.max) return say(w('maxOwned'));
+    if (state.world_coins < prices[id]) return say(w('needCoins', { n: prices[id] - state.world_coins, r: shop.earn.report }));
+    if (sample) {
+      const next = {
+        ...sample.world,
+        world_coins: sample.world.world_coins - prices[id],
+        item_xp: sample.world.item_xp + item.xp,
+        items: { ...sample.world.items, [id]: ownedCount(sample.world.items, id) + 1 },
+      };
+      const level = playerLevel(next.item_xp).level;
+      setSample({ world: next, levelUp: level > rank.level ? { level, points: (level - rank.level) * next.level_reward_points } : sample.levelUp });
+      return stand(id, { u, v }, true);
+    }
+    setBusy(true);
+    try {
+      const error = await buy(id);
+      if (error) return say(error);
+      await reload();
+      stand(id, { u, v }, true);
+    } finally {
+      setBusy(false);
     }
   };
 
-  return (
-    <View style={styles.root}>
-      <SoftBackground />
-      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-        <Text style={styles.title} accessibilityRole="header">
-          My World
-        </Text>
-        <Text style={styles.subtitle}>Kendi ekosistemini geliştir!</Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`World Coins: ${isDemo ? 0 : world.world_coins}. Mağazayı aç`}
-          onPress={() => setShopOpen(true)}
-          style={[styles.coinPill, { top: insets.top + 14 }]}>
-          <CoinBadge amount={isDemo ? '—' : world.world_coins} size="sm" />
-        </Pressable>
-      </View>
+  // ---- navigation and panels -----------------------------------------------------------------
+  const open = (name: SheetName) => {
+    cancel();
+    setSheet(name);
+  };
+  const leave = (href: Parameters<typeof router.push>[0]) => {
+    setSheet(null);
+    router.push(href);
+  };
 
-      {/* the floating island */}
-      <View style={styles.flex}>
-        <View ref={container} style={styles.flex} onLayout={() => orbit.measure()} {...orbit.panHandlers}>
-          <Canvas
-            style={styles.canvas}
-            dpr={[1, 2]}
-            flat
-            frameloop={focused && !shopOpen ? 'always' : 'never'}
-            gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
-            camera={{ fov: 50, near: 0.5, far: 2500, position: START_POSITION }}>
-            <WorldScene level={level} theme={sky} items={items} rig={orbit.rig} apiRef={apiRef} levelUpAt={celebration?.at ?? 0} />
-          </Canvas>
-        </View>
-        <View pointerEvents="box-none" style={styles.overlay}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Kamerayı sıfırla" onPress={() => orbit.reset()} style={[styles.round, GLASS, styles.resetBtn]}>
-            <Ionicons name="scan-outline" size={20} color={ds.ink} />
-          </Pressable>
-          <View pointerEvents="box-none" style={styles.overlayBottom}>
-            {thing ? (
-              <View style={[styles.infoCard, GLASS]}>
-                <View style={styles.infoHead}>
-                  <Text style={styles.infoTitle}>{thing.title}</Text>
-                  <Pressable accessibilityRole="button" accessibilityLabel="Kapat" onPress={() => setInfo(null)} hitSlop={10}>
-                    <Ionicons name="close" size={20} color={ds.ink} />
-                  </Pressable>
-                </View>
-                <Text style={styles.infoLabel}>Ekosistemdeki rolü</Text>
-                <Text style={styles.infoText}>{thing.role}</Text>
-                <Text style={styles.infoLabel}>Durumu</Text>
-                <Text style={styles.infoText}>{thing.status}</Text>
-              </View>
-            ) : !touched ? (
-              <View style={[styles.hint, GLASS]}>
-                <Ionicons name="hand-left-outline" size={16} color={ds.ink} />
-                <Text style={styles.hintText}>Döndür, yakınlaş, bir canlıya dokun</Text>
-              </View>
-            ) : null}
-          </View>
-        </View>
-      </View>
+  const walkedKm = Math.max(walk.server?.distance_m ?? 0, walk.steps * 0.75) / 1000;
+  const missions: Mission[] = [
+    { key: 'clean', icon: 'leaf', label: w('mClean'), done: activity.cleanupsToday, goal: 3, progress: `${Math.min(3, activity.cleanupsToday)}/3`, onPress: () => leave('/(tabs)/map') },
+    { key: 'photo', icon: 'camera', label: w('mPhoto'), done: activity.photosToday, goal: 1, progress: `${Math.min(1, activity.photosToday)}/1`, onPress: () => leave('/(tabs)/map') },
+    ...(WALK_ENABLED
+      ? [{ key: 'walk', icon: 'walk' as const, label: w('mWalk', { km: WALK_GOAL_KM }), done: walkedKm, goal: WALK_GOAL_KM, progress: `${Math.min(WALK_GOAL_KM, walkedKm).toFixed(1)}/${WALK_GOAL_KM} km`, onPress: () => leave('/(tabs)/ecopuan/mobility') }]
+      : []),
+  ];
+  const stats = [
+    { icon: 'cloud-outline' as const, value: co2Text(Math.max(activity.mobilityM, walkedKm * 1000)), label: w('co2') },
+    { icon: 'sparkles-outline' as const, value: num(profile?.cleans_count ?? 0), label: w('statCleanups') },
+    { icon: 'leaf-outline' as const, value: num(placed.filter((p) => p.id === 'pine_grove').length), label: w('statTrees') },
+  ];
 
-      {celebration ? (
-        <LevelUpOverlay
-          key={celebration.at}
-          level={celebration.level}
-          top={insets.top + 90}
-          onDone={() => {
-            setDevCelebration(null);
-            dismissLevelUp();
-          }}
-        />
-      ) : null}
+  // ---- layout --------------------------------------------------------------------------------
+  const wide = size.w >= 1000 && size.w / Math.max(1, size.h) > 1.15;
+  const stageWidth = wide ? size.w - SIDEBAR - COLUMN : size.w;
+  const top = wide ? 84 : hudHeight;
+  const room = Math.max(160, size.h - top - TRAY);
+  const frame = Math.max(180, Math.min(stageWidth * (wide ? 0.82 : 1), room * 1.7, 820));
+  // width of a level-1 island: the world grows from here, the objects keep their size
+  const base = frame * START_SHARE;
 
-      {/* level card (reference: "Seviye 2 · Temiz Kıyılar" + ring + steps) */}
-      <View style={styles.panel}>
-        <View style={styles.levelHead} accessible accessibilityLabel={`Seviye ${level}: ${LEVELS[level].name}`}>
-          <View style={styles.flex}>
-            <Text style={styles.levelNum}>Seviye {level}</Text>
-            <Text style={styles.levelTitle} numberOfLines={1}>
-              {LEVELS[level].name}
-            </Text>
-          </View>
-          <RingProgress progress={next ? next.progress : 1} size={64} stroke={7} />
-        </View>
-        <Steps count={4} current={level === 4 && !next ? 5 : level} />
-        {isDemo && !devLevel ? (
-          <Pressable accessibilityRole="button" onPress={() => router.push('/auth/sign-in')} hitSlop={6}>
-            <Text style={styles.progressText}>Giriş yap, onaylanan katkılarınla dünyanı canlandır ›</Text>
-          </Pressable>
-        ) : (
-          <Pressable accessibilityRole="button" accessibilityState={{ expanded: goalsOpen }} onPress={() => setGoalsOpen((v) => !v)} style={styles.goalsToggle}>
-            <Text style={styles.progressText} numberOfLines={1}>
-              {next ? `Seviye ${next.next} için ${next.remaining} onaylı katkı kaldı` : 'Ekosistemin tamamen sağlıklı!'}
-            </Text>
-            <Text style={styles.goalsToggleText}>Hedefler</Text>
-            <Ionicons name={goalsOpen ? 'chevron-up' : 'chevron-down'} size={16} color={ds.gradTo} />
-          </Pressable>
-        )}
-        {goalsOpen && !isDemo ? (
-          <View style={styles.goals}>
-            <Text style={styles.goalsTitle}>Seviye {level} Hedefleri</Text>
-            <Goal label={next ? `${next.to} çevresel katkı bildir` : `${LEVEL_AT[4]}+ çevresel katkı`} value={total} target={next ? next.to : LEVEL_AT[4]} />
-            <Goal label={`${KG_GOAL[level]} kg atık topla`} value={summary?.waste_kg ?? 0} target={KG_GOAL[level]} unit="kg" />
-            <Goal label={`${CLEANUP_GOAL[level]} temizlik etkinliğine katıl`} value={profile?.cleans_count ?? 0} target={CLEANUP_GOAL[level]} />
-          </View>
-        ) : null}
-        <View style={styles.bottomRow}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Nasıl çalışır?" onPress={() => setHelp(true)} style={styles.helpBtn}>
-            <Ionicons name="help" size={22} color={ds.ink} />
-          </Pressable>
-          <GradientButton label="Dünyanı Geliştir" icon="storefront-outline" onPress={() => setShopOpen(true)} style={styles.flex} height={52} />
-        </View>
-      </View>
+  const hint = ghost ? w('hintGhost') : placed.length === 0 ? (userId || sample ? w('hintEmpty') : w('hintSignIn')) : null;
+  const message = notice?.text ?? (chosen ? null : hint);
+  const needsCoins = ghost && !ghost.key && spare(ghost.id) === 0;
 
-      <WorldShop
-        visible={shopOpen}
-        userId={userId}
-        onClose={() => setShopOpen(false)}
-        onBought={onBought}
-        onSkyChanged={(theme) => {
-          setSkyOverride(theme);
-          void reload();
-        }}
-      />
-
-      <Modal visible={help} transparent animationType="fade" onRequestClose={() => setHelp(false)}>
-        <Pressable style={styles.backdrop} onPress={() => setHelp(false)}>
-          <Pressable style={styles.sheet} onPress={() => {}}>
-            <Text style={styles.sheetTitle}>My World nasıl gelişir?</Text>
-            <Text style={styles.sheetText}>
-              Bildirdiğin ya da temizlediğin her atık yapay zekâ veya yetkililer tarafından onaylandığında koyun biraz daha
-              canlanır.
-            </Text>
-            {([1, 2, 3, 4] as Level[]).map((lv) => (
-              <View key={lv} style={[styles.levelRow, lv === level && styles.levelRowOn]}>
-                <Text style={styles.levelRowTitle}>
-                  Seviye {lv} — {LEVELS[lv].name}
-                </Text>
-                <Text style={styles.levelRowSub}>
-                  {lv === 4 ? `${LEVEL_AT[4]}+ onaylı katkı` : `${LEVEL_AT[lv]}–${LEVEL_AT[(lv + 1) as Level] - 1} onaylı katkı`} · {LEVELS[lv].description}
-                </Text>
-              </View>
-            ))}
-            <Text style={styles.sheetSub}>İki ayrı puan</Text>
-            <Text style={styles.sheetText}>
-              <Text style={styles.bold}>EcoPuan</Text> gerçek dünya puanındır; gerçek hayattaki ödüllerde kullanılır. <Text style={styles.bold}>World Coins</Text> yalnızca My World mağazasında geçer. İkisi de onaylanan katkılarla kazanılır ama birbirine dönüşmez: mağazada alışveriş yapmak EcoPuan&apos;ını hiç değiştirmez. Koyunun temizlenmesi de yalnızca gerçek katkılarına bağlıdır, satın alınamaz.
-            </Text>
-            <Text style={styles.sheetHint}>Parmağınla sürükleyerek koyun etrafında dön, iki parmakla yakınlaş, bir canlıya dokunarak onu tanı.</Text>
-            <Pressable accessibilityRole="button" onPress={() => setHelp(false)} style={styles.sheetBtn}>
-              <Text style={styles.sheetBtnText}>Tamam</Text>
-            </Pressable>
-          </Pressable>
-        </Pressable>
-      </Modal>
-    </View>
-  );
-}
-
-function Goal({ label, value, target, unit }: { label: string; value: number; target: number; unit?: string }) {
-  const done = value >= target;
-  const shown = unit ? `${Math.min(value, target).toLocaleString('tr-TR', { maximumFractionDigits: 1 })}/${target}` : `${Math.min(value, target)}/${target}`;
-  return (
-    <View style={styles.goal} accessible accessibilityLabel={`${label}: ${shown}${done ? ', tamamlandı' : ''}`}>
-      <View style={[styles.goalBox, done && styles.goalBoxDone]}>{done ? <Ionicons name="checkmark" size={14} color="#fff" /> : null}</View>
-      <Text style={[styles.goalLabel, done && styles.goalLabelDone]} numberOfLines={1}>
-        {label}
-      </Text>
-      <Text style={styles.goalValue}>{shown}</Text>
-    </View>
-  );
-}
-
-/** White light burst + "new level" banner; animates on mount, then reports done. */
-function LevelUpOverlay({ level, top, onDone }: { level: Level; top: number; onDone: () => void }) {
-  const [flash] = useState(() => new Animated.Value(0.9));
-  const [banner] = useState(() => new Animated.Value(0));
-  const native = Platform.OS !== 'web';
-  useEffect(() => {
-    Animated.timing(flash, { toValue: 0, duration: 1400, useNativeDriver: native }).start();
-    Animated.sequence([
-      Animated.spring(banner, { toValue: 1, useNativeDriver: native, friction: 6 }),
-      Animated.delay(3800),
-      Animated.timing(banner, { toValue: 0, duration: 400, useNativeDriver: native }),
-    ]).start(({ finished }) => {
-      if (finished) onDone();
-    });
-    // runs once per celebration (the parent re-keys this component)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  return (
-    <>
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#FFFBEA', opacity: flash }]} />
-      <Animated.View
-        pointerEvents="box-none"
-        style={[
-          styles.levelUp,
-          { top, opacity: banner, transform: [{ scale: banner.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] },
-        ]}>
-        <Pressable onPress={onDone} style={[styles.levelUpCard, GLASS]}>
-          <Text style={styles.levelUpKicker}>Yeni seviye!</Text>
-          <Text style={styles.levelUpTitle}>
-            Seviye {level} — {LEVELS[level].name}
+  const actions = (
+    <View style={styles.actions} pointerEvents="box-none">
+      {message ? (
+        <Panel style={styles.message}>
+          <Text style={styles.messageText} accessibilityLiveRegion="polite">
+            {message}
           </Text>
-          <Text style={styles.levelUpText}>{LEVELS[level].description}</Text>
-        </Pressable>
-      </Animated.View>
+        </Panel>
+      ) : null}
+      {ghost ? (
+        <View style={styles.buttons}>
+          <ActionButton label={w('cancel')} icon="close" onPress={cancel} />
+          <ActionButton label={ghost.key ? w('done') : busy ? w('buying') : w('place')} icon={ghost.key ? 'checkmark' : 'add'} coins={needsCoins ? prices[ghost.id] : undefined} primary disabled={busy} onPress={() => void place()} />
+        </View>
+      ) : chosen ? (
+        <View style={styles.buttons}>
+          <ActionButton
+            label={w('move')}
+            icon="move"
+            primary
+            onPress={() => {
+              setGhost({ id: chosen.id, key: chosen.key, u: chosen.u, v: chosen.v });
+              setSelected(null);
+            }}
+          />
+          <ActionButton
+            label={w('putAway')}
+            icon="archive-outline"
+            onPress={() => {
+              garden.change((list) => list.filter((p) => p.key !== chosen.key));
+              cancel();
+              say(w('backInInventory', { item: w(itemKey(chosen.id)) }));
+            }}
+          />
+          <ActionButton label={w('close')} icon="close" onPress={cancel} />
+        </View>
+      ) : null}
+    </View>
+  );
+
+  const zoomButtons = (
+    <>
+      <RoundButton icon="add" label={w('zoomIn')} onPress={() => setZoom((z) => Math.min(ZOOMS.length - 1, z + 1))} />
+      <RoundButton icon="remove" label={w('zoomOut')} onPress={() => setZoom((z) => Math.max(0, z - 1))} />
     </>
   );
+
+  const tray = (
+    <Tray
+      group={group}
+      onGroup={setGroup}
+      picked={ghost && !ghost.key ? ghost.id : null}
+      prices={prices}
+      spare={spare}
+      onPick={pick}
+      actions={actions}
+    />
+  );
+
+  return (
+    <View style={styles.root} onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+      {focused ? <StatusBar style={isDark ? 'light' : 'dark'} /> : null}
+      {size.w === 0 ? null : (
+        <>
+          <Sky width={size.w} height={size.h} moving={focused && !reduced} />
+          {/* on wide screens the island is centred between the sidebar and the right column */}
+          <View style={[styles.stage, wide && { left: SIDEBAR }]}>
+            <IslandStage
+              width={stageWidth}
+              height={size.h}
+              centreY={top + room * 0.5}
+              base={base}
+              zoom={ZOOMS[zoom]}
+              level={rank.level}
+              placed={placed}
+              ghost={ghost}
+              selected={selected}
+              moving={focused && !reduced && !sheet}
+              onGhost={(spot) => setGhost((g) => g && { ...g, ...spot })}
+              onSelect={(key) => {
+                setNotice(null);
+                setSelected(key);
+              }}
+              onMove={move}
+            />
+          </View>
+
+          {wide ? (
+            <>
+              <View style={styles.side}>
+                <Sidebar
+                  links={[
+                    { label: w('home'), icon: 'home-outline', onPress: () => router.push('/(tabs)/ecopuan') },
+                    { label: w('map'), icon: 'location-outline', onPress: () => router.push('/(tabs)/map') },
+                    { label: w('title'), icon: 'earth', active: true, onPress: cancel },
+                    { label: w('coins'), icon: 'bag-outline', onPress: () => open('coins') },
+                    { label: w('leaderboard'), icon: 'stats-chart-outline', onPress: () => router.push('/(tabs)/leaderboard') },
+                    { label: w('settings'), icon: 'settings-outline', onPress: () => router.push('/(tabs)/profile') },
+                  ]}
+                />
+              </View>
+              <View style={styles.wideTitle} pointerEvents="none">
+                <Title subtitle={w(stage.key as WorldKey)} />
+              </View>
+              <View style={styles.column} pointerEvents="box-none">
+                <View style={styles.coinRow}>
+                  <CoinPill coins={state.world_coins} onPress={() => open('coins')} />
+                </View>
+                <LevelCard rank={rank} reward={state.level_reward_points} onPress={() => open('journey')} />
+                <Panel style={styles.card}>
+                  <Missions missions={missions} />
+                </Panel>
+                <Panel style={styles.card}>
+                  <Stats stats={stats} />
+                </Panel>
+              </View>
+              <View style={styles.wideButtons}>
+                <RoundButton icon="map-outline" label={w('journey')} onPress={() => open('journey')} />
+                {zoomButtons}
+              </View>
+              <View style={[styles.bottom, { left: SIDEBAR + 12, right: COLUMN }]} pointerEvents="box-none">
+                {tray}
+              </View>
+            </>
+          ) : (
+            <>
+              <View style={[styles.hud, { paddingTop: insets.top + 8 }]} pointerEvents="box-none" onLayout={(e) => setHudHeight(e.nativeEvent.layout.height)}>
+                <View style={styles.row} pointerEvents="box-none">
+                  <Title subtitle={w(stage.key as WorldKey)} />
+                  <CoinPill coins={state.world_coins} onPress={() => open('coins')} />
+                </View>
+                <LevelCard rank={rank} reward={state.level_reward_points} onPress={() => open('journey')} style={styles.levelNarrow} />
+              </View>
+              <View style={[styles.buttonsColumn, { top: hudHeight + 8 }]}>
+                <RoundButton icon="map-outline" label={w('journey')} onPress={() => open('journey')} />
+                <RoundButton icon="flag-outline" label={w('missionsA11y')} onPress={() => open('missions')} />
+                {zoomButtons}
+              </View>
+              <View style={[styles.bottom, styles.bottomNarrow]} pointerEvents="box-none">
+                {tray}
+              </View>
+            </>
+          )}
+        </>
+      )}
+
+      <Sheet visible={sheet === 'journey'} title={w('journey')} onClose={() => setSheet(null)}>
+        <Journey rank={rank} reward={state.level_reward_points} />
+      </Sheet>
+      <Sheet visible={sheet === 'missions'} title={w('today')} onClose={() => setSheet(null)}>
+        <Missions missions={missions} />
+        <Stats stats={stats} />
+      </Sheet>
+      <Sheet visible={sheet === 'coins'} title={w('coins')} onClose={() => setSheet(null)}>
+        <Coins coins={state.world_coins} earn={shop.earn} history={sample ? [] : shop.history} />
+      </Sheet>
+      {celebration && focused ? (
+        <LevelUpCard level={celebration.level} points={celebration.points} onClose={() => (sample ? setSample({ ...sample, levelUp: null }) : mine.dismissLevelUp())} />
+      ) : null}
+    </View>
+  );
 }
 
-
 const styles = StyleSheet.create({
-  header: { alignItems: 'center', paddingHorizontal: 16, paddingBottom: 4 },
-  title: { fontSize: 28, fontWeight: '900', color: ds.ink },
-  subtitle: { fontSize: 15, color: ds.sub, marginTop: 2, fontWeight: '600' },
-  canvas: { flex: 1, backgroundColor: 'transparent' },
-  overlay: { ...StyleSheet.absoluteFill },
-  resetBtn: { position: 'absolute', right: 14, top: 6 },
-  overlayBottom: { position: 'absolute', left: 14, right: 14, bottom: 10, alignItems: 'center' },
-  panel: {
-    backgroundColor: '#fff',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingHorizontal: 18,
-    paddingTop: 16,
-    paddingBottom: 14,
-    gap: 12,
-    borderWidth: 1,
-    borderColor: ds.cardBorder,
-    ...softShadow,
-  },
-  helpBtn: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F1F7F4', borderWidth: 1, borderColor: ds.cardBorder },
-  root: { flex: 1, backgroundColor: ds.bgMid },
-  flex: { flex: 1 },
-  top: { position: 'absolute', left: 0, right: 0, top: 0, flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingHorizontal: 12 },
-  levelCard: { borderRadius: 24, padding: 12, gap: 10, maxWidth: 460 },
-  levelHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  kickerRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  kicker: { color: ds.gradTo, fontSize: 12, fontWeight: '800' },
-  levelNum: { color: ds.ink, fontSize: 24, fontWeight: '900' },
-  levelTitle: { color: ds.sub, fontSize: 14, fontWeight: '700' },
-  progressText: { flex: 1, color: ds.sub, fontSize: 12.5, fontWeight: '600' },
-  goalsToggle: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  goalsToggleText: { color: ds.gradTo, fontSize: 12.5, fontWeight: '800' },
-  goals: { borderRadius: 18, padding: 12, gap: 9, backgroundColor: '#F4FAF7' },
-  goalsTitle: { color: ds.ink, fontSize: 15.5, fontWeight: '900' },
-  goal: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  goalBox: { width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: '#BFD3CA', backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
-  goalBoxDone: { backgroundColor: ds.gradFrom, borderColor: ds.gradFrom },
-  goalLabel: { flex: 1, color: ds.ink, fontSize: 13.5, fontWeight: '600' },
-  goalLabelDone: { color: ds.sub },
-  goalValue: { color: ds.ink, fontSize: 13.5, fontWeight: '800' },
-  goalsNote: { color: ds.sub, fontSize: 11.5, lineHeight: 16 },
-  sideButtons: { gap: 10, alignItems: 'flex-end' },
-  alignEnd: { alignSelf: 'flex-end' },
-  coinPill: { position: 'absolute', right: 14 },
-  shopBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    height: 44,
-    paddingHorizontal: 16,
-    borderRadius: 22,
-    backgroundColor: '#ffd34d',
-    borderWidth: 1,
-    borderColor: '#f5b301',
-    shadowColor: '#000',
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 3,
-  },
-  shopText: { color: '#5a3700', fontWeight: '800', fontSize: 14 },
-  sheetSub: { fontSize: 15, fontWeight: '800', color: ec.ink, marginTop: 4 },
-  bold: { fontWeight: '800' },
-  round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  bottom: { position: 'absolute', left: 12, right: 12, bottom: 12, gap: 10 },
-  bottomRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  hint: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 22, paddingHorizontal: 14, height: 40, alignSelf: 'center' },
-  hintText: { color: ds.ink, fontSize: 14, fontWeight: '600' },
-  infoCard: { borderRadius: 20, padding: 14, maxWidth: 460 },
-  infoHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 4 },
-  infoTitle: { color: ds.ink, fontSize: 16, fontWeight: '800', flexShrink: 1 },
-  infoLabel: { color: ds.gradTo, fontSize: 11, fontWeight: '700', marginTop: 8 },
-  infoText: { color: ds.ink, fontSize: 13.5, lineHeight: 19, marginTop: 2 },
-  levelUp: { position: 'absolute', left: 16, right: 16, alignItems: 'center' },
-  levelUpCard: { borderRadius: 22, paddingHorizontal: 18, paddingVertical: 14, alignItems: 'center', maxWidth: 420 },
-  levelUpKicker: { color: ds.gradTo, fontSize: 13, fontWeight: '800' },
-  levelUpTitle: { color: ds.ink, fontSize: 19, fontWeight: '800', textAlign: 'center', marginTop: 2 },
-  levelUpText: { color: ds.sub, fontSize: 13.5, lineHeight: 19, textAlign: 'center', marginTop: 6 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
-  sheet: { backgroundColor: ec.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 10 },
-  sheetTitle: { fontSize: 18, fontWeight: '800', color: ec.ink },
-  sheetText: { fontSize: 14, color: ec.text, lineHeight: 20 },
-  levelRow: { borderRadius: 14, padding: 10, backgroundColor: ec.bg },
-  levelRowOn: { backgroundColor: ec.mint, borderWidth: 1, borderColor: ec.mintBorder },
-  levelRowTitle: { fontWeight: '800', color: ec.ink, fontSize: 14 },
-  levelRowSub: { color: ec.text, fontSize: 12.5, marginTop: 2, lineHeight: 17 },
-  sheetHint: { color: ec.muted, fontSize: 12.5 },
-  sheetBtn: { backgroundColor: ec.green, borderRadius: 14, paddingVertical: 12, alignItems: 'center', marginTop: 4 },
-  sheetBtnText: { color: ec.white, fontWeight: '800', fontSize: 15 },
+  root: { flex: 1, backgroundColor: theme.sky[1], ...clipped },
+  stage: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
+  hud: { position: 'absolute', left: 0, right: 0, top: 0, paddingHorizontal: 12, paddingBottom: 6, gap: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  levelNarrow: { alignSelf: 'stretch', maxWidth: 440 },
+  buttonsColumn: { position: 'absolute', right: 10, gap: 8 },
+  bottom: { position: 'absolute', bottom: 8 },
+  bottomNarrow: { left: 8, right: 8 },
+  actions: { alignItems: 'center', gap: 8 },
+  buttons: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', justifyContent: 'center' },
+  message: { paddingHorizontal: 14, paddingVertical: 7, maxWidth: 420 },
+  messageText: { color: theme.ink, fontSize: 12, fontWeight: '700', textAlign: 'center' },
+  side: { position: 'absolute', left: 0, top: 0, bottom: 0, flexDirection: 'row' },
+  wideTitle: { position: 'absolute', left: SIDEBAR + 20, top: 18 },
+  column: { position: 'absolute', right: 14, top: 14, width: COLUMN - 22, gap: 10 },
+  coinRow: { alignItems: 'flex-end' },
+  card: { padding: 12 },
+  wideButtons: { position: 'absolute', left: SIDEBAR + 16, top: '36%', gap: 8 },
 });
-

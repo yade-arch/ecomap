@@ -7,6 +7,7 @@ import { isLanguage, useI18n } from '@/i18n';
 import { fetchAccess, fetchProfile } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 import type { Access, AppRole, Profile } from '@/lib/types';
+import { unregisterPush } from '@/earthcare/push';
 
 const NO_ACCESS: Access = { roles: [], is_admin: false, is_moderator: false, is_staff: false, is_banned: false };
 
@@ -150,6 +151,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return data.session ? 'signed_in' : 'confirm_email';
       },
       signOut: async () => {
+        await unregisterPush();
         await supabase.auth.signOut();
       },
       refresh: async () => {

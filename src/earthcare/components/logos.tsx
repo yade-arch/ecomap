@@ -1,14 +1,24 @@
-// Logos drawn as SVG (no bitmap assets needed): EARTHCARE leaf and İTK High Voltage.
+// Logos drawn as SVG (no bitmap assets needed): the EARTHCARE mark and İTK High Voltage.
+import { Image } from 'expo-image';
 import { useId } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { ec } from '../theme';
 
-/** The EARTHCARE two-tone leaf. */
+const BRAND_MARK = require('../../../assets/images/brand-mark.png');
+
 /** SVG ids must be unique per page on web (all <svg> elements share one DOM). */
 export function useSvgId(prefix: string): string {
   return prefix + useId().replace(/[^A-Za-z0-9_-]/g, '');
+}
+
+/**
+ * EARTHCARE mark: a small planet whose lower half is water (two waves) and whose upper half is a
+ * network of connected people/places - "the city's care network". Deliberately not a leaf.
+ */
+export function BrandMark({ size = 32 }: { size?: number }) {
+  return <Image source={BRAND_MARK} style={{ width: size, height: size, borderRadius: size * 0.22 }} contentFit="cover" accessibilityIgnoresInvertColors />;
 }
 
 export function LeafMark({ size = 32, light = false }: { size?: number; light?: boolean }) {

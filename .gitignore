@@ -59,3 +59,7 @@ EcoMap-APK-QR.png
 
 # stray nested Expo starter copy (not part of the app)
 /ecomap/
+
+# downloaded build outputs
+build-out/
+*.aab

@@ -8,61 +8,12 @@ import { StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-na
 
 import { useAuth } from '@/providers/auth';
 
-import { markRedemptionUsed } from '../api';
-import { ecErrorText } from '../strings';
-import { cardShadow, ec, ecRadius, formatPoints } from '../theme';
+import { cardShadow, ec, formatPoints } from '../theme';
 import { useAdminCitizens, useAuditFeed } from '../use-admin-live';
 import { AuditList, CitizenRow, Forbidden, Loading, PointsEditor } from './admin';
-import { EcNotice, LiveBadge, PrimaryButton } from './ui';
+import { EcNotice, LiveBadge } from './ui';
 
 const WIDE = 900;
-
-function CodeCheck() {
-  const [code, setCode] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<{ tone: 'success' | 'danger' | 'info'; text: string } | null>(null);
-  const run = async () => {
-    setBusy(true);
-    setNotice(null);
-    try {
-      const r = await markRedemptionUsed(code);
-      setNotice(
-        r.status === 'used'
-          ? { tone: 'success', text: 'Kod geçerli, ödül kullanıldı olarak işaretlendi.' }
-          : { tone: 'danger', text: r.status === 'expired' ? 'Kodun süresi dolmuş.' : 'Bu kod daha önce kullanılmış.' },
-      );
-      setCode('');
-    } catch (e) {
-      setNotice({ tone: 'danger', text: ecErrorText(e) });
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <View style={styles.panel}>
-      <Text style={styles.panelTitle}>Ödül Kodu Doğrula</Text>
-      <View style={styles.codeRow}>
-        <TextInput
-          value={code}
-          onChangeText={(v) => setCode(v.toUpperCase().slice(0, 12))}
-          placeholder="EC-XXXX-XXXX"
-          placeholderTextColor="#9AA79E"
-          autoCapitalize="characters"
-          style={[styles.codeInput, { flex: 1 }]}
-          accessibilityLabel="Ödül kodu"
-        />
-        <PrimaryButton
-          label="Doğrula"
-          onPress={() => void run()}
-          loading={busy}
-          disabled={!/^EC-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)}
-          style={{ minHeight: 46 }}
-        />
-      </View>
-      {notice ? <EcNotice tone={notice.tone} text={notice.text} /> : null}
-    </View>
-  );
-}
 
 export function PointsAdminPanel() {
   const router = useRouter();
@@ -158,13 +109,11 @@ export function PointsAdminPanel() {
               {feed.error ? <EcNotice tone="danger" text={feed.error} /> : null}
               <AuditList entries={feed.entries} names={feed.names} showTarget={!selected} />
             </View>
-            <CodeCheck />
           </View>
         </View>
       ) : (
         <>
           {list}
-          <CodeCheck />
           <View style={styles.panel}>
             <Text style={styles.panelTitle}>Son İşlemler (Audit Log)</Text>
             {feed.error ? <EcNotice tone="danger" text={feed.error} /> : null}
@@ -184,7 +133,7 @@ const styles = StyleSheet.create({
   title: { fontWeight: '700', color: ec.ink, fontSize: 20 },
   muted: { fontWeight: '400', color: ec.muted, fontSize: 12.5 },
   kpis: { flexDirection: 'row', gap: 10 },
-  kpi: { flex: 1, backgroundColor: ec.card, borderRadius: ecRadius.md, padding: 12, borderWidth: 1, borderColor: ec.line, ...cardShadow },
+  kpi: { flex: 1, backgroundColor: ec.card, borderRadius: 0, padding: 12, borderWidth: 1, borderColor: ec.line, ...cardShadow },
   kpiValue: { fontWeight: '700', color: ec.header, fontSize: 20 },
   kpiLabel: { fontWeight: '400', color: ec.muted, fontSize: 11.5 },
   split: { flexDirection: 'row', gap: 16, alignItems: 'flex-start' },
@@ -195,7 +144,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     backgroundColor: ec.card,
-    borderRadius: ecRadius.md,
+    borderRadius: 0,
     paddingHorizontal: 12,
     borderWidth: 1,
     borderColor: ec.mintBorder,
@@ -204,7 +153,7 @@ const styles = StyleSheet.create({
   codeInput: {
     borderWidth: 1,
     borderColor: ec.mintBorder,
-    borderRadius: ecRadius.md,
+    borderRadius: 0,
     paddingHorizontal: 12,
     paddingVertical: 11,
     fontWeight: '600',
@@ -213,7 +162,7 @@ const styles = StyleSheet.create({
     backgroundColor: ec.white,
     letterSpacing: 1,
   },
-  panel: { gap: 10, backgroundColor: ec.card, borderRadius: ecRadius.lg, padding: 14, borderWidth: 1, borderColor: ec.line, ...cardShadow },
+  panel: { gap: 10, backgroundColor: ec.card, borderRadius: 0, padding: 14, borderWidth: 1, borderColor: ec.line, ...cardShadow },
   panelTitle: { fontWeight: '700', color: ec.ink, fontSize: 15 },
   codeRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
 });

@@ -7,14 +7,15 @@ import { useCallback, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { formatDateTime, useI18n } from '@/i18n';
-import { fetchCleanupQueue, fetchReportQueue, moderateCleanup, moderateReport, reanalyzePending } from '@/lib/api';
+import { type ContentFlag, fetchCleanupQueue, fetchContentFlags, fetchReportQueue, moderateCleanup, moderateReport, reanalyzePending, resolveContentFlag } from '@/lib/api';
 import { errorKey } from '@/lib/errors';
 import { formatDistance } from '@/lib/geo';
 import { publicPhotoUrl } from '@/lib/supabase';
 import type { CleanupSubmission, Report } from '@/lib/types';
 import { useAuth } from '@/providers/auth';
+import { ExtraPhotos } from '@/ui/extra-photos';
 import { Button, EmptyView, LoadingView, Notice, SectionTitle, SeverityBadge, StatusBadge } from '@/ui/components';
-import { colors, font, radius, spacing } from '@/ui/theme';
+import { colors, font, spacing } from '@/ui/theme';
 
 export default function ModerationScreen() {
   const { t, language } = useI18n();
@@ -23,6 +24,7 @@ export default function ModerationScreen() {
 
   const [cleanups, setCleanups] = useState<CleanupSubmission[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
+  const [flags, setFlags] = useState<ContentFlag[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -35,9 +37,10 @@ export default function ModerationScreen() {
       return;
     }
     try {
-      const [c, r] = await Promise.all([fetchCleanupQueue(), fetchReportQueue()]);
+      const [c, r, f] = await Promise.all([fetchCleanupQueue(), fetchReportQueue(), fetchContentFlags().catch(() => [] as ContentFlag[])]);
       setCleanups(c);
       setReports(r);
+      setFlags(f);
     } catch (error) {
       setNotice({ tone: 'danger', text: t(errorKey(error)) });
     } finally {
@@ -153,6 +156,7 @@ export default function ModerationScreen() {
       {reports.map((item) => (
         <View key={item.id} style={styles.card}>
           <Image source={{ uri: publicPhotoUrl('report-photos', item.photo_path) }} style={styles.photoWide} contentFit="cover" />
+          <ExtraPhotos reportId={item.id} />
           <View style={styles.badges}>
             <SeverityBadge severity={item.severity} t={t} />
             <StatusBadge status={item.report_status} t={t} />
@@ -191,6 +195,47 @@ export default function ModerationScreen() {
         </View>
       ))}
 
+      <SectionTitle>{`${t('mod.flags')} (${flags.length})`}</SectionTitle>
+      {flags.length === 0 ? <Text style={styles.muted}>{t('mod.empty')}</Text> : null}
+      {flags.map((item) => (
+        <View key={item.id} style={styles.card}>
+          <Text style={styles.body}>
+            {item.target_type === 'chat_message' ? t('mod.flagMessage') : item.target_type === 'report' ? t('mod.flagReport') : t('mod.flagUser')}
+          </Text>
+          {item.body ? <Text style={styles.muted}>{`"${item.body}"`}</Text> : null}
+          <Text style={styles.muted}>{formatDateTime(item.created_at, language)}</Text>
+          <View style={styles.actions}>
+            {item.target_type === 'report' ? (
+              <Button
+                label={t('mod.openReport')}
+                icon="open-outline"
+                variant="secondary"
+                style={styles.action}
+                onPress={() => router.push({ pathname: '/report/[id]', params: { id: item.target_id } })}
+              />
+            ) : (
+              <Button
+                label={t('mod.hide')}
+                icon="eye-off-outline"
+                variant="danger"
+                style={styles.action}
+                loading={busyId === item.id}
+                disabled={busyId !== null}
+                onPress={() => void act(item.id, () => resolveContentFlag(item.id, true))}
+              />
+            )}
+            <Button
+              label={t('mod.dismiss')}
+              icon="close"
+              variant="secondary"
+              style={styles.action}
+              disabled={busyId !== null}
+              onPress={() => void act(item.id, () => resolveContentFlag(item.id, false))}
+            />
+          </View>
+        </View>
+      ))}
+
       <Button
         label={t('mod.recheck')}
         icon="refresh"
@@ -209,7 +254,7 @@ const styles = StyleSheet.create({
   card: {
     padding: spacing.md,
     gap: spacing.sm,
-    borderRadius: radius.lg,
+    borderRadius: 0,
     backgroundColor: colors.background,
     borderWidth: 1,
     borderColor: colors.border,
@@ -217,8 +262,8 @@ const styles = StyleSheet.create({
   photos: { flexDirection: 'row', gap: spacing.sm },
   photoBox: { flex: 1, gap: spacing.xs },
   photoLabel: { fontSize: font.small, fontWeight: '700', color: colors.textMuted },
-  photo: { width: '100%', aspectRatio: 1, borderRadius: radius.md, backgroundColor: colors.surface },
-  photoWide: { width: '100%', aspectRatio: 16 / 9, borderRadius: radius.md, backgroundColor: colors.surface },
+  photo: { width: '100%', aspectRatio: 1, borderRadius: 0, backgroundColor: colors.surface },
+  photoWide: { width: '100%', aspectRatio: 16 / 9, borderRadius: 0, backgroundColor: colors.surface },
   badges: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
   body: { fontSize: font.body, color: colors.text, fontWeight: '600' },
   muted: { fontSize: font.small, color: colors.textMuted },

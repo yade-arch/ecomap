@@ -4,12 +4,13 @@
 //
 // Actions (POST JSON { action, ... } with the signed-in user's token):
 //   submit_report     { photo_path, latitude, longitude, address?, city?, country?, description?, user_severity? }
+//   check_photo       { photo_path }   AI check right after the photo is taken (main and extra photos)
 //   submit_cleanup    { report_id, photo_path, latitude, longitude }
 //   reanalyze_pending {}   (moderators) re-checks reports that were saved while the AI was unavailable
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
-import type { ImageInput, VisionProvider } from "./ai.ts";
+import type { ImageInput, ReportAnalysis, VisionProvider } from "./ai.ts";
 import { getProvider } from "./gemini.ts";
 
 const CORS = {
@@ -23,7 +24,7 @@ const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const UUID_RE = new RegExp(`^${UUID}$`);
 // Statuses after which the uploaded file is of no further use and is removed again.
 const DISCARD_REPORT_UPLOAD = new Set([
-  "not_pollution", "unclear", "duplicate", "rate_limited", "banned", "observer_role_required",
+  "not_pollution", "unclear", "rate_limited", "banned", "observer_role_required",
   "invalid_location", "invalid_photo", "profile_missing", "photo_already_used",
 ]);
 const DISCARD_CLEANUP_UPLOAD = new Set([
@@ -118,6 +119,30 @@ async function reanalyzePending(admin: SupabaseClient, ai: VisionProvider, limit
   return { checked: rows?.length ?? 0, updated, needs_review: needsReview };
 }
 
+/** The AI's verdict on one freshly taken photo. Nothing is published; submit_report still decides. */
+async function checkPhoto(admin: SupabaseClient, ai: VisionProvider | null, userId: string, body: Record<string, unknown>) {
+  if (!photoPathOk(body.photo_path, userId)) return json({ status: "invalid_photo" });
+  const photoPath = body.photo_path;
+  if (!ai) return json({ status: "unavailable" });
+
+  const start = await admin.rpc("start_photo_check", { p_user: userId, p_path: photoPath });
+  if (start.error) throw new Error(start.error.message);
+  let analysis = start.data?.status === "done" ? start.data.analysis : null;
+  if (!analysis) {
+    if (start.data?.status !== "ok") return json(start.data);
+    const image = await loadImage(admin, "report-photos", photoPath);
+    if (!image) return json({ status: "photo_missing" });
+    analysis = await safely("photo check", () => ai.analyzeReport(image));
+  }
+
+  const { data: verdict, error } = await admin.rpc("finish_photo_check", {
+    p_user: userId, p_path: photoPath, p_analysis: analysis,
+  });
+  if (error) throw new Error(error.message);
+  // accept | review | not_pollution | unclear | unavailable
+  return json({ status: verdict });
+}
+
 async function submitReport(admin: SupabaseClient, ai: VisionProvider | null, userId: string, body: Record<string, unknown>) {
   const latitude = num(body.latitude);
   const longitude = num(body.longitude);
@@ -129,19 +154,29 @@ async function submitReport(admin: SupabaseClient, ai: VisionProvider | null, us
   }
 
   // 1. Cheap checks first, so an AI request is not wasted on duplicates or banned users.
-  const pre = await admin.rpc("report_precheck", { p_user: userId, p_latitude: latitude, p_longitude: longitude });
+  // "Report anyway" after the duplicate warning. The flag is only sent to the database when set.
+  const force = body.force === true ? { p_force: true } : {};
+  const pre = await admin.rpc("report_precheck", { p_user: userId, p_latitude: latitude, p_longitude: longitude, ...force });
   if (pre.error) throw new Error(pre.error.message);
   if (pre.data?.status !== "ok") {
-    await discard(admin, "report-photos", photoPath);
+    // A duplicate keeps its photo: the reporter may still send it with "report anyway".
+    if (pre.data?.status !== "duplicate") await discard(admin, "report-photos", photoPath);
     return json(pre.data);
   }
 
   // 2. The photo must really exist in the reporter's folder.
+  const started = Date.now();
   const image = await loadImage(admin, "report-photos", photoPath);
   if (!image) return json({ status: "photo_missing" });
 
-  // 3. Ask the AI. null = unavailable (no key, quota used up, outage).
-  const analysis = ai ? await safely("report analysis", () => ai.analyzeReport(image)) : null;
+  const loaded = Date.now();
+  // 3. Ask the AI, unless this photo was already checked when it was taken.
+  // null = unavailable (no key, quota used up, outage).
+  const checked = await admin.from("photo_checks").select("analysis").eq("path", photoPath).eq("user_id", userId).maybeSingle();
+  const analysis = (checked.data?.analysis as ReportAnalysis | null | undefined) ??
+    (ai ? await safely("report analysis", () => ai.analyzeReport(image)) : null);
+
+  console.log(`[timing] photo ${Math.round(image.bytes.length / 1024)} KB: load ${loaded - started} ms, ai ${Date.now() - loaded} ms`);
 
   // 4. The database decides: publish, send to review, refuse, or ask the user for a severity.
   const { data, error } = await admin.rpc("submit_report", {
@@ -157,6 +192,7 @@ async function submitReport(admin: SupabaseClient, ai: VisionProvider | null, us
     p_description: text(body.description, 500),
     p_user_severity: text(body.user_severity, 10),
     p_ai: analysis,
+    ...force,
   });
   if (error) throw new Error(error.message);
   if (DISCARD_REPORT_UPLOAD.has(data?.status)) await discard(admin, "report-photos", photoPath);
@@ -246,6 +282,8 @@ Deno.serve(async (req: Request) => {
     const ai = getProvider();
 
     switch (body.action) {
+      case "check_photo":
+        return await checkPhoto(admin, ai, userId, body);
       case "submit_report":
         return await submitReport(admin, ai, userId, body);
       case "submit_cleanup":

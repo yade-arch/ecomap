@@ -12,7 +12,7 @@ import { pickPhoto, uploadPhoto } from '@/lib/photo';
 import type { Department, Report, ReportEvent, StaffMember } from '@/lib/types';
 import { useAuth } from '@/providers/auth';
 import { Badge, Button, Chip, Field, Notice, SectionTitle } from '@/ui/components';
-import { colors, font, radius, spacing } from '@/ui/theme';
+import { colors, font, spacing } from '@/ui/theme';
 
 import { CaptureProof } from './CaptureProof';
 
@@ -329,7 +329,7 @@ const styles = StyleSheet.create({
   card: {
     padding: spacing.md,
     gap: spacing.sm,
-    borderRadius: radius.lg,
+    borderRadius: 0,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,

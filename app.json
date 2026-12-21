@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "EcoMap",
+    "name": "EarthCare",
     "slug": "ecomap",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -15,7 +15,7 @@
       "en": "./locales/en.json"
     },
     "ios": {
-      "bundleIdentifier": "com.ecomap.app",
+      "bundleIdentifier": "com.earthcare.app",
       "supportsTablet": false,
       "config": {
         "usesNonExemptEncryption": false
@@ -27,7 +27,7 @@
       }
     },
     "android": {
-      "package": "com.ecomap.app",
+      "package": "com.earthcare.app",
       "adaptiveIcon": {
         "backgroundColor": "#059669",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -39,19 +39,27 @@
       "permissions": [
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION",
-        "android.permission.CAMERA",
-        "android.permission.ACTIVITY_RECOGNITION"
+        "android.permission.CAMERA"
       ],
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
+        "android.permission.ACTIVITY_RECOGNITION",
         "android.permission.ACCESS_BACKGROUND_LOCATION",
         "android.permission.READ_MEDIA_VIDEO",
         "android.permission.READ_MEDIA_AUDIO",
         "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.READ_MEDIA_IMAGES",
-        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"
-      ]
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.USE_EXACT_ALARM",
+        "android.permission.USE_FULL_SCREEN_INTENT",
+        "android.permission.FOREGROUND_SERVICE_LOCATION",
+        "android.permission.ACCESS_MEDIA_LOCATION",
+        "com.google.android.gms.permission.AD_ID"
+      ],
+      "versionCode": 13
     },
     "web": {
       "output": "single",
@@ -73,20 +81,20 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "EcoMap, kirlilik bildirimlerini haritada doğru yere koymak ve yakınınızdaki bildirimleri göstermek için konumunuzu kullanır.",
+          "locationWhenInUsePermission": "EarthCare, kirlilik bildirimlerini haritada doğru yere koymak ve yakınınızdaki bildirimleri göstermek için konumunuzu kullanır.",
           "isIosBackgroundLocationEnabled": false,
           "isAndroidBackgroundLocationEnabled": false,
-          "locationAlwaysAndWhenInUsePermission": "EcoMap konumunuzu yalnızca uygulama açıkken, kirlilik bildirimlerini haritada doğru yere koymak için kullanır; arka planda konum takibi yapmaz.",
-          "locationAlwaysPermission": "EcoMap konumunuzu yalnızca uygulama açıkken, kirlilik bildirimlerini haritada doğru yere koymak için kullanır; arka planda konum takibi yapmaz.",
+          "locationAlwaysAndWhenInUsePermission": "EarthCare konumunuzu yalnızca uygulama açıkken, kirlilik bildirimlerini haritada doğru yere koymak için kullanır; arka planda konum takibi yapmaz.",
+          "locationAlwaysPermission": "EarthCare konumunuzu yalnızca uygulama açıkken, kirlilik bildirimlerini haritada doğru yere koymak için kullanır; arka planda konum takibi yapmaz.",
           "locationFullAccuracyPermission": "Kirlilik bildiriminin haritada tam doğru noktaya konabilmesi için hassas konum gerekir.",
-          "motionUsagePermission": "EcoMap, Eko-Ulaşım bölümünde yürüdüğünüz adımları sayıp EcoPuan kazandırmak için hareket sensörünü kullanır."
+          "motionUsagePermission": "EarthCare, Eko-Ulaşım bölümünde yürüdüğünüz adımları sayıp EcoPuan kazandırmak için hareket sensörünü kullanır."
         }
       ],
       [
         "expo-image-picker",
         {
-          "cameraPermission": "EcoMap, kirlilik ve temizlenen alanların fotoğrafını çekmek için kamerayı kullanır.",
-          "photosPermission": "EcoMap galerinize erişmez; tüm fotoğraflar sahteciliği önlemek için yalnızca uygulama içindeki kamerayla çekilir.",
+          "cameraPermission": "EarthCare, kirlilik ve temizlenen alanların fotoğrafını çekmek için kamerayı kullanır.",
+          "photosPermission": "EarthCare galerinize erişmez; tüm fotoğraflar sahteciliği önlemek için yalnızca uygulama içindeki kamerayla çekilir.",
           "microphonePermission": false
         }
       ],
@@ -95,17 +103,28 @@
       [
         "expo-sensors",
         {
-          "motionPermission": "EcoMap, Eko-Ulaşım bölümünde yürüdüğünüz adımları sayıp EcoPuan kazandırmak için hareket sensörünü kullanır."
+          "motionPermission": "EarthCare, Eko-Ulaşım bölümünde yürüdüğünüz adımları sayıp EcoPuan kazandırmak için hareket sensörünü kullanır."
         }
       ],
       [
         "expo-notifications",
         {
           "icon": "./assets/images/android-icon-monochrome.png",
-          "color": "#059669"
+          "color": "#059669",
+          "defaultChannel": "alerts"
         }
       ],
-      "expo-image"
+      "expo-image",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "targetSdkVersion": 36,
+            "compileSdkVersion": 37,
+            "enableMinifyInReleaseBuilds": false
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
@@ -118,9 +137,9 @@
         }
       },
       "eas": {
-        "projectId": "691eb0f9-a838-40f4-8875-f3cc53c30d87"
+        "projectId": "8bcf49b5-df7c-4e96-b99a-ccd0435ae3a9"
       }
     },
-    "owner": "high_voltage"
+    "owner": "highvoltage"
   }
 }

@@ -1,14 +1,16 @@
 // Eko-Ulaşım walking tracker: one small store for the whole app.
 //  * iOS: today's total comes from the phone's motion history (Pedometer.getStepCountAsync since midnight).
-//  * Android: Expo's pedometer cannot read history, so steps are counted while the app is open and
-//    saved per day on the device.
+//  * Android: off (see WALK_ENABLED).
 // The step count is sent to the server (sync_walk_steps), which decides the EcoPuan and the daily cap.
 import { Pedometer } from 'expo-sensors';
 import { useEffect, useSyncExternalStore } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth';
+
+// Step counting is off on Android: Google Play only allows health features from organisation accounts.
+export const WALK_ENABLED = Platform.OS !== 'android';
 
 export interface WalkServerState {
   steps: number;
@@ -33,7 +35,7 @@ interface WalkState {
 }
 
 let state: WalkState = {
-  permission: Platform.OS === 'web' ? 'unavailable' : 'checking',
+  permission: Platform.OS === 'web' || !WALK_ENABLED ? 'unavailable' : 'checking',
   steps: 0,
   server: null,
   syncing: false,
@@ -43,25 +45,6 @@ const listeners = new Set<() => void>();
 function set(patch: Partial<WalkState>) {
   state = { ...state, ...patch };
   listeners.forEach((l) => l());
-}
-
-const todayKey = () => {
-  const d = new Date();
-  return `eco.steps.${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-};
-function readStored(): number {
-  try {
-    return Number(localStorage.getItem(todayKey()) ?? 0) || 0;
-  } catch {
-    return 0;
-  }
-}
-function writeStored(n: number) {
-  try {
-    localStorage.setItem(todayKey(), String(n));
-  } catch {
-    // storage unavailable: the count simply restarts next launch
-  }
 }
 
 let subscription: { remove: () => void } | null = null;
@@ -76,36 +59,31 @@ async function readTodayIos(): Promise<number> {
 
 async function startCounting() {
   if (subscription) return;
-  if (Platform.OS === 'ios') {
-    try {
-      set({ steps: await readTodayIos() });
-    } catch {
-      // keep the last value
-    }
-    // Live updates: re-read the total, which already contains the new steps.
-    subscription = Pedometer.watchStepCount(() => {
-      void readTodayIos().then((steps) => set({ steps })).catch(() => {});
-    });
-  } else {
-    let base = readStored();
-    let day = todayKey();
-    set({ steps: base });
-    subscription = Pedometer.watchStepCount((result) => {
-      if (todayKey() !== day) {
-        // New day: start again from zero.
-        day = todayKey();
-        base = -result.steps;
-      }
-      const steps = Math.max(0, base + result.steps);
-      writeStored(steps);
-      set({ steps });
-    });
+  try {
+    set({ steps: await readTodayIos() });
+  } catch {
+    // keep the last value
+  }
+  // Live updates: re-read the total, which already contains the new steps.
+  subscription = Pedometer.watchStepCount(() => void refreshSteps());
+}
+
+// Re-reads today's total; a newly completed reward step is sent at once instead of at the next minute tick.
+async function refreshSteps() {
+  try {
+    const steps = await readTodayIos();
+    const per = state.server?.steps_per_reward ?? 3000;
+    const earnedMore = Math.floor(steps / per) > Math.floor(state.steps / per);
+    set({ steps });
+    if (earnedMore) await syncWalk();
+  } catch {
+    // keep the last value
   }
 }
 
 /** Checks availability and permission without prompting; starts counting if already allowed. */
 export async function initWalk() {
-  if (Platform.OS === 'web') return set({ permission: 'unavailable' });
+  if (Platform.OS === 'web' || !WALK_ENABLED) return set({ permission: 'unavailable' });
   try {
     if (!(await Pedometer.isAvailableAsync())) return set({ permission: 'unavailable' });
     const p = await Pedometer.getPermissionsAsync();
@@ -164,11 +142,16 @@ export function useWalk(): WalkState {
 export function WalkTracker() {
   const { userId } = useAuth();
   useEffect(() => {
-    if (!userId) return;
+    if (!userId || !WALK_ENABLED) return;
     void initWalk().then(() => syncWalk(true));
     const id = setInterval(() => void syncWalk(), 60_000);
+    // Steps taken while the app was in the background are read as soon as it is opened again.
+    const app = AppState.addEventListener('change', (next) => {
+      if (next === 'active' && state.permission === 'granted') void refreshSteps().then(() => syncWalk());
+    });
     return () => {
       clearInterval(id);
+      app.remove();
       stopWalk();
     };
   }, [userId]);

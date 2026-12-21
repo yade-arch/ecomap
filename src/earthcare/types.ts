@@ -9,7 +9,8 @@ export type LedgerType =
   | 'reversal'
   | 'municipal_adjustment'
   | 'municipal_set'
-  | 'reward_redeem';
+  | 'reward_redeem'
+  | 'world_level_reward';
 
 export interface LedgerEntry {
   id: string;
@@ -62,6 +63,8 @@ export interface Redemption {
 
 export interface EcSummary {
   total_points: number;
+  /** every EcoPuan earned so far (older servers do not send it) */
+  lifetime_points?: number;
   rank: number | null;
   contributions: number;
   waste_kg: number;

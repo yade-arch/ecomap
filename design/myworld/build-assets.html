@@ -1,0 +1,406 @@
+<!doctype html>
+<!--
+  Turns the four My World mockups (mockup-1..4.webp) into the app art: an empty floating island
+  (rock cut from mockup 4 under a freshly painted lawn), small side islets, soft clouds and the
+  item sprites. Run:  node design/myworld/build-assets.mjs
+-->
+<meta charset="utf-8" />
+<body><pre id="out"></pre>
+<script>
+const load = (n) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('cannot load ' + n)); i.src = `mockup-${n}.webp`; });
+const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const ctxOf = (c) => c.getContext('2d', { willReadFrequently: true });
+const rect = (x, y, w, h) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
+
+function maskOf(w, h, polys, discs = [], grow = 0) {
+  const c = canvas(w, h), g = ctxOf(c);
+  g.fillStyle = g.strokeStyle = '#fff';
+  g.lineJoin = 'round';
+  for (const p of polys) {
+    g.beginPath(); p.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill();
+    if (grow) { g.lineWidth = grow * 2; g.stroke(); }
+  }
+  for (const [x, y, r] of discs) { g.beginPath(); g.arc(x, y, r + grow, 0, 7); g.fill(); }
+  const d = g.getImageData(0, 0, w, h).data, m = new Uint8Array(w * h);
+  for (let i = 0; i < m.length; i++) m[i] = d[i * 4 + 3] > 100 ? 1 : 0;
+  return m;
+}
+
+/** push-pull fill of the masked pixels from their surroundings, then a few smoothing passes */
+function inpaint(img, mask, noise = 1.6) {
+  const { width: w, height: h, data } = img;
+  const levels = [{ w, h, c: new Float32Array(w * h * 3), a: new Float32Array(w * h) }];
+  for (let i = 0; i < w * h; i++) if (!mask[i]) { levels[0].a[i] = 1; for (let k = 0; k < 3; k++) levels[0].c[i * 3 + k] = data[i * 4 + k]; }
+  while (levels.at(-1).w > 1 || levels.at(-1).h > 1) {
+    const f = levels.at(-1), W = Math.ceil(f.w / 2), H = Math.ceil(f.h / 2);
+    const n = { w: W, h: H, c: new Float32Array(W * H * 3), a: new Float32Array(W * H) };
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let s = 0; const acc = [0, 0, 0];
+      for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) {
+        const X = x * 2 + dx, Y = y * 2 + dy;
+        if (X >= f.w || Y >= f.h) continue;
+        const j = Y * f.w + X, a = f.a[j];
+        s += a; for (let k = 0; k < 3; k++) acc[k] += f.c[j * 3 + k] * a;
+      }
+      const i = y * W + x;
+      if (s > 0) { n.a[i] = 1; for (let k = 0; k < 3; k++) n.c[i * 3 + k] = acc[k] / s; }
+    }
+    levels.push(n);
+  }
+  for (let l = levels.length - 2; l >= 0; l--) {
+    const f = levels[l], c = levels[l + 1], holes = [];
+    for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+      const i = y * f.w + x;
+      if (f.a[i]) continue;
+      holes.push(i);
+      const cx = Math.max(0, Math.min(c.w - 1, (x - 0.5) / 2)), cy = Math.max(0, Math.min(c.h - 1, (y - 0.5) / 2));
+      const x0 = Math.floor(cx), y0 = Math.floor(cy), x1 = Math.min(c.w - 1, x0 + 1), y1 = Math.min(c.h - 1, y0 + 1), tx = cx - x0, ty = cy - y0;
+      for (let k = 0; k < 3; k++) {
+        const top = c.c[(y0 * c.w + x0) * 3 + k] * (1 - tx) + c.c[(y0 * c.w + x1) * 3 + k] * tx;
+        const bot = c.c[(y1 * c.w + x0) * 3 + k] * (1 - tx) + c.c[(y1 * c.w + x1) * 3 + k] * tx;
+        f.c[i * 3 + k] = top * (1 - ty) + bot * ty;
+      }
+    }
+    for (let pass = 0; pass < (l === 0 ? 40 : 20); pass++) for (const i of holes) {
+      const x = i % f.w, y = (i / f.w) | 0;
+      const nb = [x > 0 ? i - 1 : i, x < f.w - 1 ? i + 1 : i, y > 0 ? i - f.w : i, y < f.h - 1 ? i + f.w : i];
+      for (let k = 0; k < 3; k++) f.c[i * 3 + k] = (f.c[nb[0] * 3 + k] + f.c[nb[1] * 3 + k] + f.c[nb[2] * 3 + k] + f.c[nb[3] * 3 + k]) / 4;
+    }
+  }
+  const out = new ImageData(new Uint8ClampedArray(data), w, h);
+  let seed = 7;
+  for (let i = 0; i < w * h; i++) if (mask[i]) {
+    seed = (seed * 16807) % 2147483647;
+    const n = ((seed / 2147483647) - 0.5) * noise * 2;
+    for (let k = 0; k < 3; k++) out.data[i * 4 + k] = levels[0].c[i * 3 + k] + n;
+  }
+  return out;
+}
+
+const bbox = (polys, discs = []) => {
+  const xs = [], ys = [];
+  polys.flat().forEach(([x, y]) => { xs.push(x); ys.push(y); });
+  discs.forEach(([x, y, r]) => { xs.push(x - r, x + r); ys.push(y - r, y + r); });
+  return [Math.floor(Math.min(...xs)), Math.floor(Math.min(...ys)), Math.ceil(Math.max(...xs)), Math.ceil(Math.max(...ys))];
+};
+
+/** sprite = pixels inside the shape that differ from the painted-out background behind it */
+function cutout(orig, polys, discs, lo, hi, box, keepOut = () => false) {
+  const w = orig.width, h = orig.height;
+  const mask = maskOf(w, h, polys, discs, 3);
+  const bg = inpaint(orig, mask, 0);
+  const inner = maskOf(w, h, polys, discs, 1);
+  const [x0, y0, x1, y1] = box || bbox(polys, discs);
+  const W = x1 - x0, H = y1 - y0, c = canvas(W, H), g = ctxOf(c), out = g.createImageData(W, H);
+  const alpha = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = (y + y0) * w + (x + x0);
+    if (x + x0 < 0 || y + y0 < 0 || x + x0 >= w || y + y0 >= h || !inner[i] || keepOut(x + x0, y + y0)) continue;
+    const d = Math.hypot(orig.data[i * 4] - bg.data[i * 4], orig.data[i * 4 + 1] - bg.data[i * 4 + 1], orig.data[i * 4 + 2] - bg.data[i * 4 + 2]);
+    const t = Math.max(0, Math.min(1, (d - lo) / (hi - lo)));
+    alpha[y * W + x] = t * t * (3 - 2 * t);
+  }
+  // holes inside the object (same colour as the background) become solid
+  const seen = new Uint8Array(W * H), stack = [];
+  const visit = (i) => { if (!seen[i] && alpha[i] < 0.5) { seen[i] = 1; stack.push(i); } };
+  for (let x = 0; x < W; x++) { visit(x); visit((H - 1) * W + x); }
+  for (let y = 0; y < H; y++) { visit(y * W); visit(y * W + W - 1); }
+  while (stack.length) {
+    const i = stack.pop(), x = i % W, y = (i / W) | 0;
+    if (x > 0) visit(i - 1); if (x < W - 1) visit(i + 1); if (y > 0) visit(i - W); if (y < H - 1) visit(i + W);
+  }
+  // drop stray specks that are not attached to the object
+  const done = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) {
+    if (done[i] || alpha[i] < 0.12) continue;
+    const part = [i]; done[i] = 1;
+    for (let n = 0; n < part.length; n++) { const p = part[n], x = p % W, y = (p / W) | 0; for (const q of [x > 0 ? p - 1 : -1, x < W - 1 ? p + 1 : -1, y > 0 ? p - W : -1, y < H - 1 ? p + W : -1]) if (q >= 0 && !done[q] && alpha[q] >= 0.12) { done[q] = 1; part.push(q); } }
+    if (part.length < 130) for (const p of part) { alpha[p] = 0; seen[p] = 1; }
+  }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const j = y * W + x, i = (y + y0) * w + (x + x0);
+    const a = alpha[j] < 0.5 && !seen[j] ? 1 : alpha[j];
+    for (let k = 0; k < 3; k++) out.data[j * 4 + k] = orig.data[i * 4 + k];
+    out.data[j * 4 + 3] = Math.round(a * 255);
+  }
+  g.putImageData(out, 0, 0);
+  return c.toDataURL('image/png');
+}
+
+const ITEMS = {
+  tree: [4, [286, 779, 80, 84]], flowers: [4, [420, 789, 84, 74]], rock: [4, [560, 786, 86, 75]], bench: [4, [700, 783, 82, 78]], lamp: [4, [842, 785, 56, 77]],
+  pond: [4, [946, 783, 110, 79]], bridge: [4, [1082, 783, 114, 78]], solar: [1, [621, 849, 88, 76]], windmill: [1, [744, 835, 62, 98]],
+};
+
+
+// ---- the empty island ------------------------------------------------------------------------
+// Everything below is in mockup-4 pixels; the island picture is CROP, enlarged by SCALE.
+const CROP = [584, 368, 722, 408], SCALE = 1.8, SEAM = 930, PIVOT = 590, MX = 0.93, MY = 0.95;
+
+/** upper edge of the grass lip kept from the photo, from the seam to the right tip */
+const LIP = [[878, 570], [900, 577], [930, 578], [960, 580], [990, 590], [1015, 598], [1040, 604], [1070, 605], [1085, 606], [1100, 606], [1130, 602], [1150, 596], [1175, 590], [1200, 586], [1220, 580], [1240, 570], [1250, 555], [1262, 546], [1285, 548], [1296, 546]];
+/** outline of the rock under that lip, right tip back to the seam */
+const UNDER = [[1298, 562], [1292, 591], [1272, 612], [1258, 627], [1242, 633], [1230, 655], [1219, 680], [1209, 695], [1192, 707], [1179, 709], [1162, 697], [1152, 705], [1140, 715], [1125, 725], [1115, 737], [1108, 745], [1090, 760], [1072, 765], [1050, 756], [1030, 744], [1000, 740], [975, 730], [950, 722], [925, 708], [900, 694], [878, 672]];
+/** far edge of the lawn, left tip to right tip */
+const BACK = [[592, 546], [596, 524], [616, 498], [652, 470], [704, 442], [772, 418], [850, 400], [940, 391], [1032, 396], [1114, 410], [1186, 433], [1240, 462], [1278, 495], [1293, 522], [1296, 546]];
+
+let seed = 11;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const between = (a, b) => a + rnd() * (b - a);
+const out2 = (x, y) => [(x - CROP[0]) * SCALE, (y - CROP[1]) * SCALE];
+const mirrored = ([x, y]) => [SEAM - (x - SEAM) * MX, PIVOT + (y - PIVOT) * MY];
+
+function smooth(g, pts) {
+  g.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+    g.bezierCurveTo(p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6, p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6, p2[0], p2[1]);
+  }
+}
+const yAt = (line, x) => {
+  if (x <= line[0][0]) return line[0][1];
+  for (let i = 1; i < line.length; i++) if (x <= line[i][0]) { const a = line[i - 1], b = line[i]; return a[1] + ((x - a[0]) / (b[0] - a[0] || 1)) * (b[1] - a[1]); }
+  return line[line.length - 1][1];
+};
+
+/** the rock and lip cut out of mockup 4; the strip hidden behind its bottom bar is rebuilt */
+function cliff(photo) {
+  const w = photo.width, h = photo.height, fixed = new ImageData(new Uint8ClampedArray(photo.data), w, h);
+  for (let y = 708; y < 780; y++) for (let x = 860; x < 1000 + (y - 712) * 1.05 + 8; x++) {
+    const sy = Math.round(707 - (y - 708) * 1.25), sx = Math.round(x + 14 + (y - 708) * 0.35);
+    const shade = 1 - (y - 708) / 190;
+    for (let k = 0; k < 3; k++) fixed.data[(y * w + x) * 4 + k] = photo.data[(sy * w + sx) * 4 + k] * shade;
+  }
+  const c = canvas(w, h); ctxOf(c).putImageData(fixed, 0, 0);
+  const part = canvas(w, h), g = ctxOf(part);
+  g.beginPath(); LIP.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); UNDER.forEach(([x, y]) => g.lineTo(x, y)); g.closePath();
+  g.filter = 'blur(0.7px)'; g.fill(); g.filter = 'none';
+  g.globalCompositeOperation = 'source-in'; g.drawImage(c, 0, 0);
+  const d = g.getImageData(0, 0, w, h);
+  // fade the upper edge of the lip into the painted lawn
+  for (let x = 878; x <= 1297; x++) { const top = yAt(LIP, x); for (let y = Math.floor(top) - 2; y < top + 9; y++) d.data[(y * w + x) * 4 + 3] *= Math.max(0, Math.min(1, (y - top) / 8)); }
+  // fade the seam side so the two halves melt into each other
+  for (let y = 500; y < 780; y++) for (let x = 876; x < 962; x++) d.data[(y * w + x) * 4 + 3] *= Math.max(0, Math.min(1, (x - 884) / 62));
+  g.putImageData(d, 0, 0);
+  return part;
+}
+
+/** one block of the front rock, reused over the seam */
+const PILLAR = [[1058, 605], [1086, 608], [1108, 606], [1140, 601], [1168, 596], [1179, 612], [1166, 640], [1163, 670], [1150, 704], [1140, 716], [1125, 727], [1115, 737], [1108, 746], [1090, 760], [1072, 763], [1062, 752], [1056, 720], [1052, 680], [1048, 640]];
+
+const lipBoth = () => [...LIP.filter(([x]) => x >= SEAM).map(mirrored).reverse(), ...LIP.filter(([x]) => x > SEAM)];
+
+function island(photo) {
+  const W = Math.round(CROP[2] * SCALE), H = Math.round(CROP[3] * SCALE);
+  const c = canvas(W, H), g = ctxOf(c);
+  const part = cliff(photo);
+  const lipLine = lipBoth();
+  const back = BACK.map(([x, y]) => out2(x, y));
+  const front = lipLine.map(([x, y]) => out2(x, y + 13));
+
+  // ---- lawn ----
+  const lawn = canvas(W, H), l = ctxOf(lawn);
+  const shape = () => { l.beginPath(); smooth(l, back); [...front].reverse().forEach(([x, y]) => l.lineTo(x, y)); l.closePath(); };
+  const base = l.createLinearGradient(out2(600, 0)[0], out2(0, 600)[1], out2(1280, 0)[0], out2(0, 400)[1]);
+  base.addColorStop(0, '#516c33'); base.addColorStop(0.45, '#6c8a38'); base.addColorStop(0.78, '#869d3e'); base.addColorStop(1, '#aab14f');
+  shape(); l.fillStyle = base; l.fill();
+  l.save(); shape(); l.clip();
+  const blob = (x, y, rx, ry, rgb, a) => { l.save(); l.translate(x, y); l.scale(rx, ry); const r = l.createRadialGradient(0, 0, 0, 0, 0, 1); r.addColorStop(0, `rgba(${rgb},${a})`); r.addColorStop(1, `rgba(${rgb},0)`); l.fillStyle = r; l.beginPath(); l.arc(0, 0, 1, 0, 7); l.fill(); l.restore(); };
+  for (let i = 0; i < 190; i++) { const light = rnd() < 0.5; blob(rnd() * W, between(0, H * 0.62), between(24, 90), between(9, 30), light ? '150,170,66' : '46,72,36', light ? 0.26 : 0.24); }
+  blob(out2(1120, 0)[0], out2(0, 462)[1], 420, 150, '226,206,104', 0.42);
+  blob(out2(860, 0)[0], out2(0, 500)[1], 300, 100, '190,196,92', 0.22);
+  // a faint trodden path from the front edge toward the middle
+  for (let i = 0; i < 46; i++) { const t = i / 45, x = out2(1058 - 92 * Math.sin(t * 2.5) + 30 * t, 0)[0] + between(-9, 9), y = out2(0, 600 - 128 * t)[1] + between(-4, 4); blob(x, y, between(24, 42) * (1 - t * 0.55), between(9, 15) * (1 - t * 0.55), '204,172,120', 0.3); }
+  // grain of the photo lawn: only its fine detail, stamped over the painted colour
+  const whole = canvas(photo.width, photo.height); ctxOf(whole).putImageData(photo, 0, 0);
+  const grain = [[1005, 566, 46, 24], [1126, 478, 40, 26], [430, 497, 44, 18]].map(([x, y, pw, ph]) => {
+    const sheet = canvas(pw, ph), s = ctxOf(sheet);
+    s.drawImage(whole, x, y, pw, ph, 0, 0, pw, ph);
+    const soft = canvas(pw, ph), q = ctxOf(soft); q.filter = 'blur(5px)'; q.drawImage(sheet, -6, -6, pw + 12, ph + 12);
+    const a = s.getImageData(0, 0, pw, ph), b = q.getImageData(0, 0, pw, ph);
+    for (let j = 0; j < pw * ph; j++) {
+      const u = ((j % pw) + 0.5) / pw - 0.5, v = (((j / pw) | 0) + 0.5) / ph - 0.5, f = Math.max(0, 1 - Math.hypot(u, v) * 2);
+      for (let k = 0; k < 3; k++) a.data[j * 4 + k] = 128 + Math.max(-46, Math.min(46, a.data[j * 4 + k] - b.data[j * 4 + k]));
+      a.data[j * 4 + 3] = Math.round(Math.min(1, f * 1.9) * 255);
+    }
+    s.putImageData(a, 0, 0); return sheet;
+  });
+  l.globalCompositeOperation = 'overlay'; l.globalAlpha = 0.75;
+  for (let i = 0; i < 1500; i++) { const s = grain[(rnd() * grain.length) | 0], y = between(0, H * 0.64), k = SCALE * (0.55 + (y / H) * 0.75); l.drawImage(s, rnd() * W - 30, y - 15, s.width * k, s.height * k); }
+  l.globalCompositeOperation = 'source-over'; l.globalAlpha = 1;
+  // blades of grass, bigger toward the viewer
+  l.lineCap = 'round';
+  for (let i = 0; i < 3600; i++) {
+    const x = rnd() * W, y = between(0, H * 0.64), k = 0.45 + (y / H) * 1.3;
+    l.strokeStyle = rnd() < 0.5 ? 'rgba(188,206,92,0.46)' : 'rgba(56,84,36,0.4)'; l.lineWidth = 1.1 * k;
+    l.beginPath(); l.moveTo(x, y); l.quadraticCurveTo(x + between(-2, 2) * k, y - 4 * k, x + between(-4, 4) * k, y - between(4, 8) * k); l.stroke();
+  }
+  // a few pebbles and tiny flowers
+  const spot = () => { for (;;) { const x = between(620, 1270), y = between(405, 590); if (y > yAt(BACK, x) + 12 && y < yAt(lipLine, x) - 4) return out2(x, y); } };
+  for (let i = 0; i < 22; i++) {
+    const [x, y] = spot(), r = between(3.5, 8);
+    l.fillStyle = 'rgba(30,44,24,0.35)'; l.beginPath(); l.ellipse(x - 2, y + r * 0.45, r * 1.15, r * 0.45, 0, 0, 7); l.fill();
+    const s = l.createLinearGradient(x + r, y - r, x - r, y + r); s.addColorStop(0, '#d8c0ae'); s.addColorStop(1, '#645a72');
+    l.fillStyle = s; l.beginPath(); l.ellipse(x, y, r, r * 0.66, between(-0.4, 0.4), 0, 7); l.fill();
+  }
+  for (let i = 0; i < 34; i++) {
+    const [x, y] = spot(), color = ['#f4eef2', '#e9a6c4', '#bda4ea', '#f6d98a'][(rnd() * 4) | 0];
+    for (let n = 0; n < 5; n++) { const fx = x + between(-13, 13), fy = y + between(-5, 5); l.fillStyle = 'rgba(52,84,36,0.9)'; l.beginPath(); l.ellipse(fx, fy + 2.5, 3.4, 1.8, 0, 0, 7); l.fill(); l.fillStyle = color; l.beginPath(); l.arc(fx, fy, between(1.4, 2.7), 0, 7); l.fill(); }
+  }
+  l.restore();
+  // warm rim light along the far edge
+  l.save(); shape(); l.clip(); l.lineWidth = 9; l.filter = 'blur(3px)';
+  const rim = l.createLinearGradient(0, 0, W, 0); rim.addColorStop(0, 'rgba(160,176,120,0.35)'); rim.addColorStop(1, 'rgba(255,226,130,0.85)');
+  l.strokeStyle = rim; l.beginPath(); smooth(l, back); l.stroke(); l.restore();
+  g.drawImage(lawn, 0, 0);
+
+  // ---- tufts standing against the sky on the far edge ----
+  const tuft = (x, y, size, light) => {
+    for (let n = 0; n < 7; n++) {
+      const bx = x + between(-size, size), hgt = between(size * 0.5, size * 1.25), lean = between(-size, size) * 0.55;
+      g.fillStyle = `hsl(${between(72, 84)} ${between(36, 46)}% ${light + between(-7, 7)}%)`;
+      g.beginPath(); g.moveTo(bx - size * 0.34, y + 3); g.quadraticCurveTo(bx + lean * 0.3, y - hgt * 0.7, bx + lean, y - hgt); g.quadraticCurveTo(bx + lean * 0.5, y - hgt * 0.4, bx + size * 0.34, y + 3); g.fill();
+    }
+  };
+  for (let x = 600; x < 1292; x += 3.4) { const [X, Y] = out2(x + between(-1.5, 1.5), yAt(BACK, x) + between(1, 5)); tuft(X, Y, between(3.5, 7.5), 24 + ((x - 600) / 690) * 20); }
+
+  // ---- rock: the left half is the photo mirrored into the shade, the right half the photo itself ----
+  const put = (flip) => {
+    const layer = canvas(W, H), q = ctxOf(layer);
+    q.imageSmoothingQuality = 'high';
+    q.setTransform(SCALE, 0, 0, SCALE, -CROP[0] * SCALE, -CROP[1] * SCALE);
+    if (flip) { q.translate(SEAM, PIVOT); q.scale(-MX, MY); q.translate(-SEAM, -PIVOT); }
+    q.drawImage(part, 0, 0);
+    if (flip) { q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'source-atop'; const shade = q.createLinearGradient(0, 0, W / 2, 0); shade.addColorStop(0, 'rgba(44,40,96,0.34)'); shade.addColorStop(1, 'rgba(44,40,96,0.10)'); q.fillStyle = shade; q.fillRect(0, 0, W, H); }
+    g.drawImage(layer, 0, 0);
+  };
+  put(true); put(false);
+  // a front rock pillar over the seam, so the island tapers to one low point in the middle
+  {
+    const layer = canvas(W, H), q = ctxOf(layer);
+    q.imageSmoothingQuality = 'high';
+    q.setTransform(SCALE, 0, 0, SCALE, -CROP[0] * SCALE, -CROP[1] * SCALE);
+    q.translate(SEAM, 578); q.scale(1.22, 1.17); q.translate(-1112, -602);
+    q.filter = 'blur(1.1px)'; q.beginPath(); PILLAR.forEach(([x, y], i) => (i ? q.lineTo(x, y) : q.moveTo(x, y))); q.closePath(); q.fill(); q.filter = 'none';
+    q.globalCompositeOperation = 'source-in'; q.drawImage(part, 0, 0);
+    q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'source-atop'; q.fillStyle = 'rgba(52,46,100,0.12)'; q.fillRect(0, 0, W, H);
+    g.globalCompositeOperation = 'source-atop'; g.shadowColor = 'rgba(24,20,56,0.6)'; g.shadowBlur = 20; g.drawImage(layer, 0, 0); g.shadowBlur = 0; g.shadowColor = 'transparent'; g.globalCompositeOperation = 'source-over';
+    g.drawImage(layer, 0, 0);
+  }
+  sharpen(c, 0.45);
+  return c;
+}
+
+function sharpen(c, amount) {
+  const g = ctxOf(c), w = c.width, h = c.height, a = g.getImageData(0, 0, w, h), soft = canvas(w, h), s = ctxOf(soft);
+  s.filter = 'blur(1.4px)'; s.drawImage(c, 0, 0);
+  const b = s.getImageData(0, 0, w, h);
+  for (let i = 0; i < w * h; i++) if (a.data[i * 4 + 3] > 250) for (let k = 0; k < 3; k++) a.data[i * 4 + k] += (a.data[i * 4 + k] - b.data[i * 4 + k]) * amount;
+  g.putImageData(a, 0, 0);
+}
+
+/** the same picture under a blue evening light, for the dark appearance */
+function evening(c) {
+  const n = canvas(c.width, c.height), g = ctxOf(n);
+  g.drawImage(c, 0, 0);
+  g.globalCompositeOperation = 'multiply'; g.fillStyle = '#8d93d4'; g.fillRect(0, 0, n.width, n.height);
+  g.globalCompositeOperation = 'destination-in'; g.drawImage(c, 0, 0);
+  return n;
+}
+
+// ---- small floating rock beside the island (mockup 4) ----
+const ISLET = [[1555, 549], [1560, 544], [1571, 542], [1572, 536], [1575, 538], [1579, 541], [1592, 540], [1591, 534], [1595, 530], [1600, 531], [1602, 536], [1599, 541], [1607, 542], [1611, 541], [1614, 544], [1626, 548], [1630, 553], [1629, 558], [1626, 565], [1624, 572], [1620, 580], [1614, 585], [1609, 585], [1606, 590], [1602, 599], [1596, 602], [1590, 607], [1585, 607], [1580, 604], [1574, 596], [1570, 586], [1567, 581], [1563, 580], [1559, 574], [1556, 565]];
+
+/** an object traced by hand: sharper than telling it apart from its background by colour */
+function traced(photo, poly, k, pad = 2) {
+  const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]);
+  const x0 = Math.floor(Math.min(...xs)) - pad, y0 = Math.floor(Math.min(...ys)) - pad, w = Math.ceil(Math.max(...xs)) - x0 + pad, h = Math.ceil(Math.max(...ys)) - y0 + pad;
+  const whole = canvas(photo.width, photo.height); ctxOf(whole).putImageData(photo, 0, 0);
+  const c = canvas(Math.round(w * k), Math.round(h * k)), g = ctxOf(c);
+  g.imageSmoothingQuality = 'high'; g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
+  g.filter = 'blur(0.8px)'; g.beginPath(); poly.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); g.filter = 'none';
+  g.globalCompositeOperation = 'source-in'; g.drawImage(whole, 0, 0);
+  if (k > 1) sharpen(c, 0.45);
+  return c;
+}
+
+const ROCK = [[564, 846], [564, 837], [567, 830], [571, 827], [578, 826], [578, 822], [584, 813], [590, 810], [600, 805], [606, 803], [620, 807], [630, 814], [633, 821], [634, 828], [640, 831], [642, 836], [640, 839], [643, 844], [639, 849], [628, 851], [625, 854], [620, 854], [615, 850], [610, 854], [607, 856], [595, 856], [585, 856], [577, 852], [570, 849]];
+const LAMP = [[868, 791], [871, 790], [873, 794], [881, 801], [880, 803], [879, 804], [877, 813], [875, 818], [871, 821], [873, 823], [872, 826], [872, 846], [873, 848], [874, 855], [876, 858], [875, 860], [870, 862], [864, 860], [863, 857], [866, 854], [867, 847], [868, 845], [868, 826], [867, 823], [867, 819], [862, 816], [860, 804], [859, 802], [860, 800], [867, 794]];
+
+/** the lamp keeps a warm halo of its own, painted behind the traced shape */
+function lamp(photo) {
+  const shape = traced(photo, LAMP, 1, 16), c = canvas(shape.width, shape.height), g = ctxOf(c);
+  const cx = c.width / 2, cy = 16 + 19, r = 25;
+  const halo = g.createRadialGradient(cx, cy, 3, cx, cy, r);
+  halo.addColorStop(0, 'rgba(255,214,120,0.75)'); halo.addColorStop(0.5, 'rgba(255,196,96,0.24)'); halo.addColorStop(1, 'rgba(255,190,90,0)');
+  g.fillStyle = halo; g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(shape, 0, 0);
+  return c;
+}
+
+// ---- soft clouds, painted ----
+function cloud(w, h, puffs, s) {
+  seed = s;
+  const base = h * 0.72;
+  const balls = [];
+  for (let i = 0; i < puffs; i++) {
+    const t = (i + 0.5) / puffs, arch = Math.sin(Math.PI * t);
+    const r = h * (0.1 + 0.24 * arch * arch) * between(0.75, 1.2);
+    balls.push([w * 0.17 + w * 0.66 * t + between(-14, 14), base - r * between(0.55, 0.85), r]);
+  }
+  const shape = canvas(w, h), m = ctxOf(shape);
+  m.fillStyle = '#eee9fa';
+  for (const [x, y, r] of balls) { m.beginPath(); m.arc(x, y, r, 0, 7); m.fill(); }
+  m.beginPath(); m.ellipse(w / 2, base - h * 0.08, w * 0.4, h * 0.13, 0, 0, 7); m.fill();
+  m.globalCompositeOperation = 'source-atop';
+  const under = m.createLinearGradient(0, h * 0.3, 0, h * 0.86); under.addColorStop(0, 'rgba(190,184,232,0)'); under.addColorStop(1, 'rgba(170,166,222,0.95)'); m.fillStyle = under; m.fillRect(0, 0, w, h);
+  m.filter = 'blur(9px)';
+  for (const [x, y, r] of balls) { m.fillStyle = 'rgba(176,170,224,0.34)'; m.beginPath(); m.arc(x - r * 0.35, y + r * 0.55, r * 0.55, 0, 7); m.fill(); m.fillStyle = 'rgba(255,251,244,0.96)'; m.beginPath(); m.arc(x + r * 0.16, y - r * 0.34, r * 0.58, 0, 7); m.fill(); }
+  const soft = canvas(w, h), q = ctxOf(soft); q.filter = 'blur(3.5px)'; q.drawImage(shape, 0, 0);
+  return soft;
+}
+
+/** cuts the empty border off a sprite, so its lower edge is where it stands (`floor`: how solid a
+ * pixel must be to count at the bottom, which keeps the lamp's halo from lifting it off the ground) */
+function trimmed(c, floor = 24) {
+  const d = ctxOf(c).getImageData(0, 0, c.width, c.height).data;
+  let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+    const a = d[(y * c.width + x) * 4 + 3];
+    if (a > 24) { x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); }
+    if (a > floor) y1 = Math.max(y1, y + 1);
+  }
+  const t = canvas(x1 - x0, y1 - y0);
+  ctxOf(t).drawImage(c, -x0, -y0);
+  return t;
+}
+const fromUrl = (url) => new Promise((ok) => { const i = new Image(); i.onload = () => { const c = canvas(i.width, i.height); ctxOf(c).drawImage(i, 0, 0); ok(c); }; i.src = url; });
+
+(async () => {
+  const out = {}, src = {};
+  for (const n of [1, 4]) {
+    const im = await load(n), c = canvas(im.naturalWidth, im.naturalHeight), g = ctxOf(c);
+    g.drawImage(im, 0, 0);
+    src[n] = g.getImageData(0, 0, c.width, c.height);
+  }
+  const day = island(src[4]);
+  out['island.webp'] = day.toDataURL('image/webp', 0.92);
+  out['island-night.webp'] = evening(day).toDataURL('image/webp', 0.92);
+  const rock = traced(src[4], ISLET, 2.6);
+  out['islet.webp'] = rock.toDataURL('image/webp', 0.92);
+  out['islet-night.webp'] = evening(rock).toDataURL('image/webp', 0.92);
+  out['cloud1.webp'] = cloud(420, 210, 8, 5).toDataURL('image/webp', 0.9);
+  out['cloud2.webp'] = cloud(360, 170, 6, 41).toDataURL('image/webp', 0.9);
+  out['cloud3.webp'] = cloud(520, 220, 11, 97).toDataURL('image/webp', 0.9);
+  for (const [name, [n, [x, y, w, h]]] of Object.entries(ITEMS)) {
+    if (name === 'rock' || name === 'lamp') continue;
+    // the "x1" counter of the inventory tiles is not part of the object
+    const counter = (px, py) => n === 1 && px > x + w - 22 && py > 908;
+    out[`item-${name}.png`] = trimmed(await fromUrl(cutout(src[n], [rect(x, y, w, h)], [], 16, 40, undefined, counter))).toDataURL('image/png');
+  }
+  out['item-rock.png'] = trimmed(traced(src[4], ROCK, 1)).toDataURL('image/png');
+  out['item-lamp.png'] = trimmed(lamp(src[4]), 150).toDataURL('image/png');
+  document.getElementById('out').textContent = JSON.stringify(out);
+})().catch((e) => (document.getElementById('out').textContent = 'ERROR ' + e.stack));
+</script>
+</body>

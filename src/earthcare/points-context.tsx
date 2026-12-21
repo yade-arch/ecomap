@@ -15,6 +15,8 @@ interface PointsValue {
   /** null until loaded (or when signed out) */
   balance: number | null;
   summary: EcSummary | null;
+  /** EcoPuan earned in total: what the badge level is based on */
+  earned: number | null;
   ledger: LedgerEntry[];
   audit: AuditEntry[];
   /** last change pushed by Realtime, for the "+50 EC" flash on the balance card */
@@ -135,7 +137,7 @@ export function EcPointsProvider({ children }: { children: ReactNode }) {
     };
   }, [userId, scheduleSummary]);
 
-  // Keep the shared auth profile (used by older EcoMap screens) in step too.
+  // Keep the shared auth profile (used by older EarthCare screens) in step too.
   useEffect(() => {
     if (lastChange) void refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -156,9 +158,11 @@ export function EcPointsProvider({ children }: { children: ReactNode }) {
     };
   }, [summary, userId, profile]);
 
+  // Older servers do not send lifetime_points: the balance is the best guess then.
+  const earned = userId ? Math.max(effectiveSummary?.lifetime_points ?? 0, effectiveBalance ?? 0) : null;
   const value = useMemo<PointsValue>(
-    () => ({ balance: effectiveBalance, summary: effectiveSummary, ledger, audit, lastChange, live, loading, error, reload }),
-    [effectiveBalance, effectiveSummary, ledger, audit, lastChange, live, loading, error, reload],
+    () => ({ balance: effectiveBalance, summary: effectiveSummary, earned, ledger, audit, lastChange, live, loading, error, reload }),
+    [effectiveBalance, effectiveSummary, earned, ledger, audit, lastChange, live, loading, error, reload],
   );
   return <PointsContext.Provider value={value}>{children}</PointsContext.Provider>;
 }

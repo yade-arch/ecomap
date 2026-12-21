@@ -6,7 +6,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 
 import { adjustPoints } from '../api';
 import { OPERATION_LABEL, REASON_PRESETS, dateTime, ecErrorText, relativeTime } from '../strings';
-import { cardShadow, ec, ecRadius, formatPoints } from '../theme';
+import { cardShadow, ec, formatPoints } from '../theme';
 import type { AuditEntry, Citizen, PointsOperation } from '../types';
 import { EcNotice, PrimaryButton } from './ui';
 
@@ -276,7 +276,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     backgroundColor: ec.card,
-    borderRadius: ecRadius.md,
+    borderRadius: 0,
     padding: 12,
     borderWidth: 1,
     borderColor: ec.line,
@@ -285,25 +285,25 @@ const styles = StyleSheet.create({
   citizenFlash: { backgroundColor: '#E3F5E4' },
   citizenName: { fontWeight: '600', color: ec.ink, fontSize: 14.5 },
   citizenMeta: { fontWeight: '400', color: ec.muted, fontSize: 12 },
-  pointsPill: { flexDirection: 'row', alignItems: 'baseline', gap: 3, backgroundColor: ec.mint, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  pointsPill: { flexDirection: 'row', alignItems: 'baseline', gap: 3, backgroundColor: ec.mint, borderRadius: 0, paddingHorizontal: 10, paddingVertical: 4 },
   pointsText: { fontWeight: '700', color: ec.green, fontSize: 14 },
   pointsUnit: { fontWeight: '600', color: ec.green, fontSize: 10 },
 
-  editor: { gap: 10, backgroundColor: ec.card, borderRadius: ecRadius.lg, padding: 16, borderWidth: 1, borderColor: ec.line, ...cardShadow },
+  editor: { gap: 10, backgroundColor: ec.card, borderRadius: 0, padding: 16, borderWidth: 1, borderColor: ec.line, ...cardShadow },
   editorHead: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 4 },
   editorName: { fontWeight: '700', color: ec.ink, fontSize: 17 },
   current: { alignItems: 'flex-end' },
   currentLabel: { fontWeight: '400', color: ec.muted, fontSize: 11 },
   currentValue: { fontWeight: '800', color: ec.header, fontSize: 20 },
-  segment: { flexDirection: 'row', backgroundColor: ec.mint, borderRadius: 12, padding: 4 },
-  segBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: 9, borderRadius: 9 },
+  segment: { flexDirection: 'row', backgroundColor: ec.mint, borderRadius: 0, padding: 4 },
+  segBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: 9, borderRadius: 0},
   segBtnOn: { backgroundColor: ec.white, ...cardShadow },
   segText: { fontWeight: '500', color: ec.muted, fontSize: 12.5 },
   label: { fontWeight: '600', color: ec.text, fontSize: 13, marginTop: 4 },
   input: {
     borderWidth: 1,
     borderColor: ec.mintBorder,
-    borderRadius: ecRadius.md,
+    borderRadius: 0,
     paddingHorizontal: 12,
     paddingVertical: 11,
     fontWeight: '500',
@@ -312,11 +312,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#FBFDFB',
   },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: ec.mintBorder, backgroundColor: ec.white },
+  chip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 0, borderWidth: 1, borderColor: ec.mintBorder, backgroundColor: ec.white },
   chipOn: { backgroundColor: ec.green, borderColor: ec.green },
   chipText: { fontWeight: '500', color: ec.text, fontSize: 12 },
   chipTextOn: { color: ec.white },
-  preview: { backgroundColor: ec.mint, borderRadius: ecRadius.md, padding: 12, marginTop: 4 },
+  preview: { backgroundColor: ec.mint, borderRadius: 0, padding: 12, marginTop: 4 },
   previewLabel: { fontWeight: '500', color: ec.muted, fontSize: 11.5 },
   previewValue: { fontWeight: '700', color: ec.header, fontSize: 18 },
   previewWarn: { fontWeight: '500', color: ec.danger, fontSize: 12 },
@@ -326,12 +326,12 @@ const styles = StyleSheet.create({
     gap: 10,
     alignItems: 'center',
     backgroundColor: ec.card,
-    borderRadius: ecRadius.md,
+    borderRadius: 0,
     padding: 10,
     borderWidth: 1,
     borderColor: ec.line,
   },
-  auditDelta: { minWidth: 58, paddingVertical: 8, borderRadius: 10, alignItems: 'center' },
+  auditDelta: { minWidth: 58, paddingVertical: 8, borderRadius: 0, alignItems: 'center' },
   auditDeltaText: { fontWeight: '700', fontSize: 14 },
   auditTitle: { fontWeight: '600', color: ec.ink, fontSize: 13 },
   auditMeta: { fontWeight: '400', color: ec.muted, fontSize: 11.5 },

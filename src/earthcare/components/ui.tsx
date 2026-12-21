@@ -18,8 +18,14 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { cardShadow, ec, ecRadius, ecSpace, formatPoints, MAX_CONTENT_WIDTH, rewardTints } from '../theme';
+import { cardShadow, ec, ecSpace, formatPoints, MAX_CONTENT_WIDTH, rewardTints } from '../theme';
 import { ds, GradientButton, softShadow, SoftBackground } from './design';
+import { BrandMark } from './logos';
+import { isDark, paper } from '@/ui/mode';
+import { useNotifications } from '@/earthcare/notifications-live';
+import { type StringKey, useI18n } from '@/i18n';
+import { WALK_ENABLED } from '@/earthcare/walk';
+import { useAuth } from '@/providers/auth';
 
 export type IonName = ComponentProps<typeof Ionicons>['name'];
 
@@ -56,28 +62,29 @@ export function EcScroll({
 /** The EcoPuan tab's home. Typed-routes lists it as /ecopuan/index; the real URL is /ecopuan. */
 export const ECOPUAN_HOME = '/ecopuan' as Href;
 
-const MENU: { label: string; icon: IonName; href: Href }[] = [
-  { label: 'Harita', icon: 'map-outline', href: '/map' },
-  { label: 'Sıralama', icon: 'trophy-outline', href: '/leaderboard' },
-  { label: 'EcoPuan', icon: 'leaf-outline', href: ECOPUAN_HOME },
-  { label: 'Katkı Sağla', icon: 'camera-outline', href: '/ecopuan/contribute' },
-  { label: 'Ödüller', icon: 'gift-outline', href: '/ecopuan/rewards' },
-  { label: 'Eko-Ulaşım', icon: 'walk-outline', href: '/ecopuan/mobility' },
-  { label: 'Puan Geçmişi', icon: 'time-outline', href: '/ecopuan/history' },
-  { label: 'Bildirimler', icon: 'notifications-outline', href: '/notifications' },
-  { label: 'Profil', icon: 'person-outline', href: '/profile' },
+// Only what the bottom bar does not already offer (Ana Sayfa, Dünyam, Harita, Sıralama, Profil).
+const MENU: { label: StringKey; icon: IonName; href: Href }[] = [
+  { label: 'menu.contribute', icon: 'camera-outline', href: '/ecopuan/contribute' },
+  { label: 'menu.achievements', icon: 'ribbon-outline', href: '/ecopuan/rewards' },
+  { label: 'menu.mobility', icon: WALK_ENABLED ? 'walk-outline' : 'bicycle-outline', href: '/ecopuan/mobility' },
+  { label: 'menu.history', icon: 'time-outline', href: '/ecopuan/history' },
+  { label: 'notif.title', icon: 'notifications-outline', href: '/notifications' },
+  { label: 'menu.news', icon: 'sparkles-outline', href: '/whats-new' as Href },
 ];
 
-/** EcoMap menu (opened from the ≡ button): the main app's sections plus the EcoPuan screens. */
+/** EarthCare menu (opened from the ≡ button): the main app's sections plus the EcoPuan screens. */
 function AppMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { userId, signOut } = useAuth();
+  const { unread } = useNotifications();
+  const { t } = useI18n();
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.menuBackdrop} onPress={onClose} accessibilityLabel="Menüyü kapat">
+      <Pressable style={styles.menuBackdrop} onPress={onClose} accessibilityLabel={t('common.close')}>
         <Pressable style={[styles.menuPanel, { paddingTop: insets.top + 16 }]} onPress={() => {}}>
           <View style={styles.menuHead}>
-            <Text style={styles.menuTitle}>EcoMap</Text>
+            <Text style={styles.menuTitle}>EarthCare</Text>
           </View>
           {MENU.map((item) => (
             <Pressable
@@ -89,47 +96,75 @@ function AppMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
               }}
               style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: ec.mint }]}>
               <Ionicons name={item.icon} size={21} color={ec.green} />
-              <Text style={styles.menuLabel}>{item.label}</Text>
+              <Text style={styles.menuLabel}>{t(item.label)}</Text>
+              {item.label === 'notif.title' && unread > 0 ? (
+                <View style={styles.menuCount}>
+                  <Text style={styles.menuCountText}>{unread > 99 ? '99+' : unread}</Text>
+                </View>
+              ) : null}
             </Pressable>
           ))}
+          <View style={styles.menuSep} />
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              onClose();
+              if (userId) void signOut();
+              else router.push('/auth/sign-in');
+            }}
+            style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: ec.mint }]}>
+            <Ionicons name={userId ? 'log-out-outline' : 'log-in-outline'} size={21} color={userId ? ec.danger : ec.green} />
+            <Text style={[styles.menuLabel, userId && { color: ec.danger }]}>{t(userId ? 'common.signOut' : 'common.signIn')}</Text>
+          </Pressable>
         </Pressable>
       </Pressable>
     </Modal>
   );
 }
 
-/** Light EARTHCARE header: menu · EARTHCARE · bell on the home screen; back · title · (bell) on sub screens. */
+/**
+ * The one EARTHCARE header, the same on every main page: menu (tab pages) or back (inner pages)
+ * on the left, the EARTHCARE logo in the middle, the bell with its unread number on the right.
+ * A page title goes on its own line under it.
+ */
 export function EcHeader({
   variant,
   title,
+  titleIcon,
   showBell = true,
   bellDot = false,
+  overlay = false,
 }: {
   variant: 'home' | 'sub';
+  /** transparent, white icons: sits on top of a photo */
+  overlay?: boolean;
   title?: string;
+  titleIcon?: IonName;
   showBell?: boolean;
   bellDot?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { unread } = useNotifications();
+  const { t } = useI18n();
   const [menuOpen, setMenuOpen] = useState(false);
   // dark status-bar icons on the light header
   useFocusEffect(
     useCallback(() => {
-      setStatusBarStyle('dark');
-    }, []),
+      setStatusBarStyle(overlay || isDark ? 'light' : 'dark');
+    }, [overlay]),
   );
   return (
-    <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
+    <View style={[styles.header, overlay && styles.headerOverlay, { paddingTop: insets.top + 8 }]}>
       <View style={[styles.headerRow, { maxWidth: MAX_CONTENT_WIDTH }]}>
         {variant === 'home' ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Menü" onPress={() => setMenuOpen(true)} hitSlop={10} style={styles.headerBtn}>
-            <Ionicons name="menu" size={27} color={ds.ink} />
+          <Pressable accessibilityRole="button" accessibilityLabel={t('menu.open')} onPress={() => setMenuOpen(true)} hitSlop={10} style={styles.headerBtn}>
+            <Ionicons name="menu" size={27} color={overlay ? '#fff' : ds.ink} />
           </Pressable>
         ) : (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Geri"
+            accessibilityLabel={t('menu.back')}
             onPress={() => (router.canGoBack() ? router.back() : router.replace(ECOPUAN_HOME))}
             hitSlop={10}
             style={[styles.headerBtn, styles.backBtn]}>
@@ -137,25 +172,39 @@ export function EcHeader({
           </Pressable>
         )}
         <View style={styles.headerCenter}>
-          {variant === 'sub' && title ? (
-            <Text style={styles.headerTitle} numberOfLines={1} accessibilityRole="header">
-              {title}
-            </Text>
-          ) : (
-            <View style={styles.brandRow}>
-              <Text style={styles.brand}>EARTHCARE</Text>
-            </View>
-          )}
+          <View style={styles.brandRow}>
+            <BrandMark size={30} />
+            <Text style={[styles.brand, overlay && styles.brandOverlay]}>EARTHCARE</Text>
+          </View>
         </View>
         {showBell ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Bildirimler" onPress={() => router.push('/notifications')} hitSlop={10} style={styles.headerBtn}>
-            <Ionicons name="notifications-outline" size={25} color={ds.ink} />
-            {bellDot ? <View style={styles.bellDot} /> : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={unread > 0 ? `${t('notif.title')} (${unread})` : t('notif.title')}
+            onPress={() => router.push('/notifications')}
+            hitSlop={10}
+            style={styles.headerBtn}>
+            <Ionicons name={unread > 0 ? 'notifications' : 'notifications-outline'} size={25} color={overlay ? '#fff' : ds.ink} />
+            {unread > 0 ? (
+              <View style={styles.bellCount}>
+                <Text style={styles.bellCountText}>{unread > 99 ? '99+' : unread}</Text>
+              </View>
+            ) : bellDot ? (
+              <View style={styles.bellDot} />
+            ) : null}
           </Pressable>
         ) : (
           <View style={styles.headerBtn} />
         )}
       </View>
+      {title ? (
+        <View style={[styles.titleRow, { maxWidth: MAX_CONTENT_WIDTH }]}>
+          {titleIcon ? <Ionicons name={titleIcon} size={22} color={ds.gradTo} /> : null}
+          <Text style={[styles.headerTitle, overlay && styles.brandOverlay]} numberOfLines={1} accessibilityRole="header">
+            {title}
+          </Text>
+        </View>
+      ) : null}
       <AppMenu open={menuOpen} onClose={() => setMenuOpen(false)} />
     </View>
   );
@@ -298,6 +347,9 @@ export function PrimaryButton({
 export function RewardGlyph({ icon, size = 26, color }: { icon: string; size?: number; color?: string }) {
   const tint = rewardTints[icon] ?? rewardTints.bicycle;
   const c = color ?? tint.fg;
+  if (icon === 'leaf' || icon === 'water' || icon === 'recycle' || icon === 'tree') {
+    return <MaterialCommunityIcons name={icon === 'tree' ? 'pine-tree' : icon} size={size} color={c} />;
+  }
   if (icon === 'bread') return <MaterialCommunityIcons name="baguette" size={size} color={c} />;
   if (icon === 'bicycle') return <MaterialCommunityIcons name="bicycle" size={size + 2} color={c} />;
   if (icon === 'cafe') return <MaterialCommunityIcons name="coffee-outline" size={size} color={c} />;
@@ -348,14 +400,19 @@ export function LiveBadge({ live }: { live: boolean }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: ds.bgMid },
   transparent: { flex: 1, backgroundColor: 'transparent' },
-  scrollContent: { width: '100%', alignSelf: 'center', padding: ecSpace.lg, paddingBottom: 32, gap: ecSpace.lg },
+  scrollContent: { width: '100%', alignSelf: 'center', padding: ecSpace.lg, paddingBottom: 110, gap: ecSpace.lg },
 
   header: { backgroundColor: ds.bgTop, paddingBottom: 10, paddingHorizontal: ecSpace.lg },
+  headerOverlay: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 5, backgroundColor: 'transparent' },
+  brandOverlay: { color: '#fff' },
   headerRow: { width: '100%', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8 },
   headerBtn: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
-  backBtn: { borderRadius: 21, backgroundColor: '#fff', ...softShadow },
+  backBtn: { borderRadius: 0, backgroundColor: paper, ...softShadow },
   headerCenter: { flex: 1, alignItems: 'center' },
-  headerTitle: { fontWeight: '800', fontSize: 19, color: ds.ink },
+  headerTitle: { fontWeight: '900', fontSize: 21, color: ds.ink },
+  titleRow: { width: '100%', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 10, paddingHorizontal: 4 },
+  bellCount: { position: 'absolute', top: 1, right: 0, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, backgroundColor: ec.notifyDot, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: ds.bgTop },
+  bellCountText: { color: '#fff', fontSize: 10.5, fontWeight: '900' },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   brand: { fontWeight: '900', fontSize: 22, letterSpacing: 0.8, color: '#0B5C3B' },
   bellDot: {
@@ -370,13 +427,13 @@ const styles = StyleSheet.create({
     borderColor: ds.bgTop,
   },
 
-  card: { backgroundColor: ec.card, borderRadius: 22, padding: ecSpace.lg, borderWidth: 1, borderColor: ds.cardBorder, ...softShadow },
+  card: { backgroundColor: ec.card, borderRadius: 0, padding: ecSpace.lg, borderWidth: 1, borderColor: ds.cardBorder, ...softShadow },
 
   balance: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    borderRadius: ecRadius.xl,
+    borderRadius: 0,
     paddingVertical: 18,
     paddingHorizontal: 18,
     borderWidth: 1,
@@ -404,7 +461,7 @@ const styles = StyleSheet.create({
   stat: {
     flex: 1,
     backgroundColor: ec.card,
-    borderRadius: ecRadius.md,
+    borderRadius: 0,
     paddingVertical: 10,
     paddingHorizontal: 10,
     borderWidth: 1,
@@ -417,7 +474,7 @@ const styles = StyleSheet.create({
 
   primary: {
     minHeight: 54,
-    borderRadius: ecRadius.md,
+    borderRadius: 0,
     backgroundColor: ec.green,
     flexDirection: 'row',
     alignItems: 'center',
@@ -434,17 +491,20 @@ const styles = StyleSheet.create({
   sectionAction: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   sectionActionText: { fontWeight: '500', color: ec.green, fontSize: 12.5 },
 
-  notice: { flexDirection: 'row', gap: 10, alignItems: 'center', padding: 12, borderRadius: ecRadius.md },
+  notice: { flexDirection: 'row', gap: 10, alignItems: 'center', padding: 12, borderRadius: 0},
   noticeText: { flex: 1, fontWeight: '500', fontSize: 13.5 },
 
   menuBackdrop: { flex: 1, backgroundColor: ec.overlay, flexDirection: 'row' },
   menuPanel: { width: 280, maxWidth: '82%', backgroundColor: ec.card, paddingHorizontal: 12, gap: 2 },
   menuHead: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 8, paddingBottom: 14 },
   menuTitle: { fontWeight: '800', fontSize: 20, color: ec.ink },
-  menuItem: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, paddingHorizontal: 8, borderRadius: ecRadius.md },
-  menuLabel: { fontWeight: '600', fontSize: 15, color: ec.ink },
+  menuItem: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, paddingHorizontal: 8, borderRadius: 0},
+  menuLabel: { flex: 1, fontWeight: '600', fontSize: 15, color: ec.ink },
+  menuSep: { height: 1, backgroundColor: ds.cardBorder, marginVertical: 8 },
+  menuCount: { minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: 11, backgroundColor: ec.notifyDot, alignItems: 'center', justifyContent: 'center' },
+  menuCountText: { color: '#fff', fontSize: 11.5, fontWeight: '900' },
 
-  live: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+  live: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 0},
   liveDot: { width: 8, height: 8, borderRadius: 4 },
   liveText: { fontWeight: '600', fontSize: 11.5 },
 });

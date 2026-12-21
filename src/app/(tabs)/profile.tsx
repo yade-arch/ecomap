@@ -1,28 +1,40 @@
 // Profile tab: name, city, roles, language, leaderboard visibility, notifications,
 // links to the staff panels and account deletion. Guests only see the language picker.
 
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { Linking, Platform, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+
+import { Avatar, ds, softShadow, SoftBackground } from '@/earthcare/components/design';
+import { LevelLadder } from '@/earthcare/components/levels';
+import { EcHeader } from '@/earthcare/components/ui';
+import { levelFor } from '@/earthcare/levels';
+import { useEcPoints } from '@/earthcare/points-context';
+import { formatKg, formatPoints } from '@/earthcare/theme';
 
 import { LANGUAGE_NAMES, useI18n } from '@/i18n';
-import { countUnread, deleteMyAccount, setMyRoles, updateProfile } from '@/lib/api';
+import { type BlockedUser, countUnread, deleteMyAccount, fetchBio, fetchBlocked, saveBio, setMyRoles, unblockUser, updateProfile } from '@/lib/api';
 import { LANGUAGES, type Language, TR_CITIES } from '@/lib/config';
+import { SelectField } from '@/ui/select';
 import { errorKey } from '@/lib/errors';
+import { pickAvatar, uploadAvatar } from '@/lib/photo';
 import type { AppRole } from '@/lib/types';
 import { useAuth } from '@/providers/auth';
-import { Button, Chip, EmptyView, Field, Notice, SectionTitle, confirm } from '@/ui/components';
-import { colors, font, radius, spacing } from '@/ui/theme';
+import { Button, EmptyView, Field, Notice, SectionTitle, confirm } from '@/ui/components';
+import { colors, font, spacing } from '@/ui/theme';
+import { appearanceMode, glassBg, paper, setAppearanceMode } from '@/ui/mode';
+
+const CITY_OPTIONS = TR_CITIES.map((c) => ({ value: c as string, label: c }));
 
 export default function ProfileScreen() {
   const { t, language, setLanguage } = useI18n();
   const { userId, profile, access, session, signOut, refresh } = useAuth();
   const router = useRouter();
+  const { summary, earned } = useEcPoints();
 
   const [name, setName] = useState('');
   const [city, setCity] = useState('');
-  const [showCityPicker, setShowCityPicker] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'success' | 'danger' | 'warning'; text: string } | null>(null);
   const [unread, setUnread] = useState(0);
@@ -43,24 +55,77 @@ export default function ProfileScreen() {
   }
 
   // Language changes instantly and is also saved to the profile for next time.
+  const [bio, setBio] = useState('');
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  useEffect(() => {
+    if (!userId) return;
+    void fetchBio(userId).then((b) => setBio(b ?? ''));
+  }, [userId]);
+
+  // Profile photo: choose from the gallery or take one; uploaded and saved right away.
+  const changeAvatar = async () => {
+    if (!userId) return;
+    const fromCamera = Platform.OS !== 'web' && !(await confirm(t('profile.photoSource'), t('profile.gallery'), t('profile.camera')));
+    try {
+      const photo = await pickAvatar(fromCamera);
+      if (!photo) return;
+      setAvatarBusy(true);
+      const url = await uploadAvatar(photo, userId);
+      await run(() => updateProfile(userId, { avatar_url: url }));
+    } catch (error) {
+      setNotice({ tone: 'danger', text: t(errorKey(error)) });
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
   const chooseLanguage = (next: Language) => {
     setLanguage(next);
     if (userId) void updateProfile(userId, { preferred_language: next }).catch(() => {});
   };
 
-  const languagePicker = (
-    <View style={styles.chips}>
-      {LANGUAGES.map((code) => (
-        <Chip key={code} label={LANGUAGE_NAMES[code]} selected={language === code} onPress={() => chooseLanguage(code)} />
+  // light / dark
+  const appearancePicker = (
+    <View style={styles.modeRow}>
+      {(
+        [
+          ['light', 'menu.appearanceLight', 'sunny-outline'],
+          ['dark', 'menu.appearanceDark', 'moon-outline'],
+        ] as const
+      ).map(([mode, label, icon]) => (
+        <Pressable
+          key={mode}
+          accessibilityRole="button"
+          accessibilityState={{ selected: appearanceMode === mode }}
+          onPress={() => {
+            if (mode === appearanceMode) return;
+            if (!setAppearanceMode(mode)) setNotice({ tone: 'success', text: t('profile.appearanceSaved') });
+          }}
+          style={[styles.modeBtn, appearanceMode === mode && styles.modeBtnOn]}>
+          <Ionicons name={icon} size={16} color={appearanceMode === mode ? '#fff' : ds.ink} />
+          <Text style={[styles.modeText, appearanceMode === mode && { color: '#fff' }]}>{t(label)}</Text>
+        </Pressable>
       ))}
     </View>
   );
 
+  const languagePicker = (
+    <SelectField
+      title={t('profile.language')}
+      icon="language"
+      value={language}
+      options={LANGUAGES.map((code) => ({ value: code, label: LANGUAGE_NAMES[code] }))}
+      onChange={chooseLanguage}
+    />
+  );
+
   if (!userId || !profile) {
     return (
-      <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      <View style={styles.screen}>
+      <SoftBackground />
+      <EcHeader variant="home" title={t('tabs.profile')} titleIcon="person-circle-outline" />
+      <ScrollView style={styles.transparent} contentContainerStyle={styles.content}>
         <EmptyView
-          icon="leaf-outline"
+          icon="person-circle-outline"
           text={`${t('profile.guestTitle')}\n${t('profile.guestBody')}`}
           action={
             <View style={styles.guestActions}>
@@ -71,9 +136,15 @@ export default function ProfileScreen() {
         />
         <SectionTitle>{t('profile.language')}</SectionTitle>
         {languagePicker}
+        {appearancePicker}
       </ScrollView>
+      </View>
     );
   }
+
+  // badge level: the same ladder as Başarılarım and the EcoPuan home (levels.ts), from the EcoPuan earned
+  const contributions = profile.reports_count + profile.cleans_count;
+  const level = levelFor(earned ?? profile.total_points);
 
   // Shared wrapper for every save: busy state, reload the profile, show success or error.
   const run = async (work: () => Promise<void>) => {
@@ -111,26 +182,66 @@ export default function ProfileScreen() {
   };
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
-      <View style={styles.header}>
-        <Text style={styles.name}>{profile.display_name}</Text>
-        <Text style={styles.muted}>{session?.user.email}</Text>
+    <View style={styles.screen}>
+    <SoftBackground />
+    <EcHeader variant="home" title={t('tabs.profile')} titleIcon="person-circle-outline" />
+    <ScrollView style={styles.transparent} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
+      <View style={styles.hero}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('profile.changePhoto')} onPress={changeAvatar} disabled={avatarBusy}>
+          <Avatar name={profile.display_name} size={68} uri={profile.avatar_url} />
+          <View style={styles.avatarEdit}>{avatarBusy ? <ActivityIndicator size="small" color="#fff" /> : <Ionicons name="camera" size={14} color="#fff" />}</View>
+        </Pressable>
+        <View style={styles.flex}>
+          <Text style={styles.name} numberOfLines={1}>
+            {profile.display_name}
+          </Text>
+          <Text style={styles.heroSub}>
+            {level.current.name} • {formatPoints(profile.total_points)} EC
+          </Text>
+          <View style={styles.track}>
+            <View style={[styles.fill, { width: `${Math.round(level.progress * 100)}%`, backgroundColor: level.current.tint }]} />
+          </View>
+          <Text style={styles.muted}>{level.next ? `${level.next.name} için ${formatPoints(level.remaining)} EC kaldı` : 'En üst seviyedesin!'}</Text>
+        </View>
+      </View>
+
+      {/* about me */}
+      <View style={styles.bioBox}>
+        <Text style={styles.fieldLabel}>{t('profile.about')}</Text>
+        <TextInput
+          value={bio}
+          onChangeText={setBio}
+          placeholder={t('profile.aboutHint')}
+          placeholderTextColor={colors.textMuted}
+          multiline
+          maxLength={160}
+          style={styles.bioInput}
+        />
+        <View style={styles.bioRow}>
+          <Text style={styles.muted}>{bio.length}/160</Text>
+          <Button label={t('profile.saveAbout')} variant="secondary" onPress={() => void run(() => saveBio(userId, bio))} />
+        </View>
       </View>
 
       <View style={styles.stats}>
         <View style={styles.stat}>
-          <Text style={styles.statValue}>{profile.total_points}</Text>
-          <Text style={styles.muted}>{t('common.points', { n: '' }).trim()}</Text>
+          <MaterialCommunityIcons name="hand-heart-outline" size={26} color={ds.gradTo} />
+          <View>
+            <Text style={styles.statLabel}>{t('profile.contributions')}</Text>
+            <Text style={styles.statValue}>{contributions}</Text>
+          </View>
         </View>
         <View style={styles.stat}>
-          <Text style={styles.statValue}>{profile.reports_count}</Text>
-          <Text style={styles.muted}>{t('board.reports', { n: '' }).trim()}</Text>
-        </View>
-        <View style={styles.stat}>
-          <Text style={styles.statValue}>{profile.cleans_count}</Text>
-          <Text style={styles.muted}>{t('board.cleans', { n: '' }).trim()}</Text>
+          <MaterialCommunityIcons name="recycle" size={26} color="#1E88B8" />
+          <View>
+            <Text style={styles.statLabel}>{t('profile.waste')}</Text>
+            <Text style={styles.statValue}>{summary ? `${formatKg(summary.waste_kg)} kg` : '—'}</Text>
+          </View>
         </View>
       </View>
+
+      <Text style={styles.sectionHead}>{t('menu.achievements')}</Text>
+      <LevelLadder earned={earned ?? profile.total_points} />
 
       {notice ? <Notice tone={notice.tone} text={notice.text} /> : null}
       {access.is_banned ? <Notice tone="danger" text={t('err.banned')} /> : null}
@@ -183,22 +294,18 @@ export default function ProfileScreen() {
 
       {/* City picker */}
       <Text style={styles.fieldLabel}>{t('profile.city')}</Text>
-      <TouchableOpacity style={styles.cityBtn} onPress={() => setShowCityPicker((v) => !v)} activeOpacity={0.7}>
-        <Text style={[styles.cityBtnText, !city && styles.cityPlaceholder]}>{city || t('profile.chooseCity')}</Text>
-        <Ionicons name={showCityPicker ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />
-      </TouchableOpacity>
-      {showCityPicker ? (
-        <View style={styles.cityGrid}>
-          {TR_CITIES.map((c) => (
-            <Chip
-              key={c}
-              label={c}
-              selected={city === c}
-              onPress={() => { setCity(c); setShowCityPicker(false); }}
-            />
-          ))}
-        </View>
-      ) : null}
+      <SelectField
+        title={t('profile.chooseCity')}
+        placeholder={t('profile.chooseCity')}
+        icon="location-outline"
+        value={city || null}
+        options={CITY_OPTIONS}
+        onChange={(c) => {
+          // a city choice is saved right away (no need to press Save)
+          setCity(c);
+          if (userId) void run(() => updateProfile(userId, { city: c }));
+        }}
+      />
 
       <Button label={t('common.save')} onPress={save} loading={saving} />
 
@@ -216,6 +323,7 @@ export default function ProfileScreen() {
 
       <SectionTitle>{t('profile.language')}</SectionTitle>
       {languagePicker}
+      {appearancePicker}
 
       {Platform.OS !== 'web' ? (
         <Button
@@ -225,7 +333,14 @@ export default function ProfileScreen() {
           onPress={() => void Linking.openSettings().catch(() => {})}
         />
       ) : null}
-      <Button label={t('common.signOut')} icon="log-out-outline" variant="secondary" onPress={() => void signOut()} />
+      <BlockedList userId={userId} />
+
+      {/* the e-mail is shown here only, in the person's own account settings */}
+      <SectionTitle>{t('profile.account')}</SectionTitle>
+      <View style={styles.card}>
+        <Text style={styles.fieldLabel}>{t('auth.email')}</Text>
+        <Text style={styles.accountEmail}>{session?.user.email ?? '—'}</Text>
+      </View>
       <Button
         label={t('profile.delete')}
         icon="trash-outline"
@@ -242,35 +357,98 @@ export default function ProfileScreen() {
           })()
         }
       />
+      <Pressable accessibilityRole="button" accessibilityLabel={t('common.signOut')} onPress={() => void signOut()} style={({ pressed }) => [styles.signOut, pressed && { opacity: 0.85 }]}>
+        <Ionicons name="log-out-outline" size={22} color={colors.danger} />
+        <Text style={styles.signOutText}>{t('common.signOut')}</Text>
+      </Pressable>
     </ScrollView>
+    </View>
+  );
+}
+
+/** People the user blocked in report chats, with a way to undo it. Hidden when there are none. */
+function BlockedList({ userId }: { userId: string }) {
+  const { t } = useI18n();
+  const [list, setList] = useState<BlockedUser[]>([]);
+  useFocusEffect(
+    useCallback(() => {
+      void fetchBlocked(userId).then(setList).catch(() => {});
+    }, [userId]),
+  );
+  if (list.length === 0) return null;
+  return (
+    <View style={{ gap: spacing.xs }}>
+      <SectionTitle>{t('profile.blocked')}</SectionTitle>
+      {list.map((b) => (
+        <View key={b.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
+          <Text style={{ flex: 1, color: colors.text }}>{b.name ?? t('common.deletedUser')}</Text>
+          <Button
+            label={t('profile.unblock')}
+            variant="ghost"
+            onPress={() => void unblockUser(b.id, userId).then(() => setList((l) => l.filter((x) => x.id !== b.id))).catch(() => {})}
+          />
+        </View>
+      ))}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.surface },
-  content: { padding: spacing.lg, gap: spacing.md, flexGrow: 1 },
+  modeRow: { flexDirection: 'row', gap: 8 },
+  modeBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 42, borderWidth: 1, borderColor: ds.cardBorder, backgroundColor: paper },
+  modeBtnOn: { backgroundColor: ds.gradTo, borderColor: ds.gradTo },
+  modeText: { fontSize: 14, fontWeight: '700', color: ds.ink },
+  avatarEdit: { position: 'absolute', right: -2, bottom: -2, width: 26, height: 26, borderRadius: 13, backgroundColor: ds.gradTo, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: ds.cardBorder },
+  bioBox: { gap: 6 },
+  bioInput: { minHeight: 70, borderWidth: 1, borderColor: ds.cardBorder, backgroundColor: paper, padding: 10, fontSize: 14, color: ds.ink, textAlignVertical: 'top' },
+  bioRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  langBox: { backgroundColor: paper, borderWidth: 1, borderColor: ds.cardBorder },
+  langRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, height: 48 },
+  langCurrent: { flex: 1, fontSize: 15, fontWeight: '800', color: ds.ink },
+  langOption: { paddingHorizontal: 42, height: 44, justifyContent: 'center', borderTopWidth: 1, borderTopColor: ds.cardBorder },
+  langOptionText: { fontSize: 15, color: ds.ink },
+  screen: { flex: 1, backgroundColor: ds.bgMid },
+  transparent: { flex: 1, backgroundColor: 'transparent' },
+  flex: { flex: 1 },
+  hero: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 0, backgroundColor: glassBg(0.88), borderWidth: 1, borderColor: ds.cardBorder, ...softShadow },
+  heroSub: { fontSize: 14, fontWeight: '700', color: ds.sub, marginTop: 2 },
+  track: { height: 8, borderRadius: 0, backgroundColor: '#E1ECE7', overflow: 'hidden', marginVertical: 6 },
+  fill: { height: '100%', borderRadius: 0, backgroundColor: ds.gradFrom },
+  statLabel: { fontSize: 12, color: ds.sub, fontWeight: '600' },
+  sectionHead: { fontSize: 17, fontWeight: '800', color: ds.ink, marginTop: 4 },
+  badges: { flexDirection: 'row', gap: 10 },
+  badge: { flex: 1, alignItems: 'center', gap: 6 },
+  badgeIcon: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center' },
+  badgeText: { fontSize: 11.5, fontWeight: '700', color: ds.ink, textAlign: 'center' },
+  content: { padding: spacing.lg, paddingBottom: 110, gap: spacing.md, flexGrow: 1 },
+  accountEmail: { fontSize: 15, fontWeight: '700', color: ds.ink },
+  signOut: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 56, marginTop: 8, borderWidth: 2, borderColor: colors.danger, backgroundColor: paper },
+  signOutText: { fontSize: 17, fontWeight: '800', color: colors.danger },
   guestActions: { gap: spacing.sm, alignSelf: 'stretch', marginTop: spacing.md },
   header: { gap: 2 },
-  name: { fontSize: font.title, fontWeight: '700', color: colors.text },
+  name: { fontSize: 21, fontWeight: '900', color: ds.ink },
   muted: { fontSize: font.small, color: colors.textMuted },
   stats: { flexDirection: 'row', gap: spacing.sm },
   stat: {
     flex: 1,
+    flexDirection: 'row',
     alignItems: 'center',
-    padding: spacing.md,
-    borderRadius: radius.lg,
-    backgroundColor: colors.background,
+    gap: 10,
+    padding: 14,
+    borderRadius: 0,
+    backgroundColor: glassBg(0.88),
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: ds.cardBorder,
+    ...softShadow,
   },
-  statValue: { fontSize: font.title, fontWeight: '700', color: colors.primaryDark },
+  statValue: { fontSize: 20, fontWeight: '900', color: ds.ink },
   card: {
     padding: spacing.md,
     gap: spacing.md,
-    borderRadius: radius.lg,
-    backgroundColor: colors.background,
+    borderRadius: 0,
+    backgroundColor: glassBg(0.88),
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: ds.cardBorder,
   },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44 },
   switchLabel: { flex: 1, fontSize: font.body, color: colors.text },
@@ -281,7 +459,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     padding: spacing.md,
-    borderRadius: radius.md,
+    borderRadius: 0,
     backgroundColor: colors.background,
     borderWidth: 1,
     borderColor: colors.border,

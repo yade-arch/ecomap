@@ -1,4 +1,4 @@
-// EcoPuan › Eko-Ulaşım: walking (step counter) and municipal bike rides.
+// EcoPuan › Eko-Ulaşım: walking (step counter, not on Android) and municipal bike rides.
 // Points, daily caps and anti-abuse checks are all on the server (sync_walk_steps, finish_bike_ride).
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState } from 'react';
@@ -8,8 +8,8 @@ import { useBikeRides, type RideResult } from '@/earthcare/bike';
 import { Card, EcHeader, EcNotice, EcScroll, PrimaryButton, SectionHeader } from '@/earthcare/components/ui';
 import { useNow } from '@/earthcare/mystery';
 import { ecErrorText, relativeTime } from '@/earthcare/strings';
-import { ec, ecRadius, formatPoints } from '@/earthcare/theme';
-import { requestWalkPermission, syncWalk, useWalk } from '@/earthcare/walk';
+import { ec, formatPoints } from '@/earthcare/theme';
+import { requestWalkPermission, syncWalk, useWalk, WALK_ENABLED } from '@/earthcare/walk';
 import { useAuth } from '@/providers/auth';
 
 // Same rules as the server defaults (app_config eco.*); the server response overrides them.
@@ -54,6 +54,8 @@ function WalkCard() {
   const earned = s?.points_today ?? 0;
   const capped = earned >= cap;
   const into = steps % per;
+  // What today's steps are worth right now (the server confirms it on the next send).
+  const due = Math.max(earned, Math.min(cap, Math.floor(steps / per) * pts));
   const meters = s?.distance_m ?? steps * M_PER_STEP;
 
   return (
@@ -88,7 +90,7 @@ function WalkCard() {
           <Ionicons name="lock-closed-outline" size={26} color={ec.danger} />
           <View style={styles.flex}>
             <Text style={styles.permTitle}>Hareket izni kapalı</Text>
-            <Text style={styles.permText}>Ayarlar → EcoMap → Hareket ve Fitness iznini aç.</Text>
+            <Text style={styles.permText}>Ayarlar → EarthCare → Hareket ve Fitness iznini aç.</Text>
           </View>
           <PrimaryButton label="Ayarlar" tone="outline" onPress={() => void Linking.openSettings()} style={styles.permBtn} />
         </View>
@@ -103,6 +105,9 @@ function WalkCard() {
               icon={<MaterialCommunityIcons name="molecule-co2" size={22} color={ec.greenBright} />}
             />
           </View>
+          <Text style={styles.live} accessibilityLiveRegion="polite">
+            Şu ana kadar hak edilen: {due} EC{due > earned ? ` (${due - earned} EC gönderiliyor)` : ''}
+          </Text>
           <View style={styles.progressHead}>
             <Text style={styles.progressText}>
               {capped ? 'Bugünkü yürüyüş limitine ulaştın 🎉' : `Sonraki +${pts} EC için ${formatPoints(per - into)} adım`}
@@ -114,9 +119,6 @@ function WalkCard() {
           <View style={styles.bar} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: per, now: capped ? per : into }}>
             <View style={[styles.barFill, { width: `${capped ? 100 : Math.round((into / per) * 100)}%` }]} />
           </View>
-          {Platform.OS === 'android' ? (
-            <Text style={styles.note}>{"Android'de adımlar EcoMap açıkken sayılır."}</Text>
-          ) : null}
           {walk.error ? <EcNotice tone="danger" text={ecErrorText({ message: walk.error })} /> : null}
           <PrimaryButton label="Adımları şimdi gönder" icon="sync" tone="outline" loading={walk.syncing} onPress={() => void syncWalk(true)} />
         </>
@@ -231,11 +233,11 @@ export default function MobilityScreen() {
           <MaterialCommunityIcons name="leaf-circle-outline" size={28} color={ec.green} />
           <View>
             <Text style={styles.pageTitleText}>Eko-Ulaşım</Text>
-            <Text style={styles.pageSub}>Yürü, pedala bas, karbonu azalt, EcoPuan kazan.</Text>
+            <Text style={styles.pageSub}>{WALK_ENABLED ? 'Yürü, pedala bas' : 'Pedala bas'}, karbonu azalt, EcoPuan kazan.</Text>
           </View>
         </View>
         {!userId ? <EcNotice tone="info" text="Eko-Ulaşım puanı kazanmak için giriş yap." /> : null}
-        <WalkCard />
+        {WALK_ENABLED ? <WalkCard /> : null}
         <BikeCard />
         <Text style={styles.footnote}>
           CO₂ tasarrufu, aynı mesafenin otomobille gidilmesine göre tahminidir (km başına ~{CO2_G_PER_KM} g). Puanlar ve günlük
@@ -252,18 +254,18 @@ const styles = StyleSheet.create({
   pageTitleText: { fontWeight: '800', fontSize: 22, color: ec.ink },
   pageSub: { color: ec.muted, fontSize: 13 },
   card: { gap: 10, borderWidth: 1, borderColor: ec.line },
-  rule: { color: ec.text, fontSize: 13, backgroundColor: ec.mint, borderRadius: ecRadius.sm, padding: 8 },
+  rule: { color: ec.text, fontSize: 13, backgroundColor: ec.mint, borderRadius: 0, padding: 8 },
   stats: { flexDirection: 'row', gap: 8 },
-  stat: { flex: 1, alignItems: 'center', gap: 2, backgroundColor: ec.bg, borderRadius: ecRadius.md, paddingVertical: 10, paddingHorizontal: 4 },
+  stat: { flex: 1, alignItems: 'center', gap: 2, backgroundColor: ec.bg, borderRadius: 0, paddingVertical: 10, paddingHorizontal: 4 },
   statValue: { fontWeight: '800', fontSize: 17, color: ec.ink },
   statLabel: { fontSize: 11.5, color: ec.muted, textAlign: 'center' },
+  live: { color: ec.ink, fontSize: 15, fontWeight: '800', textAlign: 'center' },
   progressHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   progressText: { flex: 1, color: ec.text, fontSize: 13, fontWeight: '600' },
   earned: { color: ec.green, fontWeight: '800', fontSize: 13 },
-  bar: { height: 10, borderRadius: 5, backgroundColor: ec.mintDeep, overflow: 'hidden' },
-  barFill: { height: '100%', backgroundColor: ec.green, borderRadius: 5 },
-  note: { color: ec.muted, fontSize: 12 },
-  permission: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: ec.mint, borderRadius: ecRadius.md, padding: 12, flexWrap: 'wrap' },
+  bar: { height: 10, borderRadius: 0, backgroundColor: ec.mintDeep, overflow: 'hidden' },
+  barFill: { height: '100%', backgroundColor: ec.green, borderRadius: 0},
+  permission: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: ec.mint, borderRadius: 0, padding: 12, flexWrap: 'wrap' },
   permTitle: { fontWeight: '700', color: ec.ink, fontSize: 14.5 },
   permText: { color: ec.text, fontSize: 12.5, lineHeight: 17 },
   permBtn: { minHeight: 42, paddingHorizontal: 14 },
@@ -271,7 +273,7 @@ const styles = StyleSheet.create({
   input: {
     borderWidth: 1,
     borderColor: ec.mintBorder,
-    borderRadius: ecRadius.md,
+    borderRadius: 0,
     paddingHorizontal: 12,
     paddingVertical: 11,
     fontSize: 16,

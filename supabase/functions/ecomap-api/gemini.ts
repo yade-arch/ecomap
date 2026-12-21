@@ -21,7 +21,12 @@ import {
 const DEFAULT_MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-2.5-flash"];
 // GEMINI_BASE_URL exists for tests and proxies; normally leave it unset.
 const ENDPOINT = Deno.env.get("GEMINI_BASE_URL") ?? "https://generativelanguage.googleapis.com/v1beta/models";
-const ATTEMPT_TIMEOUT_MS = 25_000;
+const ATTEMPT_TIMEOUT_MS = 7_000;
+/** all models and retries together: the person is waiting on the other end */
+const TOTAL_TIMEOUT_MS = 9_000;
+/** after the key was refused, do not try again for this long */
+const BAD_KEY_PAUSE_MS = 5 * 60_000;
+let keyRefusedUntil = 0;
 
 const REPORT_SCHEMA = {
   type: "OBJECT",
@@ -94,9 +99,13 @@ export class GeminiProvider implements VisionProvider {
     }));
     parts.push({ text: prompt });
 
+    if (Date.now() < keyRefusedUntil) return null;
+    const deadline = Date.now() + TOTAL_TIMEOUT_MS;
     for (const model of this.models) {
       // First with a response schema; if the API refuses the schema (400), once more without it.
       for (const withSchema of [true, false]) {
+        const left = deadline - Date.now();
+        if (left < 500) return null;
         const generationConfig: Record<string, unknown> = {
           temperature: 0,
           responseMimeType: "application/json",
@@ -104,7 +113,8 @@ export class GeminiProvider implements VisionProvider {
         if (withSchema) generationConfig.responseSchema = schema;
 
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), ATTEMPT_TIMEOUT_MS);
+        const timer = setTimeout(() => controller.abort(), Math.min(ATTEMPT_TIMEOUT_MS, left));
+        const started = Date.now();
         let status = 0;
         try {
           const res = await fetch(`${ENDPOINT}/${encodeURIComponent(model)}:generateContent`, {
@@ -114,6 +124,7 @@ export class GeminiProvider implements VisionProvider {
             signal: controller.signal,
           });
           status = res.status;
+          console.log(`[timing] gemini ${model}: HTTP ${status} in ${Date.now() - started} ms`);
           if (res.ok) {
             const body = await res.json();
             const text: string = (body?.candidates?.[0]?.content?.parts ?? [])
@@ -126,8 +137,12 @@ export class GeminiProvider implements VisionProvider {
           }
           const detail = (await res.text()).slice(0, 300);
           console.warn(`[gemini] ${model}: HTTP ${status} ${detail}`);
+          // a wrong key is answered with 400 too: every model would fail the same way
+          if (status === 401 || status === 403 || /API[_ ]key/i.test(detail)) {
+            keyRefusedUntil = Date.now() + BAD_KEY_PAUSE_MS;
+            return null;
+          }
           if (status === 400 && withSchema) continue; // retry this model without the schema
-          if (status === 401 || status === 403) return null; // key problem: other models will not help
           break; // 404 unknown model, 429 quota, 5xx: try the next model
         } catch (err) {
           console.warn(`[gemini] ${model}: ${err instanceof Error ? err.message : String(err)}`);
