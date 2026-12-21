@@ -2,7 +2,7 @@
 // Secrets (set in Supabase: Edge Functions > Secrets):
 //   GEMINI_API_KEY   required
 //   GEMINI_MODEL     optional, comma-separated list tried in order
-//                    (default: gemini-3.8-flash, gemini-3.6-flash, gemini-2.5-flash).
+//                    (default: gemini-3.8-flash, gemini-3.6-flash, gemini-3.5-flash-lite).
 // When a model answers "quota exceeded" or "not found", the next one in the list is tried.
 // If none answers, the methods return null and the app falls back to manual severity / moderator review.
 
@@ -18,7 +18,7 @@ import {
   type VisionProvider,
 } from "./ai.ts";
 
-const DEFAULT_MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-2.5-flash"];
+const DEFAULT_MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"];
 // GEMINI_BASE_URL exists for tests and proxies; normally leave it unset.
 const ENDPOINT = Deno.env.get("GEMINI_BASE_URL") ?? "https://generativelanguage.googleapis.com/v1beta/models";
 const ATTEMPT_TIMEOUT_MS = 7_000;
