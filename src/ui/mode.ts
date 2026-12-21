@@ -1,11 +1,14 @@
 // Light / dark appearance. The choice is read once, synchronously, before any colour token is
-// built, so every StyleSheet in the app picks the right palette. Changing it reloads the app
-// (web) or applies on the next start (phone).
+// built, so every StyleSheet in the app picks the right palette. Changing it therefore reloads the
+// app's JavaScript (web page reload, in-app reload on the phone) so every screen is rebuilt at once.
+import { reloadAppAsync } from 'expo';
 import 'expo-sqlite/localStorage/install';
 import { Appearance, Platform } from 'react-native';
 
 export type AppearanceMode = 'system' | 'light' | 'dark';
 const KEY = 'ecomap.appearance';
+// set just before the reload, so the app comes back to the profile screen instead of the map
+const RETURN_KEY = 'ecomap.appearance.return';
 
 function readMode(): AppearanceMode {
   try {
@@ -20,18 +23,40 @@ function readMode(): AppearanceMode {
 export const appearanceMode: AppearanceMode = readMode();
 export const isDark = appearanceMode === 'dark' || (appearanceMode === 'system' && Appearance.getColorScheme() === 'dark');
 
-/** Saves the choice; returns true when it took effect now (web reload), false when it needs a restart. */
-export function setAppearanceMode(mode: AppearanceMode): boolean {
+function takeReturnFlag(): boolean {
+  try {
+    const flag = localStorage.getItem(RETURN_KEY) === '1';
+    localStorage.removeItem(RETURN_KEY);
+    return flag;
+  } catch {
+    return false;
+  }
+}
+
+/** True once, on the first screen after a theme change reloaded the app. */
+export let returnToProfile = takeReturnFlag();
+export function clearReturnToProfile() {
+  returnToProfile = false;
+}
+
+/** Saves the choice and reloads the app so it applies everywhere; rejects if the reload failed. */
+export async function setAppearanceMode(mode: AppearanceMode): Promise<void> {
   try {
     localStorage.setItem(KEY, mode);
   } catch {
     // ignore
   }
-  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+  if (Platform.OS === 'web') {
+    // the address stays the same, so the current screen comes back by itself
     window.location.reload();
-    return true;
+    return;
   }
-  return false;
+  try {
+    localStorage.setItem(RETURN_KEY, '1');
+  } catch {
+    // ignore
+  }
+  await reloadAppAsync('appearance changed');
 }
 
 /** Card / sheet surface (white in light mode). */

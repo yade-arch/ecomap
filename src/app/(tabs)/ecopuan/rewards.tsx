@@ -4,7 +4,7 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Linking, Platform, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, RadialGradient, Stop, Text as SvgText } from 'react-native-svg';
 
 import { fetchMyRedemptions, redeemReward } from '@/earthcare/api';
@@ -21,24 +21,14 @@ import { useI18n } from '@/i18n';
 import { confirm } from '@/ui/components';
 import { glassBg } from '@/ui/mode';
 
-// Information only: these places are shown as a list, not as something EcoPuan or a badge can be spent on.
-// No cost, no button, no "use" wording — the Play Store declaration says the app has no financial features.
-const LOCAL_PLACES = [
-  { icon: 'bicycle', title: 'Bisiklet Kiralama', sub: 'Marmaris Belediyesi', search: 'Bisiklet kiralama Marmaris' },
-  { icon: 'cafe', title: 'Halk Cafe', sub: 'Marmaris', search: 'Halk Cafe Marmaris' },
-  { icon: 'car', title: 'Otopark', sub: 'Marmaris Belediyesi', search: 'Otopark Marmaris' },
-  { icon: 'bread', title: 'Halk Ekmek', sub: 'Marmaris', search: 'Halk Ekmek Marmaris' },
+// The municipal reward idea, shown only so people can see it is being worked on. It is NOT active:
+// no press, no cost, no "use" wording and no promise — the Play Store declaration says the app has no financial features.
+const MUNICIPAL_IDEAS = [
+  { icon: 'bicycle', title: 'muniRewards.bike' },
+  { icon: 'cafe', title: 'muniRewards.cafe' },
+  { icon: 'car', title: 'muniRewards.parking' },
+  { icon: 'bread', title: 'muniRewards.bread' },
 ] as const;
-
-/** Shows the place on a map (the phone's map app, or the browser). Nothing is claimed about the place itself. */
-function showOnMap(search: string) {
-  const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(search)}`;
-  if (Platform.OS === 'web') {
-    if (typeof window !== 'undefined') window.open(url, '_blank', 'noopener');
-    return;
-  }
-  void Linking.openURL(url).catch(() => {});
-}
 
 export default function RewardsScreen() {
   const router = useRouter();
@@ -171,32 +161,23 @@ export default function RewardsScreen() {
           </>
         ) : null}
 
-        <Text style={styles.section}>Marmaris&apos;te çevre dostu noktalar</Text>
-        <View style={styles.list}>
-          {LOCAL_PLACES.map((p, i) => {
-            const tint = rewardTints[p.icon];
-            return (
-              <Pressable
-                key={p.title}
-                accessibilityRole="button"
-                accessibilityLabel={`${p.title}, ${p.sub}. Haritada göster`}
-                onPress={() => showOnMap(p.search)}
-                style={({ pressed }) => [styles.row, i > 0 && styles.rowLine, pressed && styles.pressed]}>
-                <View style={[styles.rowIcon, { backgroundColor: tint.bg }]}>
-                  <RewardGlyph icon={p.icon} size={26} />
-                </View>
-                <View style={styles.flex}>
-                  <Text style={styles.rowTitle} numberOfLines={1}>
-                    {p.title}
-                  </Text>
-                  <Text style={styles.placeSub}>{p.sub}</Text>
-                </View>
-                <Ionicons name="location-outline" size={20} color={ds.gradTo} />
-              </Pressable>
-            );
-          })}
+        {/* passive on purpose: plain views, nothing to tap */}
+        <View style={styles.ideaHead}>
+          <Text style={[styles.section, styles.flex]}>{t('muniRewards.title')}</Text>
+          <Text style={styles.ideaBadge}>{t('muniRewards.badge')}</Text>
         </View>
-        <Text style={styles.note}>Bir noktaya dokununca haritada gösterilir. Bu liste yalnızca bilgi amaçlıdır. EcoPuan, rozetler ve teşekkür kodları bu noktalarda ürün, hizmet ya da indirim karşılığı değildir.</Text>
+        <View style={styles.list}>
+          {MUNICIPAL_IDEAS.map((p, i) => (
+            <View key={p.title} style={[styles.row, i > 0 && styles.rowLine, styles.dim]}>
+              <View style={[styles.rowIcon, { backgroundColor: rewardTints[p.icon].bg }]}>
+                <RewardGlyph icon={p.icon} size={26} />
+              </View>
+              <Text style={[styles.rowTitle, styles.flex]}>{t(p.title)}</Text>
+              <Ionicons name="lock-closed-outline" size={20} color={ec.muted} />
+            </View>
+          ))}
+        </View>
+        <Text style={styles.note}>{t('muniRewards.note')}</Text>
 
         <Pressable accessibilityRole="button" onPress={() => router.push(userId ? '/ecopuan/contribute' : '/auth/sign-in')} style={styles.banner}>
           <Ionicons name="camera" size={26} color="#fff" />
@@ -250,7 +231,8 @@ const styles = StyleSheet.create({
   rowIcon: { width: 48, height: 48, borderRadius: 0, alignItems: 'center', justifyContent: 'center' },
   rowTitle: { fontSize: 15, fontWeight: '800', color: ds.ink },
   rowCost: { fontSize: 13, fontWeight: '700', color: ds.gradTo, marginTop: 2 },
-  placeSub: { fontSize: 13, color: ec.muted, marginTop: 2 },
+  ideaHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  ideaBadge: { fontSize: 11.5, fontWeight: '800', color: ds.sub, borderWidth: 1, borderColor: ds.cardBorder, backgroundColor: glassBg(0.92), paddingHorizontal: 8, paddingVertical: 4 },
   note: { fontSize: 11.5, color: ec.muted, lineHeight: 16 },
   pressed: { opacity: 0.85 },
   dim: { opacity: 0.55 },

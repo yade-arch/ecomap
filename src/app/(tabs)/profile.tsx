@@ -18,6 +18,7 @@ import { type BlockedUser, countUnread, deleteMyAccount, fetchBio, fetchBlocked,
 import { LANGUAGES, type Language, TR_CITIES } from '@/lib/config';
 import { SelectField } from '@/ui/select';
 import { errorKey } from '@/lib/errors';
+import { maskEmail } from '@/lib/mask-email';
 import { pickAvatar, uploadAvatar } from '@/lib/photo';
 import type { AppRole } from '@/lib/types';
 import { useAuth } from '@/providers/auth';
@@ -98,7 +99,8 @@ export default function ProfileScreen() {
           accessibilityState={{ selected: appearanceMode === mode }}
           onPress={() => {
             if (mode === appearanceMode) return;
-            if (!setAppearanceMode(mode)) setNotice({ tone: 'success', text: t('profile.appearanceSaved') });
+            // the notice is only seen if the app could not reload itself
+            setAppearanceMode(mode).catch(() => setNotice({ tone: 'success', text: t('profile.appearanceSaved') }));
           }}
           style={[styles.modeBtn, appearanceMode === mode && styles.modeBtnOn]}>
           <Ionicons name={icon} size={16} color={appearanceMode === mode ? '#fff' : ds.ink} />
@@ -339,7 +341,7 @@ export default function ProfileScreen() {
       <SectionTitle>{t('profile.account')}</SectionTitle>
       <View style={styles.card}>
         <Text style={styles.fieldLabel}>{t('auth.email')}</Text>
-        <Text style={styles.accountEmail}>{session?.user.email ?? '—'}</Text>
+        <Text style={styles.accountEmail}>{maskEmail(session?.user.email)}</Text>
       </View>
       <Button
         label={t('profile.delete')}
