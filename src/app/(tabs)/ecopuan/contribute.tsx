@@ -14,7 +14,6 @@ import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from '
 import { ds, GradientButton, softShadow, SoftCard, Steps } from '@/earthcare/components/design';
 import { EcHeader, EcNotice, EcScroll, PrimaryButton } from '@/earthcare/components/ui';
 import { useEcPoints } from '@/earthcare/points-context';
-import { ecErrorText } from '@/earthcare/strings';
 import { ec } from '@/earthcare/theme';
 import { type StringKey, useI18n } from '@/i18n';
 import { addReportPhotos, setReportCategory, submitCleanup, submitIssue, submitReport } from '@/lib/api';
@@ -115,7 +114,7 @@ export default function ContributeScreen() {
     const found = await getCurrentCoords();
     setLocating(false);
     if (found) setRefreshed(found);
-    else setError('Konumunu alamadık. Konum iznini açıp tekrar dene.');
+    else setError(t('c.noLocation'));
   };
 
   // Location is read once when the screen opens (refresh with "Konumu yenile").
@@ -213,7 +212,7 @@ export default function ContributeScreen() {
 
   const send = async () => {
     if (!userId) return router.push('/auth/sign-in');
-    if (!before || !coords) return setError('Fotoğraf ve konum tamam olmalı.');
+    if (!before || !coords) return setError(t('c.needBoth'));
     if (checking) return setError(t('check.waiting'));
     if (blocked) return setError(blocked);
     if (!flow.begin()) return;
@@ -226,7 +225,7 @@ export default function ContributeScreen() {
       // usually done already (the check uploaded them); a failed one is tried again here
       const [path, extras] = await Promise.all([upload(before), Promise.all(extraPhotos.filter(Boolean).map(upload))]);
 
-      setProgress(group === 'environment' ? 'Yapay zekâ kirliliği analiz ediyor…' : t('new.analyzing'));
+      setProgress(group === 'environment' ? t('c.analyzing') : t('new.analyzing'));
       const base = {
         photoPath: path,
         latitude: coords.latitude,
@@ -276,7 +275,7 @@ export default function ContributeScreen() {
         try {
           await addReportPhotos(reportId, extras);
         } catch {
-          extrasFailed = 'Ek fotoğraflar kaydedilemedi.';
+          extrasFailed = t('c.extrasFailed');
         }
       }
 
@@ -292,17 +291,17 @@ export default function ContributeScreen() {
 
       // optional "after" photo = a cleanup on this report (pollution reports only)
       if (after && reportId && group === 'environment') {
-        setProgress('Sonrası fotoğrafı yükleniyor…');
+        setProgress(t('c.afterUploading'));
         try {
           const afterPath = await uploadPhoto(after, 'cleanup-photos', userId);
-          setProgress('Yapay zekâ temizliği doğruluyor…');
+          setProgress(t('c.afterVerifying'));
           const cleanup = await submitCleanup({ reportId, photoPath: afterPath, latitude: coords.latitude, longitude: coords.longitude });
-          if (cleanup.status === 'approved') parts.push(`Temizliğin doğrulandı: +${cleanup.points ?? 0} EC.`);
-          else if (cleanup.status === 'manual_review' || cleanup.status === 'pending') parts.push('Temizlik fotoğrafın incelemede. Onaylanınca EC bakiyene eklenecek.');
-          else if (cleanup.status === 'rejected') parts.push('Sonrası fotoğrafında alan temiz görünmüyor. Bildirimi açıp temiz halini tekrar ekleyebilirsin.');
-          else parts.push(ecErrorText({ message: cleanup.status }));
+          if (cleanup.status === 'approved') parts.push(t('c.afterApproved', { n: cleanup.points ?? 0 }));
+          else if (cleanup.status === 'manual_review' || cleanup.status === 'pending') parts.push(t('c.afterPending'));
+          else if (cleanup.status === 'rejected') parts.push(t('c.afterRejected'));
+          else parts.push(t(errorKey(cleanup.status)));
         } catch (e) {
-          parts.push(`Temizlik fotoğrafı gönderilemedi: ${ecErrorText(e)}`);
+          parts.push(t('c.afterFailed', { reason: t(errorKey(e)) }));
         }
       }
       setOutcome({ tone: 'success', reportId, text: parts.join(' ') });
@@ -397,12 +396,12 @@ export default function ContributeScreen() {
                     ? t('new.locating')
                     : coords
                       ? (place?.address ?? `${coords.latitude.toFixed(5)}, ${coords.longitude.toFixed(5)}`)
-                      : 'Konumun otomatik kaydedilecek.'}
+                      : t('c.autoLocation')}
                 </Text>
               </View>
               {locating ? <ActivityIndicator color={ds.gradTo} /> : coords ? <Ionicons name="checkmark-circle" size={24} color={ds.gradFrom} /> : null}
             </View>
-            <PrimaryButton label="Konumu yenile" icon="refresh" tone="outline" onPress={() => void locate()} />
+            <PrimaryButton label={t('c.refreshLocation')} icon="refresh" tone="outline" onPress={() => void locate()} />
           </SoftCard>
         ) : null}
 
@@ -439,7 +438,7 @@ export default function ContributeScreen() {
             </View>
             {group === 'disaster' || issueType === 'hazardous_waste' ? <EcNotice tone="danger" text={t('new.emergency')} /> : null}
 
-            <Text style={styles.section}>Ne kadar ciddi?</Text>
+            <Text style={styles.section}>{t('c.howSerious')}</Text>
             <View style={styles.chips}>
               {SEVERITIES.map((value) => (
                 <Chip key={value} label={t(`severity.${value}`)} selected={severity === value} onPress={() => setSeverity(value)} />

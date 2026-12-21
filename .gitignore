@@ -63,3 +63,6 @@ EcoMap-APK-QR.png
 # downloaded build outputs
 build-out/
 *.aab
+
+# Supabase CLI local state
+supabase/.temp/

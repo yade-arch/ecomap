@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { useI18n } from '@/i18n';
 import { useAuth } from '@/providers/auth';
 
 import { ds, GradientButton, softShadow } from './components/design';
@@ -160,6 +161,7 @@ export function NewsList({ items }: { items: NewsItem[] }) {
 /** Mounted once in the root layout. Shows at most one window at a time: update first, then news. */
 export function WhatsNewPrompt() {
   const { ready, userId } = useAuth();
+  const { t, language } = useI18n();
   const [update, setUpdate] = useState<RemoteVersion | null>(null);
   const [dismissedRelease, setDismissedRelease] = useState(0);
   const [news, setNews] = useState<ReleaseNotes | null>(null);
@@ -213,9 +215,10 @@ export function WhatsNewPrompt() {
             <View style={styles.badge}>
               <Ionicons name="cloud-download-outline" size={30} color="#fff" />
             </View>
-            <Text style={styles.title}>Yeni Güncelleme Mevcut!</Text>
-            <Text style={styles.sub}>{forced ? 'Devam etmek için lütfen uygulamayı güncelleyin.' : 'Lütfen uygulamayı güncelleyin. Yeni sürüm Google Play’de hazır.'}</Text>
-            {update.notes.length > 0 ? (
+            <Text style={styles.title}>{t('upd.title')}</Text>
+            <Text style={styles.sub}>{t(forced ? 'upd.forced' : 'upd.body')}</Text>
+            {/* version.json notes are written in Turkish */}
+            {language === 'tr' && update.notes.length > 0 ? (
               <View style={styles.notes}>
                 {update.notes.map((note) => (
                   <View key={note} style={styles.noteRow}>
@@ -225,10 +228,10 @@ export function WhatsNewPrompt() {
                 ))}
               </View>
             ) : null}
-            <GradientButton label="Şimdi Güncelle" icon="download-outline" chevron={false} onPress={openStore} height={54} />
+            <GradientButton label={t('upd.now')} icon="download-outline" chevron={false} onPress={openStore} height={54} />
             {!forced ? (
               <Pressable accessibilityRole="button" onPress={() => setDismissedRelease(update.release)} style={styles.later}>
-                <Text style={styles.laterText}>Sonra</Text>
+                <Text style={styles.laterText}>{t('upd.later')}</Text>
               </Pressable>
             ) : null}
           </View>
@@ -249,12 +252,12 @@ export function WhatsNewPrompt() {
             <View style={styles.badge}>
               <Ionicons name="checkmark" size={32} color="#fff" />
             </View>
-            <Text style={styles.title}>Uygulama güncellendi!</Text>
-            <Text style={styles.sub}>Sürüm {news.release} yüklendi.</Text>
+            <Text style={styles.title}>{t('upd.done')}</Text>
+            <Text style={styles.sub}>{t('upd.installed', { n: news.release })}</Text>
             <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
               <NewsList items={news.items} />
             </ScrollView>
-            <GradientButton label="Tamam" icon="checkmark-circle-outline" chevron={false} onPress={close} height={54} />
+            <GradientButton label={t('upd.ok')} icon="checkmark-circle-outline" chevron={false} onPress={close} height={54} />
           </View>
         </View>
       </Modal>
