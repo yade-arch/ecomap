@@ -3,7 +3,7 @@
 // its built-in answers instead of paying for a call.
 // Secrets: GEMINI_API_KEY, optional GEMINI_MODEL / GEMINI_BASE_URL (same as the main API).
 
-const MODELS = (Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite')
+const MODELS = (Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.5-flash-lite,gemini-3.8-flash,gemini-3.6-flash')
   .split(',')
   .map((m) => m.trim())
   .filter(Boolean);
