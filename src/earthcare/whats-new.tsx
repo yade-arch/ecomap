@@ -32,6 +32,16 @@ export interface ReleaseNotes {
 /** Newest first. Plain words, no technical terms. */
 export const RELEASE_NOTES: ReleaseNotes[] = [
   {
+    release: 22,
+    title: 'Sürüm 22',
+    items: [
+      { icon: 'contrast-outline', title: 'Tema anında değişiyor', text: 'Açık ve koyu görünüm, uygulamadan çıkmadan uygulanır.' },
+      { icon: 'eye-off-outline', title: 'E-posta adresin gizli', text: 'Profilde adresinin yalnızca ilk harfleri görünür.' },
+      { icon: 'business-outline', title: 'Belediye ödül çalışması', text: 'Proje aşamasındaki çalışma Başarılarım ekranında tanıtılıyor; etkin değil.' },
+      { icon: 'flash-outline', title: 'Yeni ekip logosu', text: 'İTK High Voltage logosu yenilendi.' },
+    ],
+  },
+  {
     release: 21,
     title: 'Sürüm 21',
     items: [
