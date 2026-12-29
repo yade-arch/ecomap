@@ -42,6 +42,7 @@ export const ec = {
 /** Reward accents (icon colour + soft tile background) */
 export const rewardTints: Record<string, { fg: string; bg: string; btn: string }> = {
   bicycle: { fg: colors.primaryDark, bg: '#ECFDF5', btn: colors.primary },
+  tea: { fg: '#B45309', bg: '#FEF3C7', btn: '#B45309' },
   cafe: { fg: '#EA580C', bg: '#FFF7ED', btn: '#EA580C' },
   car: { fg: colors.info, bg: '#EFF6FF', btn: '#2563EB' },
   bread: { fg: '#92400E', bg: '#FEF3C7', btn: '#D97706' },

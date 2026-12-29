@@ -26,7 +26,7 @@ import { glassBg, isDark } from '@/ui/mode';
 
 const BALANCE_INFO =
   'Onaylanan bildirim ve temizliklerin ile yerel etkinliklerden EcoPuan kazanırsın. ' +
-  'Puanlarınla Başarılarım bölümünden çevre rozetleri alabilirsin.';
+  'Puanlarınla Başarılarım bölümünden çay ya da kahve alabilirsin.';
 
 // the page colour the photo melts into (same as the header)
 const PAGE = ds.bgTop;
@@ -124,7 +124,7 @@ export function EarthcareHomeScreen() {
               <Ionicons name="chevron-forward" size={20} color={ec.infoDark} />
             </Pressable>
           ) : null}
-          {!userId ? <EcNotice tone="info" text="EcoPuan biriktirmek ve rozet almak için giriş yap." /> : null}
+          {!userId ? <EcNotice tone="info" text="EcoPuan biriktirmek ve ödül almak için giriş yap." /> : null}
           {error && !loading ? <EcNotice tone="danger" text={error} /> : null}
 
           <View style={styles.ctaGlow}>
@@ -136,7 +136,7 @@ export function EarthcareHomeScreen() {
           <View style={styles.grid}>
             <Card
               title="Başarılarım"
-              sub="Rozetler"
+              sub="Rozetler ve Ödüller"
               onPress={() => go('/ecopuan/rewards')}
               icon={
                 <IconTile bg="#FFF1E0">

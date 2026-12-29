@@ -1,6 +1,6 @@
 // Municipality panel: summary numbers, the case queue and a CSV export.
 // Municipality admins also get "Vatandaş Puan Yönetimi" (live EcoPuan management + audit log)
-// and "Gizli Hazine" (time-limited bonus zones). Cases are handled in the report screen.
+// and "Gizli Hazine" (time-limited bonus zones). Everyone in a municipality team can read reward QR codes. Cases are handled in the report screen.
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -9,6 +9,7 @@ import { Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View } 
 
 import { MysteryAdminPanel } from '@/earthcare/components/mystery-admin-panel';
 import { PointsAdminPanel } from '@/earthcare/components/points-admin-panel';
+import { QrAdminPanel } from '@/earthcare/components/qr-admin-panel';
 import { formatDateTime, type StringKey, useI18n } from '@/i18n';
 import { fetchMuniReports, fetchMuniStats } from '@/lib/api';
 import { TR_CITIES } from '@/lib/config';
@@ -24,10 +25,11 @@ import { colors, font, radius, spacing } from '@/ui/theme';
 const CITY_OPTIONS = TR_CITIES.map((c) => ({ value: c as string, label: c }));
 
 type Filter = 'open' | 'mine' | 'closed' | 'all';
-type Section = 'reports' | 'points' | 'drops';
-const SECTIONS: { key: Section; icon: 'map-outline' | 'people-outline' | 'star-outline'; label: StringKey }[] = [
+type Section = 'reports' | 'points' | 'qr' | 'drops';
+const SECTIONS: { key: Section; icon: 'map-outline' | 'people-outline' | 'qr-code-outline' | 'star-outline'; label: StringKey }[] = [
   { key: 'reports', icon: 'map-outline', label: 'panel.sectionReports' },
   { key: 'points', icon: 'people-outline', label: 'panel.sectionPoints' },
+  { key: 'qr', icon: 'qr-code-outline', label: 'panel.sectionQr' },
   { key: 'drops', icon: 'star-outline', label: 'panel.sectionDrops' },
 ];
 const FILTERS: { key: Filter; label: StringKey }[] = [
@@ -49,7 +51,7 @@ export default function MunicipalityScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ section?: string }>();
   const [section, setSection] = useState<Section>(
-    params.section === 'points' || params.section === 'drops' ? params.section : 'reports',
+    params.section === 'points' || params.section === 'qr' || params.section === 'drops' ? params.section : 'reports',
   );
   const [filter, setFilter] = useState<Filter>('open');
   const [reports, setReports] = useState<Report[]>([]);
@@ -58,7 +60,8 @@ export default function MunicipalityScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // City filter: default = user's own city; null = all cities
-  const [cityFilter, setCityFilter] = useState<string | null>(profile?.city ?? null);
+  const [cityFilter, setCityFilter] = useState<string | null>(profile?.city ?? null);
+
   const load = useCallback(async () => {
     try {
       const [r, s] = await Promise.all([fetchMuniReports(filter, userId, cityFilter), fetchMuniStats()]);
@@ -82,11 +85,13 @@ export default function MunicipalityScreen() {
     }, [isStaff, load]),
   );
 
-  // The section tabs are only for municipality admins.
+  // Points and Hidden Treasure are only for municipality admins; reading QR codes is for the whole team.
   const showPoints = !!access.is_municipality_admin;
-  const segment = showPoints ? (
+  const canReadQr = access.is_admin || (access.municipality_ids?.length ?? 0) > 0;
+  const sections = SECTIONS.filter((s) => s.key === 'reports' || (s.key === 'qr' ? canReadQr : showPoints));
+  const segment = sections.length > 1 ? (
     <View style={styles.segment} accessibilityRole="tablist">
-      {SECTIONS.map(({ key, icon, label }) => (
+      {sections.map(({ key, icon, label }) => (
         <Pressable
           key={key}
           accessibilityRole="tab"
@@ -107,11 +112,11 @@ export default function MunicipalityScreen() {
   ) : null;
 
   if (!access.is_staff && !showPoints) return <EmptyView icon="lock-closed-outline" text={t('mod.notStaff')} />;
-  if (showPoints && (section !== 'reports' || !access.is_staff)) {
+  if (sections.length > 1 && section !== 'reports' && sections.some((s) => s.key === section)) {
     return (
       <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
-        {access.is_staff ? segment : null}
-        {section === 'drops' ? <MysteryAdminPanel /> : <PointsAdminPanel />}
+        {segment}
+        {section === 'drops' ? <MysteryAdminPanel /> : section === 'qr' ? <QrAdminPanel /> : <PointsAdminPanel />}
       </ScrollView>
     );
   }
@@ -269,6 +274,7 @@ const styles = StyleSheet.create({
   cityGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   segment: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     backgroundColor: colors.background,
     borderRadius: 0,
     padding: 4,
@@ -276,7 +282,8 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   segmentBtn: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: '45%', // two per row, so four labels fit on a phone
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

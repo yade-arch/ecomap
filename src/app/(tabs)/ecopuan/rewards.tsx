@@ -1,31 +1,29 @@
-// EARTHCARE · Başarılarım: EcoPuan is turned into a badge with a thank-you code. A badge and its code
-// buy nothing anywhere (no goods, services or discounts) — keep it that way: the Play Store
-// declaration says the app has no financial features.
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+// EARTHCARE · Başarılarım: the badge ladder, and EcoPuan spent on a tea or a coffee with a QR code that
+// lives 90 seconds and works once. The rules are in the database (migration 20261229120000).
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, RadialGradient, Stop, Text as SvgText } from 'react-native-svg';
 
-import { fetchMyRedemptions, redeemReward } from '@/earthcare/api';
 import { ds, softShadow } from '@/earthcare/components/design';
 import { LevelLadder, LevelSummary } from '@/earthcare/components/levels';
+import { clock, RewardQrModal } from '@/earthcare/components/reward-qr-modal';
 import { EcHeader, EcNotice, EcScroll, RewardGlyph } from '@/earthcare/components/ui';
 import { useEcPoints } from '@/earthcare/points-context';
-import { ecErrorText, relativeTime } from '@/earthcare/strings';
+import { ecErrorText } from '@/earthcare/strings';
 import { ec, formatPoints, rewardTints } from '@/earthcare/theme';
-import type { Redemption, Reward } from '@/earthcare/types';
+import type { Reward } from '@/earthcare/types';
+import { useRewardQr } from '@/earthcare/use-reward-qr';
 import { useRewards } from '@/earthcare/use-rewards';
 import { useAuth } from '@/providers/auth';
 import { useI18n } from '@/i18n';
-import { confirm } from '@/ui/components';
 import { glassBg } from '@/ui/mode';
 
-// The municipal reward idea, shown only so people can see it is being worked on. It is NOT active:
-// no press, no cost, no "use" wording and no promise — the Play Store declaration says the app has no financial features.
+// Other municipal reward ideas, shown only so people can see it is being worked on. It is NOT active:
+// no press, no cost, no "use" wording and no promise.
 const MUNICIPAL_IDEAS = [
   { icon: 'bicycle', title: 'muniRewards.bike' },
-  { icon: 'cafe', title: 'muniRewards.cafe' },
   { icon: 'car', title: 'muniRewards.parking' },
   { icon: 'bread', title: 'muniRewards.bread' },
 ] as const;
@@ -36,50 +34,53 @@ export default function RewardsScreen() {
   const { t } = useI18n();
   const { balance, earned, reload } = useEcPoints();
   const { rewards, loading, error: catalogError, reload: reloadRewards } = useRewards();
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const { allowance, qr, secondsLeft, outcome, create, reload: reloadQr } = useRewardQr(userId);
+  const [picked, setPicked] = useState<Reward | null>(null);
+  const [qrOpen, setQrOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [codes, setCodes] = useState<Redemption[]>([]);
   const [refreshing, setRefreshing] = useState(false);
-
-  const loadCodes = useCallback(async () => {
-    if (!userId) return setCodes([]);
-    try {
-      setCodes((await fetchMyRedemptions(userId)));
-    } catch {
-      // the list is a convenience; errors are shown for actions only
-    }
-  }, [userId]);
+  const limitReached = allowance?.remaining === 0;
 
   useFocusEffect(
     useCallback(() => {
-      void loadCodes();
-    }, [loadCodes]),
+      void reloadQr().catch(() => {});
+    }, [reloadQr]),
   );
 
-  const create = async (reward: Reward) => {
+  // Only opens the confirmation; nothing is spent before "Evet / Onayla".
+  const pick = (reward: Reward) => {
     if (!userId) return router.push('/auth/sign-in');
     setError(null);
-    const ok = await confirm(
-      `${reward.title} rozeti için ${reward.cost} EcoPuan kullanılacak ve bir teşekkür kodu oluşacak. Kod hiçbir yerde ürün ya da indirim kazandırmaz. Devam edelim mi?`,
-      'Rozeti Al',
-      'Vazgeç',
-    );
-    if (!ok) return;
-    setBusyId(reward.id);
+    if (qr) return setQrOpen(true);
+    setPicked(reward);
+  };
+
+  const confirmPick = async () => {
+    if (!picked || busy) return;
+    setBusy(true);
+    setError(null);
     try {
-      const result = await redeemReward(reward.id);
+      await create(picked.id);
+      setQrOpen(true);
+      setPicked(null);
       void reload();
-      router.push({ pathname: '/ecopuan/redeem/[id]', params: { id: result.redemption_id } });
     } catch (e) {
       setError(ecErrorText(e));
     } finally {
-      setBusyId(null);
+      setBusy(false);
     }
+  };
+
+  const closeModal = () => {
+    setPicked(null);
+    setQrOpen(false);
+    setError(null);
   };
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await Promise.all([reload(), reloadRewards(), loadCodes()]);
+    await Promise.all([reload(), reloadRewards(), reloadQr().catch(() => {})]);
     setRefreshing(false);
   };
 
@@ -103,62 +104,69 @@ export default function RewardsScreen() {
             </Text>
             <Text style={styles.balanceUnit}>EcoPuan</Text>
           </View>
-          <Text style={styles.heroLink}>{userId ? 'Puan geçmişini gör ›' : 'Rozet almak için giriş yap ›'}</Text>
+          <Text style={styles.heroLink}>{userId ? 'Puan geçmişini gör ›' : 'Ödül almak için giriş yap ›'}</Text>
         </Pressable>
 
         {catalogError ? <EcNotice tone="danger" text={catalogError} /> : null}
-        {error ? <EcNotice tone="danger" text={error} /> : null}
+        {error && !picked ? <EcNotice tone="danger" text={error} /> : null}
+        {!qr && outcome === 'used' ? <EcNotice tone="success" text="QR kodun okutuldu ve kullanıldı. Afiyet olsun!" /> : null}
+        {!qr && outcome === 'expired' ? <EcNotice tone="danger" text="QR kodunun süresi doldu ve geçersiz oldu." /> : null}
 
-        <Text style={styles.section}>Teşekkür Kodu Al</Text>
+        <Text style={styles.section}>QR Kod ile Ödül Al</Text>
+        {qr ? (
+          <Pressable accessibilityRole="button" onPress={() => setQrOpen(true)} style={styles.banner}>
+            <Ionicons name="qr-code" size={26} color="#fff" />
+            <Text style={styles.bannerText}>
+              {qr.reward_title} kodun geçerli: {clock(secondsLeft)}. Göster
+            </Text>
+            <Ionicons name="arrow-forward" size={20} color="#fff" />
+          </Pressable>
+        ) : null}
+        {userId && allowance ? (
+          <Text style={styles.allowance}>
+            Kalan Aylık Kullanım Hakkı: {allowance.remaining}/{allowance.monthly_limit}
+          </Text>
+        ) : null}
+        {limitReached ? <EcNotice tone="danger" text={ecErrorText({ code: 'monthly_limit_reached' })} /> : null}
         <View style={styles.list}>
           {loading && rewards.length === 0 ? <ActivityIndicator color={ec.green} style={styles.loader} /> : null}
           {rewards.map((r, i) => {
             const tint = rewardTints[r.icon] ?? rewardTints.bicycle;
-            const affordable = balance != null && balance >= r.cost;
-            const busy = busyId === r.id;
-            const blocked = !!busyId || (!!userId && !affordable);
+            // a live code can always be reopened; the database checks both rules again
+            const blocked = !!userId && !qr && (limitReached || balance == null || balance < r.cost);
             return (
               <Pressable
                 key={r.id}
                 accessibilityRole="button"
-                accessibilityLabel={`${r.title}, ${r.cost} EcoPuan. Rozeti al`}
+                accessibilityLabel={`${r.title}, ${r.cost} puan. QR kod oluştur`}
                 accessibilityState={{ disabled: blocked }}
                 disabled={blocked}
-                onPress={() => void create(r)}
-                style={({ pressed }) => [styles.row, i > 0 && styles.rowLine, pressed && styles.pressed, userId && !affordable && styles.dim]}>
-                <View style={[styles.rowIcon, { backgroundColor: tint.bg }]}>{busy ? <ActivityIndicator color={ds.gradTo} /> : <RewardGlyph icon={r.icon} size={26} />}</View>
+                onPress={() => pick(r)}
+                style={({ pressed }) => [styles.row, i > 0 && styles.rowLine, pressed && styles.pressed, blocked && styles.dim]}>
+                <View style={[styles.rowIcon, { backgroundColor: tint.bg }]}>
+                  <RewardGlyph icon={r.icon} size={26} />
+                </View>
                 <View style={styles.flex}>
                   <Text style={styles.rowTitle} numberOfLines={1}>
                     {r.title}
                   </Text>
-                  <Text style={styles.rowCost}>{formatPoints(r.cost)} EcoPuan</Text>
+                  <Text style={styles.rowCost}>{formatPoints(r.cost)} Puan</Text>
                 </View>
-                <Ionicons name="chevron-forward" size={20} color={ec.muted} />
+                <Ionicons name="qr-code-outline" size={20} color={ec.muted} />
               </Pressable>
             );
           })}
         </View>
 
-        {codes.length > 0 ? (
-          <>
-            <Text style={styles.section}>Teşekkür kodlarım</Text>
-            {codes.map((c) => (
-              <Pressable
-                key={c.id}
-                accessibilityRole="button"
-                onPress={() => router.push({ pathname: '/ecopuan/redeem/[id]', params: { id: c.id } })}
-                style={({ pressed }) => [styles.codeRow, pressed && styles.pressed]}>
-                <MaterialCommunityIcons name="qrcode-scan" size={22} color={ds.gradTo} />
-                <View style={styles.flex}>
-                  <Text style={styles.rowTitle}>{c.reward?.title ?? 'Rozet'}</Text>
-                  <Text style={styles.codeMeta}>
-                    {c.code} · {relativeTime(c.created_at)}
-                  </Text>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color={ec.muted} />
-              </Pressable>
-            ))}
-          </>
+        {userId ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push({ pathname: '/ecopuan/history', params: { tab: 'qr' } })}
+            style={({ pressed }) => [styles.codeRow, pressed && styles.pressed]}>
+            <Ionicons name="time-outline" size={22} color={ds.gradTo} />
+            <Text style={[styles.rowTitle, styles.flex]}>QR Kod Geçmişi</Text>
+            <Ionicons name="chevron-forward" size={18} color={ec.muted} />
+          </Pressable>
         ) : null}
 
         {/* passive on purpose: plain views, nothing to tap */}
@@ -185,6 +193,15 @@ export default function RewardsScreen() {
           <Ionicons name="arrow-forward" size={20} color="#fff" />
         </Pressable>
       </EcScroll>
+      <RewardQrModal
+        reward={picked}
+        qr={qrOpen ? qr : null}
+        secondsLeft={secondsLeft}
+        busy={busy}
+        error={error}
+        onConfirm={() => void confirmPick()}
+        onClose={closeModal}
+      />
     </View>
   );
 }
@@ -238,7 +255,7 @@ const styles = StyleSheet.create({
   dim: { opacity: 0.55 },
   section: { fontSize: 17, fontWeight: '900', color: ds.ink },
   codeRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 0, ...glass },
-  codeMeta: { fontWeight: '400', color: ec.muted, fontSize: 12 },
+  allowance: { fontSize: 14, fontWeight: '800', color: ds.ink },
   banner: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 0, backgroundColor: ds.gradTo, ...softShadow },
   bannerText: { flex: 1, fontSize: 15, fontWeight: '800', color: '#fff' },
 });

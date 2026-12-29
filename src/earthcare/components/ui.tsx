@@ -352,6 +352,7 @@ export function RewardGlyph({ icon, size = 26, color }: { icon: string; size?: n
   }
   if (icon === 'bread') return <MaterialCommunityIcons name="baguette" size={size} color={c} />;
   if (icon === 'bicycle') return <MaterialCommunityIcons name="bicycle" size={size + 2} color={c} />;
+  if (icon === 'tea') return <MaterialCommunityIcons name="tea-outline" size={size} color={c} />;
   if (icon === 'cafe') return <MaterialCommunityIcons name="coffee-outline" size={size} color={c} />;
   if (icon === 'car') return <MaterialCommunityIcons name="car-outline" size={size} color={c} />;
   return <Ionicons name="gift-outline" size={size} color={c} />;

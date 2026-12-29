@@ -93,9 +93,17 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "EarthCare, kirlilik ve temizlenen alanların fotoğrafını çekmek için kamerayı kullanır.",
+          "cameraPermission": "EarthCare; kirlilik ve temizlenen alanların fotoğrafını çekmek, görevlilerin ödül QR kodlarını okutması için kamerayı kullanır.",
           "photosPermission": "EarthCare galerinize erişmez; tüm fotoğraflar sahteciliği önlemek için yalnızca uygulama içindeki kamerayla çekilir.",
           "microphonePermission": false
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "EarthCare; kirlilik ve temizlenen alanların fotoğrafını çekmek, görevlilerin ödül QR kodlarını okutması için kamerayı kullanır.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
         }
       ],
       "expo-status-bar",

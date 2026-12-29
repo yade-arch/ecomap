@@ -1,4 +1,4 @@
-// EcoPuan tab = its own stack (home -> Katkı Sağla / Ödüller / Puan Geçmişi / QR kod),
+// EcoPuan tab = its own stack (home -> Katkı Sağla / Ödüller / Puan Geçmişi),
 // so the main bottom bar (Harita · Sıralama · EcoPuan · Profil) stays visible on every EARTHCARE screen.
 import { Stack } from 'expo-router';
 

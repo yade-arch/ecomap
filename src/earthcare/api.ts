@@ -9,9 +9,16 @@ import type {
   EcSummary,
   LedgerEntry,
   PointsOperation,
-  RedeemResult,
-  Redemption,
   Reward,
+  RewardQr,
+  RewardQrAllowance,
+  RewardQrHistoryItem,
+  RewardQrLogEntry,
+  RewardQrPeriod,
+  RewardQrScan,
+  RewardQrStats,
+  RewardQrStatus,
+  RewardQrUser,
 } from './types';
 
 /** Error with the server's short code (e.g. 'not_allowed') and the HTTP-level SQLSTATE. */
@@ -68,31 +75,44 @@ export async function fetchRewards(): Promise<Reward[]> {
   return (data ?? []) as Reward[];
 }
 
-export async function redeemReward(rewardId: string): Promise<RedeemResult> {
-  const { data, error } = await supabase.rpc('redeem_reward', { p_reward_id: rewardId });
-  check(error);
-  return data as RedeemResult;
+type ServerQr = Omit<RewardQr, 'endsAt'> & { server_now: string };
+
+/**
+ * Puts the server's end time on this phone's clock, so a wrong phone clock cannot stretch or cut the
+ * countdown. Counting from the moment the request left, the phone closes the code slightly early, never late.
+ */
+function withLocalEnd(qr: ServerQr, requestedAt: number): RewardQr {
+  const { server_now, ...rest } = qr;
+  return { ...rest, endsAt: requestedAt + (Date.parse(qr.expires_at) - Date.parse(server_now)) };
 }
 
-export async function fetchRedemption(id: string): Promise<Redemption | null> {
-  const { data, error } = await supabase
-    .from('reward_redemptions')
-    .select(`id, user_id, reward_id, code, points_spent, status, expires_at, used_at, created_at, reward:rewards(${REWARD_COLUMNS})`)
-    .eq('id', id)
-    .maybeSingle();
+/** Spends the points and creates a 90-second code (one database transaction). */
+export async function createRewardQr(rewardId: string): Promise<RewardQr> {
+  const requestedAt = Date.now();
+  const { data, error } = await supabase.rpc('create_reward_qr', { p_reward_id: rewardId });
   check(error);
-  return (data as unknown as Redemption) ?? null;
+  return withLocalEnd(data as ServerQr, requestedAt);
 }
 
-export async function fetchMyRedemptions(userId: string, limit = 20): Promise<Redemption[]> {
-  const { data, error } = await supabase
-    .from('reward_redemptions')
-    .select(`id, user_id, reward_id, code, points_spent, status, expires_at, used_at, created_at, reward:rewards(${REWARD_COLUMNS})`)
-    .eq('user_id', userId)
-    .order('created_at', { ascending: false })
-    .limit(limit);
+/** Codes left this month, and the live code if there is one. */
+export async function fetchRewardQrAllowance(): Promise<RewardQrAllowance> {
+  const requestedAt = Date.now();
+  const { data, error } = await supabase.rpc('get_my_reward_qr');
   check(error);
-  return (data ?? []) as unknown as Redemption[];
+  const row = data as Omit<RewardQrAllowance, 'active'> & { active: ServerQr | null };
+  return { ...row, active: row.active ? withLocalEnd(row.active, requestedAt) : null };
+}
+
+export async function fetchRewardQrStatus(id: string): Promise<RewardQrStatus | null> {
+  const { data, error } = await supabase.from('reward_redemptions').select('status').eq('id', id).maybeSingle();
+  check(error);
+  return (data as { status: RewardQrStatus } | null)?.status ?? null;
+}
+
+export async function fetchRewardQrHistory(limit: number, offset: number): Promise<RewardQrHistoryItem[]> {
+  const { data, error } = await supabase.rpc('get_my_reward_qr_history', { p_limit: limit, p_offset: offset });
+  check(error);
+  return (data ?? []) as RewardQrHistoryItem[];
 }
 
 // ---------------------------------------------------------------------------
@@ -142,8 +162,37 @@ export async function fetchNames(ids: string[]): Promise<Record<string, string>>
   return out;
 }
 
-export async function markRedemptionUsed(code: string): Promise<{ status: string }> {
-  const { data, error } = await supabase.rpc('muni_use_redemption', { p_code: code });
+/** Desk staff: reads a scanned code. The database accepts each code once. */
+export async function scanRewardQr(payload: string): Promise<RewardQrScan> {
+  const { data, error } = await supabase.rpc('muni_use_reward_qr', { p_payload: payload });
   check(error);
-  return data as { status: string };
+  return data as RewardQrScan;
+}
+
+export async function fetchRewardQrStats(period: RewardQrPeriod): Promise<RewardQrStats> {
+  const { data, error } = await supabase.rpc('muni_reward_qr_stats', { p_period: period });
+  check(error);
+  return data as RewardQrStats;
+}
+
+export async function fetchRewardQrUsers(period: RewardQrPeriod, search: string, limit: number, offset: number): Promise<RewardQrUser[]> {
+  const { data, error } = await supabase.rpc('muni_reward_qr_users', {
+    p_period: period,
+    p_search: search.trim() || null,
+    p_limit: limit,
+    p_offset: offset,
+  });
+  check(error);
+  return (data ?? []) as RewardQrUser[];
+}
+
+export async function fetchRewardQrLog(period: RewardQrPeriod, userId: string | null, limit: number, offset: number): Promise<RewardQrLogEntry[]> {
+  const { data, error } = await supabase.rpc('muni_reward_qr_log', {
+    p_period: period,
+    p_user_id: userId,
+    p_limit: limit,
+    p_offset: offset,
+  });
+  check(error);
+  return (data ?? []) as RewardQrLogEntry[];
 }

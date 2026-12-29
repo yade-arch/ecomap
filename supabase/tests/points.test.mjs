@@ -153,27 +153,87 @@ catch (e) { ok(e.message === 'audit_log_is_append_only', 'even superuser UPDATE 
 try { await db.exec('delete from public.points_audit_log'); ok(false, 'superuser DELETE blocked'); }
 catch (e) { ok(e.message === 'audit_log_is_append_only', 'even superuser DELETE blocked by trigger'); }
 
-// The partner rewards are switched off in the app; re-enabled here to keep testing the redeem mechanics.
-await db.query('update public.rewards set active = true');
+console.log('\n[reward QR codes]');
+const catalogue = (await db.query('select id, slug, cost from public.rewards where active order by sort_order')).rows;
+ok(catalogue.map((x) => `${x.slug}:${x.cost}`).join() === 'cay:50,kahve:50', 'only Çay and Kahve are active, 50 points each');
+const [cay, kahve] = catalogue.map((x) => x.id);
+const oldBadge = (await db.query(`select id from public.rewards where slug = 'halk_cafe'`)).rows[0].id;
+const createQr = (uid, reward = cay) => as(uid, 'select public.create_reward_qr($1) x', [reward]);
+const useQr = async (uid, payload) => { const q = await as(uid, 'select public.muni_use_reward_qr($1) x', [payload]); return q.error ?? q.rows[0].x; };
+const myQr = async (uid) => (await as(uid, 'select public.get_my_reward_qr() x')).rows[0].x;
+const age = (id, seconds) => db.query(`update public.reward_redemptions set created_at = created_at - make_interval(secs => $2), expires_at = expires_at - make_interval(secs => $2) where id = $1`, [id, seconds]);
+{
+  const qr = (await createQr(ELIF)).rows?.[0].x;
+  ok((await bal(ELIF)) === 70, 'creating a code takes 50 points: 120 -> 70');
+  ok(new Date(qr.expires_at) - new Date(qr.created_at) === 90000, 'a code lives exactly 90 seconds');
+  const [prefix, body, sig] = qr.payload.split('.');
+  const data = JSON.parse(Buffer.from(body, 'base64url').toString());
+  ok(prefix === 'EARTHCARE1' && data.userId === ELIF && data.rewardType === 'cay' && data.expiresAt - data.createdAt === 90 && /^[0-9a-f-]{36}$/.test(data.token), 'payload has user, reward, times and token');
+  ok((await myQr(ELIF)).active.payload === qr.payload && (await myQr(ELIF)).remaining === 14, 'the owner can reopen the live code; 14 of 15 left');
+  r = await createQr(ELIF, kahve);
+  ok(r.error?.message === 'active_code_exists' && (await bal(ELIF)) === 70, 'a second tap while a code is live costs nothing');
+  r = await createQr(AYSE, oldBadge);
+  ok(r.error?.message === 'reward_not_found', 'old rewards cannot be bought');
 
-console.log('\n[rewards]');
-const cafe = (await db.query(`select id from public.rewards where slug = 'halk_cafe'`)).rows[0].id;
-const bike = (await db.query(`select id from public.rewards where slug = 'bike_rental'`)).rows[0].id;
-r = await as(ELIF, 'select public.redeem_reward($1) x', [cafe]);
-ok(r.rows?.[0].x.remaining === 20 && /^EC-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(r.rows[0].x.code), 'Elif redeems Halk Cafe: 120 -> 20, code ' + r.rows?.[0].x.code);
-const code = r.rows?.[0].x.code;
-r = await as(ELIF, 'select public.redeem_reward($1) x', [bike]);
-ok(r.error?.message === 'insufficient_points', 'insufficient balance refused');
-r = await as(ELIF, 'select public.get_my_earthcare_summary() s');
-ok(r.rows?.[0].s.total_points === 20 && r.rows[0].s.rewards_used === 1, 'summary: balance 20, 1 reward used');
-r = await as(AYSE, 'select count(*)::int n from public.reward_redemptions');
-ok(r.rows[0].n === 0, 'Ayşe cannot see Elif redemption');
-r = await as(ELIF, 'select public.muni_use_redemption($1) x', [code]);
-ok(r.error?.code === '42501', 'citizen cannot mark code used');
-r = await as(ADMIN, 'select public.muni_use_redemption($1) x', [code]);
-ok(r.rows?.[0].x.status === 'used', 'admin marks code used');
-r = await as(ADMIN, 'select public.muni_use_redemption($1) x', [code]);
-ok(r.rows?.[0].x.status === 'used', 'second use reports already used');
+  const forged = Buffer.from(JSON.stringify({ ...data, expiresAt: data.expiresAt + 9999 })).toString('base64url');
+  ok((await useQr(ADMIN, `${prefix}.${forged}.${sig}`)).status === 'invalid', 'a changed payload is refused');
+  for (const bad of ['', 'x', 'EARTHCARE:EC-AAAA-BBBB', 'a.b.c', `${prefix}.${body}`, `${prefix}.${body}.`, null])
+    ok((await useQr(ADMIN, bad)).status === 'invalid', 'refused: ' + JSON.stringify(bad)?.slice(0, 40));
+  ok((await useQr(ELIF, qr.payload)).code === '42501', 'a citizen cannot read codes');
+  let used = await useQr(ADMIN, qr.payload);
+  ok(used.accepted === true && used.status === 'used' && used.reward_title === 'Çay', 'staff reads the code');
+  used = await useQr(ADMIN, qr.payload);
+  ok(used.accepted === false && used.status === 'already_used', 'the same code is refused the second time');
+  ok((await myQr(ELIF)).active === null, 'a used code cannot be reopened');
+
+  const late = (await createQr(ELIF, kahve)).rows[0].x;
+  await age(late.id, 91);
+  ok((await myQr(ELIF)).active === null, 'an expired code cannot be reopened');
+  r = await as(ELIF, 'select * from public.get_my_reward_qr_history()');
+  ok(r.rows.map((x) => `${x.reward_title}:${x.points_spent}:${x.status}`).sort().join() === 'Kahve:50:expired,Çay:50:used', 'history: Çay used, Kahve expired');
+  ok(!/token|code|payload/.test(Object.keys(r.rows[0]).join()), 'history has no code');
+  ok((await useQr(ADMIN, late.payload)).status === 'expired', 'a code older than 90 seconds is refused');
+  ok((await bal(ELIF)) === 20, 'an expired code is not refunded');
+  r = await createQr(ELIF);
+  ok(r.error?.message === 'insufficient_points' && (await bal(ELIF)) === 20, 'balance never goes below zero');
+
+  r = await as(ELIF, 'select id, status from public.reward_redemptions');
+  ok(r.rows?.length === 2, 'a citizen reads their own rows');
+  for (const column of ['token', 'code', '*']) ok(!!(await as(ELIF, `select ${column} from public.reward_redemptions`)).error, `but not "${column}"`);
+  ok(!!(await as(ADMIN, 'select token from public.reward_redemptions')).error, 'not even an admin reads tokens');
+  ok(!!(await as(ADMIN, 'select * from private.reward_qr_key')).error, 'nobody reads the signing key');
+  ok(!!(await as(ELIF, `select private.reward_qr_sign('x')`)).error, 'nobody can sign from the app');
+  r = await as(AYSE, 'select count(*)::int n from public.reward_redemptions');
+  ok(r.rows[0].n === 0, 'Ayşe cannot see Elif redemption');
+  ok(!!(await as('anon', 'select public.create_reward_qr($1)', [cay])).error, 'anon cannot create a code');
+
+  // 15 codes in a calendar month
+  await as(ADMIN, `select public.muni_adjust_points($1, 'set', 1000, 'Limit denemesi')`, [MEHMET]);
+  for (let i = 0; i < 15; i++) {
+    const one = (await createQr(MEHMET, i % 2 ? kahve : cay)).rows[0].x;
+    if (i % 3 === 0) await useQr(ADMIN, one.payload);
+    else await db.query(`update public.reward_redemptions set expires_at = clock_timestamp() where id = $1`, [one.id]);
+  }
+  r = await createQr(MEHMET);
+  ok(r.error?.message === 'monthly_limit_reached' && (await bal(MEHMET)) === 250 && (await myQr(MEHMET)).remaining === 0, 'the 16th code of the month is refused, points untouched');
+  await as(ADMIN, `select public.muni_adjust_points($1, 'add', 50, 'Limit sonrası katkı')`, [MEHMET]);
+  ok((await bal(MEHMET)) === 300, 'points can still be earned after the limit');
+
+  // municipality report
+  for (const call of ['public.muni_reward_qr_stats()', 'public.muni_reward_qr_users()', 'public.muni_reward_qr_log()'])
+    ok((await as(MEHMET, `select ${call}`)).error?.code === '42501', `a citizen cannot call ${call}`);
+  const stats = async (p) => (await as(ADMIN, 'select public.muni_reward_qr_stats($1) x', [p])).rows?.[0].x;
+  const st = await stats('all');
+  ok(st.created === 17 && st.used === 6 && st.expired === 11 && st.points === 850, 'report: 17 created, 6 used, 11 expired');
+  await db.query(`update public.reward_redemptions set created_at = created_at - interval '40 days' where user_id = $1`, [MEHMET]);
+  ok((await stats('all')).created === 17 && (await stats('month')).created <= 2 && (await stats('day')).created <= 2, 'day and month filters leave older codes out');
+  ok((await myQr(MEHMET)).remaining === 15, 'a new month starts with 15 again');
+  ok(!!(await as(ADMIN, `select public.muni_reward_qr_stats('year')`)).error, 'unknown period refused');
+  r = await as(ADMIN, 'select * from public.muni_reward_qr_users()');
+  ok(r.rows?.[0].user_id === MEHMET && r.rows[0].created === 15 && r.rows[0].used === 5 && r.rows[1].created === 2, 'codes per user');
+  r = await as(ADMIN, `select * from public.muni_reward_qr_log('all', $1)`, [MEHMET]);
+  ok(r.rows?.length === 15 && r.rows.every((x) => x.user_name && x.reward_title && x.created_at && x.status), 'the log of one user');
+}
 
 console.log('\n[realtime publication]');
 const pub = (await db.query(`select tablename from pg_publication_tables where pubname = 'supabase_realtime' order by 1`)).rows.map((x) => x.tablename);
@@ -459,7 +519,7 @@ ok(r.rows[0].n === (await db.query('select count(*)::int n from public.world_coi
 
 // spending EcoPuan on a municipal reward does not touch World Coins
 const cAyse = await coins(AYSE);
-r = await as(AYSE, 'select public.redeem_reward($1) x', [cafe]);
+r = await createQr(AYSE);
 ok(!r.error && (await coins(AYSE)) === cAyse, 'redeeming EcoPuan for a reward leaves World Coins as they were');
 
 // history for the page
