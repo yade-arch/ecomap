@@ -11,6 +11,7 @@ import { BalanceCard, Card, EcHeader, EcNotice, EcScroll, LiveBadge, PrimaryButt
 import { useEcPoints } from '@/earthcare/points-context';
 import { LEDGER_LABEL, OPERATION_LABEL, dateTime, relativeTime } from '@/earthcare/strings';
 import { cardShadow, ec, formatPoints } from '@/earthcare/theme';
+import { maskEmail } from '@/lib/mask-email';
 import { useAuth } from '@/providers/auth';
 
 const TABS = [
@@ -78,7 +79,7 @@ export default function EcProfile() {
           </View>
           <View style={styles.flex}>
             <Text style={styles.name}>{profile?.display_name}</Text>
-            <Text style={styles.email}>{session?.user.email}</Text>
+            <Text style={styles.email}>{maskEmail(session?.user.email)}</Text>
             <View style={styles.rankRow}>
               <MaterialCommunityIcons name="podium-gold" size={16} color={ec.sun} />
               <Text style={styles.rank}>{summary?.rank ? `Sıralama: ${summary.rank}.` : 'Sıralama gizli'}</Text>
