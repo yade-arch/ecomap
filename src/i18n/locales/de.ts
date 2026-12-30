@@ -204,6 +204,7 @@ export const de: Partial<Strings> = {
   "menu.back": "Zurück",
   "menu.contribute": "Problem melden",
   "menu.achievements": "Meine Erfolge",
+  "menu.qr": "QR-Code",
   "muniRewards.title": "Studie zu kommunalen Prämien",
   "muniRewards.badge": "In Projektphase",
   "muniRewards.bike": "Fahrradverleih",

@@ -346,6 +346,7 @@ export const tr: Strings = {
   "menu.back": "Geri",
   "menu.contribute": "Çevresel Katkı Bildir",
   "menu.achievements": "Başarılarım",
+  "menu.qr": "QR Kod",
   "muniRewards.title": "Belediye ödül çalışması",
   "muniRewards.badge": "Proje aşamasında",
   "muniRewards.bike": "Bisiklet kiralama",

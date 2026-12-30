@@ -319,6 +319,7 @@ export const ru: Partial<Strings> = {
   "menu.back": "Назад",
   "menu.contribute": "Сообщить о проблеме",
   "menu.achievements": "Мои достижения",
+  "menu.qr": "QR-код",
   "muniRewards.title": "Проект муниципальных поощрений",
   "muniRewards.badge": "Стадия проекта",
   "muniRewards.bike": "Прокат велосипедов",

@@ -319,6 +319,7 @@ export const ar: Partial<Strings> = {
   "menu.back": "رجوع",
   "menu.contribute": "أبلغ عن مشكلة",
   "menu.achievements": "إنجازاتي",
+  "menu.qr": "رمز QR",
   "muniRewards.title": "دراسة مكافآت البلدية",
   "muniRewards.badge": "في مرحلة المشروع",
   "muniRewards.bike": "استئجار الدراجات",

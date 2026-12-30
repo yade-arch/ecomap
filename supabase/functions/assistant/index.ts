@@ -16,7 +16,7 @@ App facts:
 - Report pollution: "Çevresel Katkı Bildir" button, live camera photo only (no gallery), location is added,
   AI checks the photo; approved reports earn EcoPuan.
 - EcoPuan: from approved reports, approved cleanups, bike rides, and walking on iPhone only (Eko-Ulaşım), Hidden Treasure zones.
-  Spent in "Başarılarım" on a tea or a coffee, 50 EcoPuan each. After confirming, a single-use QR code opens for 90 seconds and is
+  Badges ("Başarılarım") come by themselves from points earned. Points are spent on the separate "QR Kod" screen on a tea or a coffee, 50 EcoPuan each. After confirming, a single-use QR code opens for 90 seconds and is
   read by staff; an expired code is not refunded. At most 15 codes per calendar month; earning has no limit.
 - World Coins: separate currency earned from approved contributions; only for decorating "My World".
 - My World (Dünyam): the user's own floating island. Approved contributions earn World Coins; the user buys

@@ -26,7 +26,7 @@ import { glassBg, isDark } from '@/ui/mode';
 
 const BALANCE_INFO =
   'Onaylanan bildirim ve temizliklerin ile yerel etkinliklerden EcoPuan kazanırsın. ' +
-  'Puanlarınla Başarılarım bölümünden çay ya da kahve alabilirsin.';
+  'Puanlarınla QR Kod bölümünden çay ya da kahve alabilirsin.';
 
 // the page colour the photo melts into (same as the header)
 const PAGE = ds.bgTop;
@@ -136,11 +136,21 @@ export function EarthcareHomeScreen() {
           <View style={styles.grid}>
             <Card
               title="Başarılarım"
-              sub="Rozetler ve Ödüller"
+              sub="Rozetler"
               onPress={() => go('/ecopuan/rewards')}
               icon={
                 <IconTile bg="#FFF1E0">
                   <Ionicons name="ribbon" size={26} color="#F28C28" />
+                </IconTile>
+              }
+            />
+            <Card
+              title="QR Kod"
+              sub="Çay ve Kahve"
+              onPress={() => go('/ecopuan/qr')}
+              icon={
+                <IconTile bg="#E6F7EE">
+                  <Ionicons name="qr-code" size={24} color="#0B8F5A" />
                 </IconTile>
               }
             />
@@ -236,7 +246,7 @@ const styles = StyleSheet.create({
     Platform.OS === 'web'
       ? ({ borderRadius: 0, boxShadow: '0 0 0 4px rgba(120,235,160,0.35), 0 10px 28px rgba(34,180,90,0.45)' } as object)
       : { borderRadius: 0, shadowColor: '#34C76F', shadowOpacity: 0.5, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 9 },
-  grid: { flexDirection: 'row', gap: 10 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   me: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, ...glass },
   meName: { fontSize: 16, fontWeight: '900', color: ds.ink },
   meSub: { fontSize: 12.5, fontWeight: '600', color: ds.sub, marginTop: 1 },
@@ -245,7 +255,7 @@ const styles = StyleSheet.create({
   team: { flexDirection: 'row', alignItems: 'center', gap: 14, alignSelf: 'center', width: '100%', maxWidth: 420, marginTop: 4, marginBottom: 12, paddingVertical: 14, paddingHorizontal: 16, backgroundColor: isDark ? ds.card : '#FFFFFF', borderWidth: 1, borderColor: ds.cardBorder, ...softShadow },
   teamLogo: { width: 64, height: 64 },
   teamText: { flex: 1, fontSize: 13.5, fontWeight: '700', color: ds.ink, lineHeight: 19 },
-  card: { flex: 1, alignItems: 'flex-start', gap: 3, borderRadius: 0, paddingVertical: 12, paddingHorizontal: 10, ...glass },
+  card: { flexGrow: 1, flexBasis: '45%', alignItems: 'flex-start', gap: 3, borderRadius: 0, paddingVertical: 12, paddingHorizontal: 10, ...glass },
   cardTitle: { fontSize: 13.5, fontWeight: '900', color: ds.ink, marginTop: 5 },
   cardSub: { fontSize: 11, color: ds.sub },
 });

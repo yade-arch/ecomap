@@ -46,7 +46,7 @@ export const FAQ: Faq[] = [
   },
   {
     keys: ['hangi ödül', 'ödüller neler', 'ne alabilirim', 'rozet', 'başarı'],
-    answer: 'Başarılarım ekranında EcoPuan ile çay ya da kahve alabilirsin; ikisi de 50 puan. Çevre rozetlerin ise kazandığın toplam puanla kendiliğinden yükselir.',
+    answer: 'QR Kod ekranında EcoPuan ile çay ya da kahve alabilirsin; ikisi de 50 puan. Çevre rozetlerin ise kazandığın toplam puanla kendiliğinden yükselir.',
   },
   {
     keys: ['puan gelmedi', 'puanım gelmedi', 'puan eklenmedi', 'neden puan'],
@@ -159,7 +159,7 @@ export const FAQ: Faq[] = [
   {
     keys: ['kod', 'qr kod', 'kodu', 'kod aldım', 'kodu aldıktan', 'nerede kullan', 'nasıl kullan', 'okut', 'anlaşmalı'],
     answer:
-      'Başarılarım ekranında çay ya da kahve seçip onayladığında 90 saniye geçerli, tek kullanımlık bir QR kod açılır. Kodu hemen görevliye okut. Ayda en fazla 15 kod oluşturabilirsin; eski kodlar tekrar açılamaz.',
+      'QR Kod ekranında çay ya da kahve seçip onayladığında 90 saniye geçerli, tek kullanımlık bir QR kod açılır. Kodu hemen görevliye okut. Ayda en fazla 15 kod oluşturabilirsin; eski kodlar tekrar açılamaz.',
   },
   {
     keys: ['nedir', 'ne işe', 'uygulama', 'earthcare', 'ecomap', 'amaç', 'ne yapar'],
@@ -216,7 +216,7 @@ export const FAQ: Faq[] = [
   {
     keys: ['ödül', 'ecorewards', 'qr', 'harca', 'kupon'],
     answer:
-      'Başarılarım ekranında 50 puana çay ya da kahve alabilirsin. Ürüne dokun, onayla; QR kodun oluşur ve puan o anda düşülür. Kod 90 saniye geçerlidir.',
+      'QR Kod ekranında 50 puana çay ya da kahve alabilirsin. Ürüne dokun, onayla; QR kodun oluşur ve puan o anda düşülür. Kod 90 saniye geçerlidir.',
   },
   {
     keys: ['world coin', 'wc', 'coin'],

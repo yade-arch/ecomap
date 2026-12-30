@@ -319,6 +319,7 @@ export const it: Partial<Strings> = {
   "menu.back": "Indietro",
   "menu.contribute": "Segnala un problema",
   "menu.achievements": "I miei traguardi",
+  "menu.qr": "Codice QR",
   "muniRewards.title": "Studio sui premi comunali",
   "muniRewards.badge": "In fase di progetto",
   "muniRewards.bike": "Noleggio bici",

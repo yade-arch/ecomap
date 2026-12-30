@@ -66,6 +66,7 @@ export const ECOPUAN_HOME = '/ecopuan' as Href;
 const MENU: { label: StringKey; icon: IonName; href: Href }[] = [
   { label: 'menu.contribute', icon: 'camera-outline', href: '/ecopuan/contribute' },
   { label: 'menu.achievements', icon: 'ribbon-outline', href: '/ecopuan/rewards' },
+  { label: 'menu.qr', icon: 'qr-code-outline', href: '/ecopuan/qr' },
   { label: 'menu.mobility', icon: WALK_ENABLED ? 'walk-outline' : 'bicycle-outline', href: '/ecopuan/mobility' },
   { label: 'menu.history', icon: 'time-outline', href: '/ecopuan/history' },
   { label: 'notif.title', icon: 'notifications-outline', href: '/notifications' },

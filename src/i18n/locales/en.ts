@@ -346,6 +346,7 @@ export const en = {
   "menu.back": "Back",
   "menu.contribute": "Report a problem",
   "menu.achievements": "My achievements",
+  "menu.qr": "QR code",
   "muniRewards.title": "Municipal rewards study",
   "muniRewards.badge": "Project stage",
   "muniRewards.bike": "Bike rental",
