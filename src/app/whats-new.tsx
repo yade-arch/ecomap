@@ -6,6 +6,7 @@ import { EcHeader, EcScroll } from '@/earthcare/components/ui';
 import { RELEASE } from '@/earthcare/release';
 import { NewsList, RELEASE_NOTES } from '@/earthcare/whats-new';
 import { useI18n } from '@/i18n';
+import { themed } from '@/ui/mode';
 
 export default function WhatsNewScreen() {
   const { t } = useI18n();
@@ -24,8 +25,8 @@ export default function WhatsNewScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1 },
   card: { gap: 14 },
   release: { fontSize: 17, fontWeight: '900', color: ds.ink },
-});
+}));

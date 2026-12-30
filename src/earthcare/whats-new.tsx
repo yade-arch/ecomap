@@ -14,6 +14,7 @@ import { useAuth } from '@/providers/auth';
 
 import { ds, GradientButton, softShadow } from './components/design';
 import { PLAY_PACKAGE, RELEASE, VERSION_URL } from './release';
+import { themed } from '@/ui/mode';
 
 type IonName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -277,7 +278,7 @@ export function WhatsNewPrompt() {
   return null;
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1 },
   backdrop: { flex: 1, backgroundColor: 'rgba(8,24,17,0.55)', alignItems: 'center', justifyContent: 'center', padding: 20 },
   card: { width: '100%', maxWidth: 420, maxHeight: '88%', backgroundColor: ds.card, padding: 20, gap: 14, borderWidth: 1, borderColor: ds.cardBorder, ...softShadow },
@@ -295,4 +296,4 @@ const styles = StyleSheet.create({
   noteText: { flex: 1, fontSize: 14, color: ds.ink, lineHeight: 19 },
   later: { alignItems: 'center', paddingVertical: 6 },
   laterText: { fontSize: 14.5, fontWeight: '700', color: ds.sub },
-});
+}));

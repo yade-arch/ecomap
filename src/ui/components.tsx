@@ -19,7 +19,7 @@ import {
 import type { Translate } from '@/i18n';
 import type { ReportStatus, Severity } from '@/lib/types';
 
-import { isDark } from './mode';
+import { isDark, themed } from './mode';
 import { colors, font, severityColor, spacing } from './theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -183,7 +183,7 @@ export function confirm(message: string, okLabel: string, cancelLabel: string): 
   });
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   button: {
     minHeight: 48,
     paddingHorizontal: spacing.lg,
@@ -236,4 +236,4 @@ const styles = StyleSheet.create({
   muted: { fontSize: font.body, color: colors.textMuted },
   emptyText: { textAlign: 'center' },
   sectionTitle: { fontSize: font.large, fontWeight: '700', color: colors.text },
-});
+}));

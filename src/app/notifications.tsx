@@ -16,9 +16,8 @@ import { formatDateTime, useI18n } from '@/i18n';
 import { fetchNotifications, markNotificationRead } from '@/lib/api';
 import type { AppNotification } from '@/lib/types';
 import { useAuth } from '@/providers/auth';
-import { isDark } from '@/ui/mode';
+import { isDark, themed } from '@/ui/mode';
 
-const UNREAD_BG = isDark ? '#173A2B' : '#E7F8EC';
 
 export default function NotificationsScreen() {
   const { t, language } = useI18n();
@@ -128,7 +127,7 @@ export default function NotificationsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1 },
   loader: { padding: 30 },
   empty: { alignItems: 'center', gap: 10, paddingVertical: 50 },
@@ -136,11 +135,11 @@ const styles = StyleSheet.create({
   readAll: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 46, borderWidth: 1.5, borderColor: ds.gradTo, backgroundColor: ds.card },
   readAllText: { color: ds.gradTo, fontWeight: '800', fontSize: 14.5 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, minHeight: 64, backgroundColor: ds.card, borderWidth: 1, borderColor: ds.cardBorder, ...softShadow },
-  unread: { backgroundColor: UNREAD_BG, borderColor: ds.gradFrom },
+  unread: { backgroundColor: isDark ? '#173A2B' : '#E7F8EC', borderColor: ds.gradFrom },
   pressed: { opacity: 0.85 },
   icon: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#E3F7E9', alignItems: 'center', justifyContent: 'center' },
   body: { flex: 1, gap: 3 },
   title: { fontSize: 14, color: ds.ink, fontWeight: '600', lineHeight: 19 },
   titleUnread: { fontWeight: '800' },
   muted: { fontSize: 12, color: ds.sub },
-});
+}));

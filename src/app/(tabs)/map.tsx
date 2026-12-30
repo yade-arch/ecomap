@@ -23,7 +23,7 @@ import type { MapFocus, MapMarker, MapZone, MarkerKind } from '@/map/types';
 import { useAuth } from '@/providers/auth';
 import { Button, Notice, SeverityBadge, StatusBadge } from '@/ui/components';
 import { colors, font, shadow, spacing } from '@/ui/theme';
-import { glassBg, paper } from '@/ui/mode';
+import { glassBg, paper, themed } from '@/ui/mode';
 
 type Filter = 'all' | 'active' | 'resolved' | 'cleaned';
 
@@ -399,7 +399,7 @@ export default function MapScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   drop: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -491,4 +491,4 @@ const styles = StyleSheet.create({
   cardGo: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 34, paddingHorizontal: 14, borderRadius: 0, backgroundColor: ds.gradFrom, alignSelf: 'flex-end' },
   cardGoText: { color: '#fff', fontWeight: '800', fontSize: 13 },
   pressed: { opacity: 0.8 },
-});
+}));

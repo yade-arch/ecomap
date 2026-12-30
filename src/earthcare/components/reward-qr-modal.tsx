@@ -8,6 +8,7 @@ import { exactDateTime } from '../strings';
 import { ec, rewardTints } from '../theme';
 import type { Reward, RewardQr } from '../types';
 import { EcNotice, PrimaryButton, RewardGlyph } from './ui';
+import { themed } from '@/ui/mode';
 
 /** 90 -> 01:30 */
 export function clock(seconds: number): string {
@@ -100,7 +101,7 @@ function LiveCode({ qr, secondsLeft, onClose }: { qr: RewardQr; secondsLeft: num
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: ec.overlay, alignItems: 'center', justifyContent: 'center', padding: 16 },
   scroll: { flexGrow: 0, width: '100%', maxWidth: 420, backgroundColor: ec.card },
   sheet: { padding: 20, gap: 14 },
@@ -118,4 +119,4 @@ const styles = StyleSheet.create({
   created: { fontSize: 14, fontWeight: '700', color: ec.ink, textAlign: 'center' },
   hide: { alignSelf: 'center', paddingVertical: 6 },
   hideText: { fontSize: 13, fontWeight: '600', color: ec.muted, textDecorationLine: 'underline' },
-});
+}));

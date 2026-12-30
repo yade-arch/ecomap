@@ -1,13 +1,13 @@
 // The pictures of My World (made by design/myworld/build-assets.mjs from the design artwork).
-import { isDark } from '@/ui/mode';
+import { isDark, themed } from '@/ui/mode';
 
 import type { ItemId } from './items';
 
-export const ART = {
+export const ART = themed(() => ({
   island: isDark ? require('@/assets/images/world/island-night.webp') : require('@/assets/images/world/island.webp'),
   islet: isDark ? require('@/assets/images/world/islet-night.webp') : require('@/assets/images/world/islet.webp'),
   clouds: [require('@/assets/images/world/cloud1.webp'), require('@/assets/images/world/cloud2.webp'), require('@/assets/images/world/cloud3.webp')],
-};
+}));
 
 /** width / height of the cloud pictures */
 export const CLOUD_RATIO = [420 / 210, 360 / 170, 520 / 220];

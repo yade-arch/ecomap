@@ -35,6 +35,7 @@ import { useAuth } from '@/providers/auth';
 import { ExtraPhotos } from '@/ui/extra-photos';
 import { Button, EmptyView, LoadingView, Notice, SectionTitle, SeverityBadge, StatusBadge, confirm } from '@/ui/components';
 import { colors, font, spacing } from '@/ui/theme';
+import { themed } from '@/ui/mode';
 
 type Tone = 'info' | 'success' | 'warning' | 'danger';
 
@@ -468,7 +469,7 @@ export default function ReportDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.lg, gap: spacing.md },
   photos: { flexDirection: 'row', gap: spacing.sm },
@@ -530,4 +531,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dim: { opacity: 0.5 },
-});
+}));

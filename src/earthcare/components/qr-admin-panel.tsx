@@ -14,6 +14,7 @@ import { Loading } from './admin';
 import { QrScanner } from './qr-scanner';
 import { MoreButton, RewardQrLog, usePages } from './reward-qr-log';
 import { EcNotice, PrimaryButton } from './ui';
+import { themed } from '@/ui/mode';
 
 const PERIODS: { key: RewardQrPeriod; label: string }[] = [
   { key: 'day', label: 'Bugün' },
@@ -157,7 +158,7 @@ function Users({ period, onPick }: { period: RewardQrPeriod; onPick: (user: Rewa
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   root: { gap: 14 },
   flex: { flex: 1 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -172,4 +173,4 @@ const styles = StyleSheet.create({
   user: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, backgroundColor: ec.card, borderWidth: 1, borderColor: ec.line },
   name: { fontWeight: '600', color: ec.ink, fontSize: 14.5 },
   count: { fontWeight: '800', color: ec.green, fontSize: 18 },
-});
+}));

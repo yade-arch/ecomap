@@ -21,6 +21,7 @@ import { MuniBadge } from '@/municipal/MuniSection';
 import { useAuth } from '@/providers/auth';
 import { Button, Chip, EmptyView, LoadingView, Notice, SeverityBadge } from '@/ui/components';
 import { colors, font, radius, spacing } from '@/ui/theme';
+import { themed } from '@/ui/mode';
 
 const CITY_OPTIONS = TR_CITIES.map((c) => ({ value: c as string, label: c }));
 
@@ -227,7 +228,7 @@ export default function MunicipalityScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.surface },
   content: { padding: spacing.md, gap: spacing.md },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
@@ -294,4 +295,4 @@ const styles = StyleSheet.create({
   segmentBtnOn: { backgroundColor: colors.primarySoft },
   segmentText: { fontSize: font.small, fontWeight: '600', color: colors.textMuted },
   segmentTextOn: { color: colors.primaryDark },
-});
+}));

@@ -11,6 +11,7 @@ import { ecErrorText, relativeTime } from '@/earthcare/strings';
 import { cardShadow, ec, formatPoints } from '@/earthcare/theme';
 import { requestWalkPermission, syncWalk, useWalk, WALK_ENABLED } from '@/earthcare/walk';
 import { useAuth } from '@/providers/auth';
+import { themed } from '@/ui/mode';
 
 // Same rules as the server defaults (app_config eco.*); the server response overrides them.
 const WALK_STEPS = 3000;
@@ -278,7 +279,7 @@ export default function MobilityScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1 },
   pageTitle: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   pageTitleText: { fontWeight: '800', fontSize: 22, color: ec.ink },
@@ -329,4 +330,4 @@ const styles = StyleSheet.create({
   histText: { flex: 1, color: ec.text, fontSize: 12.5 },
   histPts: { fontWeight: '700', color: ec.green, fontSize: 12.5 },
   footnote: { color: ec.muted, fontSize: 11.5, lineHeight: 16 },
-});
+}));

@@ -14,6 +14,7 @@ import { type PlayerLevel, stageIndex, STAGES } from './model';
 import { itemKey, useWorldText, type WorldKey } from './strings';
 import { cardShadow, world } from './theme';
 import type { CoinTx } from './use-world-shop';
+import { themed } from '@/ui/mode';
 
 export function Sheet({ visible, title, onClose, children }: { visible: boolean; title: string; onClose: () => void; children: ReactNode }) {
   const insets = useSafeAreaInsets();
@@ -126,7 +127,7 @@ export function LevelUpCard({ level, points, onClose }: { level: number; points:
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1, gap: 3 },
   scrim: { flex: 1, backgroundColor: world.scrim, justifyContent: 'flex-end' },
   centre: { justifyContent: 'center', alignItems: 'center', padding: 24 },
@@ -149,4 +150,4 @@ const styles = StyleSheet.create({
   rewardText: { color: world.accent, fontSize: 17, fontWeight: '800' },
   button: { marginTop: 6, alignSelf: 'stretch', alignItems: 'center', paddingVertical: 12, borderRadius: 20, backgroundColor: world.accent },
   buttonText: { color: world.onAccent, fontSize: 14, fontWeight: '800' },
-});
+}));

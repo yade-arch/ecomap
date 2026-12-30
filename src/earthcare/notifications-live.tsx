@@ -18,6 +18,7 @@ import { useAuth } from '@/providers/auth';
 import { ds, softShadow } from './components/design';
 import { notificationText } from './notification-text';
 import { ensurePushChannel, hasRemotePush, keepPushRegistered, listenForPushTaps, PUSH_CHANNEL_ID, registerPush, requestPushPermission } from './push';
+import { themed } from '@/ui/mode';
 
 interface NotificationsValue {
   unread: number;
@@ -174,9 +175,9 @@ export function useNotifications(): NotificationsValue {
   return useContext(Ctx) ?? { unread: 0, refresh: async () => {}, markAllRead: async () => {} };
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   wrap: { position: 'absolute', left: 12, right: 12, zIndex: 50, alignItems: 'center' },
   banner: { width: '100%', maxWidth: 560, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, backgroundColor: ds.card, borderWidth: 1, borderColor: ds.gradFrom, borderLeftWidth: 5, ...softShadow },
   icon: { width: 32, height: 32, borderRadius: 16, backgroundColor: ds.gradTo, alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1, fontSize: 13.5, fontWeight: '700', color: ds.ink },
-});
+}));

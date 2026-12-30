@@ -17,7 +17,7 @@ import { useRewardQr } from '@/earthcare/use-reward-qr';
 import { useRewards } from '@/earthcare/use-rewards';
 import { useI18n } from '@/i18n';
 import { useAuth } from '@/providers/auth';
-import { glassBg } from '@/ui/mode';
+import { glassBg, themed } from '@/ui/mode';
 
 export default function RewardQrScreen() {
   const router = useRouter();
@@ -162,9 +162,9 @@ export default function RewardQrScreen() {
   );
 }
 
-const glass = { backgroundColor: glassBg(0.92), borderWidth: 1, borderColor: ds.cardBorder, ...softShadow } as const;
+const glass = themed(() => ({ backgroundColor: glassBg(0.92), borderWidth: 1, borderColor: ds.cardBorder, ...softShadow } as const));
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1 },
   list: { borderRadius: 0, overflow: 'hidden', ...glass },
   loader: { padding: 18 },
@@ -180,4 +180,4 @@ const styles = StyleSheet.create({
   allowance: { fontSize: 14, fontWeight: '800', color: ds.ink },
   banner: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 0, backgroundColor: ds.gradTo, ...softShadow },
   bannerText: { flex: 1, fontSize: 15, fontWeight: '800', color: '#fff' },
-});
+}));

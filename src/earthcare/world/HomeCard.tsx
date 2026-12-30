@@ -9,6 +9,7 @@ import { ISLAND_SIZE } from './garden';
 import { playerLevel, stageIndex, STAGES } from './model';
 import { useWorldText, type WorldKey } from './strings';
 import { cardShadow, world } from './theme';
+import { themed } from '@/ui/mode';
 
 export function HomeCard({ title, itemXp, onPress }: { title: string; itemXp: number; onPress: () => void }) {
   const rank = playerLevel(itemXp);
@@ -47,7 +48,7 @@ export function HomeCard({ title, itemXp, onPress }: { title: string; itemXp: nu
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   card: { height: 290, borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: world.border, justifyContent: 'flex-end', ...cardShadow },
   pressed: { opacity: 0.9, transform: [{ scale: 0.985 }] },
   cloudLeft: { position: 'absolute', left: -36, top: 24, width: 170 },
@@ -60,4 +61,4 @@ const styles = StyleSheet.create({
   sub: { color: world.muted, fontSize: 12.5, fontWeight: '600' },
   enter: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 13, minHeight: 36, borderRadius: 18, backgroundColor: world.accent },
   enterText: { color: world.onAccent, fontSize: 13, fontWeight: '800' },
-});
+}));

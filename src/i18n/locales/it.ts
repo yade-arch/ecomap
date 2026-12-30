@@ -331,7 +331,6 @@ export const it: Partial<Strings> = {
   "menu.news": "Novità",
   "menu.appearanceLight": "Chiaro",
   "menu.appearanceDark": "Scuro",
-  "profile.appearanceSaved": "Aspetto salvato. Si applica dopo aver riaperto l’app.",
   "profile.changePhoto": "Cambia foto del profilo",
   "profile.photoSource": "Da dove prendere la foto?",
   "profile.gallery": "Galleria",

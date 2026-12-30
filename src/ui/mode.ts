@@ -1,14 +1,12 @@
-// Light / dark appearance. The choice is read once, synchronously, before any colour token is
-// built, so every StyleSheet in the app picks the right palette. Changing it therefore reloads the
-// app's JavaScript (web page reload, in-app reload on the phone) so every screen is rebuilt at once.
-import { reloadAppAsync } from 'expo';
+// Light / dark appearance, switched while the app keeps running (no reload).
+// Colours and StyleSheets are built with themed(): on a switch each one is rebuilt in place, then the
+// open screens are drawn again (ThemedScreen). Navigation, sign-in and providers stay as they are.
 import 'expo-sqlite/localStorage/install';
-import { Appearance, Platform } from 'react-native';
+import { useSyncExternalStore } from 'react';
+import { Appearance } from 'react-native';
 
 export type AppearanceMode = 'system' | 'light' | 'dark';
 const KEY = 'ecomap.appearance';
-// set just before the reload, so the app comes back to the profile screen instead of the map
-const RETURN_KEY = 'ecomap.appearance.return';
 
 function readMode(): AppearanceMode {
   try {
@@ -20,46 +18,50 @@ function readMode(): AppearanceMode {
   return 'light';
 }
 
-export const appearanceMode: AppearanceMode = readMode();
-export const isDark = appearanceMode === 'dark' || (appearanceMode === 'system' && Appearance.getColorScheme() === 'dark');
+const darkFor = (mode: AppearanceMode) => mode === 'dark' || (mode === 'system' && Appearance.getColorScheme() === 'dark');
+const paperFor = (dark: boolean) => (dark ? '#16231E' : '#FFFFFF');
 
-function takeReturnFlag(): boolean {
-  try {
-    const flag = localStorage.getItem(RETURN_KEY) === '1';
-    localStorage.removeItem(RETURN_KEY);
-    return flag;
-  } catch {
-    return false;
-  }
+let current = readMode();
+// Live values: read them while drawing or inside themed(), never copy them into a module constant.
+export let isDark = darkFor(current);
+/** Card / sheet surface (white in light mode). */
+export let paper = paperFor(isDark);
+/** Translucent card surface. */
+export const glassBg = (alpha: number) => (isDark ? `rgba(22, 35, 30, ${alpha})` : `rgba(255, 255, 255, ${alpha})`);
+
+// In creation order, so a token is always rebuilt before the styles that use it.
+const rebuilds: (() => void)[] = [];
+
+/** An object that depends on the appearance. It keeps its identity; its contents follow the mode. */
+export function themed<T extends object>(build: () => T): T {
+  const value = { ...build() };
+  rebuilds.push(() => Object.assign(value, build()));
+  return value;
 }
 
-/** True once, on the first screen after a theme change reloaded the app. */
-export let returnToProfile = takeReturnFlag();
-export function clearReturnToProfile() {
-  returnToProfile = false;
-}
+const listeners = new Set<() => void>();
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
 
-/** Saves the choice and reloads the app so it applies everywhere; rejects if the reload failed. */
-export async function setAppearanceMode(mode: AppearanceMode): Promise<void> {
+/** Applies the choice at once and remembers it for the next start. */
+export function setAppearanceMode(mode: AppearanceMode): void {
+  if (mode === current) return;
   try {
     localStorage.setItem(KEY, mode);
   } catch {
-    // ignore
+    // not saved: it still applies until the app is closed
   }
-  if (Platform.OS === 'web') {
-    // the address stays the same, so the current screen comes back by itself
-    window.location.reload();
-    return;
-  }
-  try {
-    localStorage.setItem(RETURN_KEY, '1');
-  } catch {
-    // ignore
-  }
-  await reloadAppAsync('appearance changed');
+  current = mode;
+  isDark = darkFor(mode);
+  paper = paperFor(isDark);
+  rebuilds.forEach((rebuild) => rebuild());
+  listeners.forEach((listener) => listener());
 }
 
-/** Card / sheet surface (white in light mode). */
-export const paper = isDark ? '#16231E' : '#FFFFFF';
-/** Translucent card surface. */
-export const glassBg = (alpha: number) => (isDark ? `rgba(22, 35, 30, ${alpha})` : `rgba(255, 255, 255, ${alpha})`);
+export function useAppearance(): AppearanceMode {
+  return useSyncExternalStore(subscribe, () => current, () => current);
+}

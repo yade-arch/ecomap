@@ -2,9 +2,9 @@
 // with dark glass in the dark one.
 import { Platform, type ViewStyle } from 'react-native';
 
-import { isDark } from '@/ui/mode';
+import { isDark, themed } from '@/ui/mode';
 
-export const world = isDark
+export const world = themed(() => (isDark
   ? {
       sky: ['#0D143C', '#2A3774', '#6A5890'] as const,
       cloud: 0.26,
@@ -36,9 +36,9 @@ export const world = isDark
       track: 'rgba(28, 43, 71, 0.12)',
       sheet: '#F7FBFF',
       scrim: 'rgba(28, 43, 71, 0.35)',
-    };
+    }));
 
 /** hides what sticks out; on web `clip` also stops the browser from scrolling the view to it */
 export const clipped: ViewStyle = Platform.OS === 'web' ? ({ overflow: 'clip' } as object) : { overflow: 'hidden' };
 
-export const cardShadow = { boxShadow: isDark ? '0px 6px 18px rgba(0, 0, 0, 0.35)' : '0px 6px 18px rgba(54, 94, 148, 0.18)' };
+export const cardShadow = themed(() => ({ boxShadow: isDark ? '0px 6px 18px rgba(0, 0, 0, 0.35)' : '0px 6px 18px rgba(54, 94, 148, 0.18)' }));

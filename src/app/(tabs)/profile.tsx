@@ -3,7 +3,7 @@
 
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { type ComponentRef, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { Avatar, ds, softShadow, SoftBackground } from '@/earthcare/components/design';
@@ -24,11 +24,22 @@ import type { AppRole } from '@/lib/types';
 import { useAuth } from '@/providers/auth';
 import { Button, EmptyView, Field, Notice, SectionTitle, confirm } from '@/ui/components';
 import { colors, font, spacing } from '@/ui/theme';
-import { appearanceMode, glassBg, paper, setAppearanceMode } from '@/ui/mode';
+import { glassBg, paper, setAppearanceMode, themed, useAppearance } from '@/ui/mode';
 
 const CITY_OPTIONS = TR_CITIES.map((c) => ({ value: c as string, label: c }));
 
+// An appearance change draws this screen again; it then continues at the same scroll position.
+let keepScrollY = 0;
+
 export default function ProfileScreen() {
+  const appearanceMode = useAppearance();
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [startY] = useState(() => keepScrollY);
+  const scrollY = useRef(startY);
+  useLayoutEffect(() => {
+    if (startY > 0) scroll.current?.scrollTo({ y: startY, animated: false });
+    keepScrollY = 0;
+  }, [startY]);
   const { t, language, setLanguage } = useI18n();
   const { userId, profile, access, session, signOut, refresh } = useAuth();
   const router = useRouter();
@@ -99,8 +110,8 @@ export default function ProfileScreen() {
           accessibilityState={{ selected: appearanceMode === mode }}
           onPress={() => {
             if (mode === appearanceMode) return;
-            // the notice is only seen if the app could not reload itself
-            setAppearanceMode(mode).catch(() => setNotice({ tone: 'success', text: t('profile.appearanceSaved') }));
+            keepScrollY = scrollY.current;
+            setAppearanceMode(mode);
           }}
           style={[styles.modeBtn, appearanceMode === mode && styles.modeBtnOn]}>
           <Ionicons name={icon} size={16} color={appearanceMode === mode ? '#fff' : ds.ink} />
@@ -125,7 +136,7 @@ export default function ProfileScreen() {
       <View style={styles.screen}>
       <SoftBackground />
       <EcHeader variant="home" title={t('tabs.profile')} titleIcon="person-circle-outline" />
-      <ScrollView style={styles.transparent} contentContainerStyle={styles.content}>
+      <ScrollView ref={scroll} contentOffset={{ x: 0, y: startY }} onScroll={(e) => (scrollY.current = e.nativeEvent.contentOffset.y)} scrollEventThrottle={32} style={styles.transparent} contentContainerStyle={styles.content}>
         <EmptyView
           icon="person-circle-outline"
           text={`${t('profile.guestTitle')}\n${t('profile.guestBody')}`}
@@ -187,7 +198,7 @@ export default function ProfileScreen() {
     <View style={styles.screen}>
     <SoftBackground />
     <EcHeader variant="home" title={t('tabs.profile')} titleIcon="person-circle-outline" />
-    <ScrollView style={styles.transparent} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
+    <ScrollView ref={scroll} contentOffset={{ x: 0, y: startY }} onScroll={(e) => (scrollY.current = e.nativeEvent.contentOffset.y)} scrollEventThrottle={32} style={styles.transparent} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
       <View style={styles.hero}>
         <Pressable accessibilityRole="button" accessibilityLabel={t('profile.changePhoto')} onPress={changeAvatar} disabled={avatarBusy}>
           <Avatar name={profile.display_name} size={68} uri={profile.avatar_url} />
@@ -395,7 +406,7 @@ function BlockedList({ userId }: { userId: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   modeRow: { flexDirection: 'row', gap: 8 },
   modeBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 42, borderWidth: 1, borderColor: ds.cardBorder, backgroundColor: paper },
   modeBtnOn: { backgroundColor: ds.gradTo, borderColor: ds.gradTo },
@@ -469,4 +480,4 @@ const styles = StyleSheet.create({
   cityBtnText: { fontSize: font.body, color: colors.text, fontWeight: '600' },
   cityPlaceholder: { color: colors.textMuted, fontWeight: '400' },
   cityGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-});
+}));

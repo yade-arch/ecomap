@@ -358,7 +358,6 @@ export const tr: Strings = {
   "menu.news": "Yenilikler",
   "menu.appearanceLight": "Açık",
   "menu.appearanceDark": "Koyu",
-  "profile.appearanceSaved": "Görünüm kaydedildi. Uygulamayı kapatıp açınca uygulanır.",
   "profile.changePhoto": "Profil fotoğrafını değiştir",
   "profile.photoSource": "Fotoğrafı nereden seçmek istersin?",
   "profile.gallery": "Galeri",

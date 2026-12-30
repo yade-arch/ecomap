@@ -358,7 +358,6 @@ export const en = {
   "menu.news": "What's new",
   "menu.appearanceLight": "Light",
   "menu.appearanceDark": "Dark",
-  "profile.appearanceSaved": "Appearance saved. It applies after you close and reopen the app.",
   "profile.changePhoto": "Change profile photo",
   "profile.photoSource": "Where should the photo come from?",
   "profile.gallery": "Gallery",

@@ -14,6 +14,7 @@ import type { AppRole } from '@/lib/types';
 import { useAuth } from '@/providers/auth';
 import { Button, Field, Notice, SectionTitle } from '@/ui/components';
 import { colors, font, spacing } from '@/ui/theme';
+import { themed } from '@/ui/mode';
 
 const CITY_OPTIONS = TR_CITIES.map((c) => ({ value: c as string, label: c }));
 
@@ -22,7 +23,8 @@ export default function SignUpScreen() {
   const { signUp } = useAuth();
   const router = useRouter();
   const [displayName, setDisplayName] = useState('');
-  const [city, setCity] = useState('');  const [email, setEmail] = useState('');
+  const [city, setCity] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [observer, setObserver] = useState(true);
   const [activist, setActivist] = useState(true);
@@ -124,7 +126,7 @@ export default function SignUpScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.lg, gap: spacing.md },
   title: { fontSize: font.title, fontWeight: '700', color: colors.text, marginBottom: spacing.sm },
@@ -150,4 +152,4 @@ const styles = StyleSheet.create({
   cityBtnText: { fontSize: font.body, color: colors.text, fontWeight: '600' },
   cityPlaceholder: { color: colors.textMuted, fontWeight: '400' },
   cityGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-});
+}));

@@ -16,6 +16,7 @@ import { useAuth } from '@/providers/auth';
 import { ExtraPhotos } from '@/ui/extra-photos';
 import { Button, EmptyView, LoadingView, Notice, SectionTitle, SeverityBadge, StatusBadge } from '@/ui/components';
 import { colors, font, spacing } from '@/ui/theme';
+import { themed } from '@/ui/mode';
 
 export default function ModerationScreen() {
   const { t, language } = useI18n();
@@ -248,7 +249,7 @@ export default function ModerationScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.surface },
   content: { padding: spacing.md, gap: spacing.md },
   card: {
@@ -269,4 +270,4 @@ const styles = StyleSheet.create({
   muted: { fontSize: font.small, color: colors.textMuted },
   actions: { flexDirection: 'row', gap: spacing.sm },
   action: { flex: 1 },
-});
+}));

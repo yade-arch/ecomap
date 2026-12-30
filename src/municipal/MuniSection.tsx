@@ -15,6 +15,7 @@ import { Badge, Button, Chip, Field, Notice, SectionTitle } from '@/ui/component
 import { colors, font, spacing } from '@/ui/theme';
 
 import { CaptureProof } from './CaptureProof';
+import { themed } from '@/ui/mode';
 
 export function muniColor(status: string | null): { bg: string; fg: string } {
   switch (status) {
@@ -315,7 +316,7 @@ export function MuniSection({ report, onChanged }: { report: Report; onChanged: 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   wrap: { gap: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
   muted: { fontSize: font.small, color: colors.textMuted },
@@ -339,4 +340,4 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   actions: { flexDirection: 'row', gap: spacing.sm },
   action: { flex: 1 },
-});
+}));

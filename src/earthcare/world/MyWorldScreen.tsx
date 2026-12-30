@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useWalk, WALK_ENABLED } from '@/earthcare/walk';
 import { useAuth } from '@/providers/auth';
-import { isDark } from '@/ui/mode';
+import { isDark, themed } from '@/ui/mode';
 
 import { freeSpot, readPlaced, spareCount, type Spot, visiblePlaced } from './garden';
 import { ActionButton, CoinPill, LevelCard, type Mission, Missions, num, Panel, RoundButton, Sidebar, Stats, Title, Tray } from './hud';
@@ -54,7 +54,8 @@ function devSample(): { world: WorldState; levelUp: LevelUp | null } | null {
   }
   const spareEach = q.get('fill') === '1' ? 4 : 0;
   return {
-    world: worldFromTotal(0, {
+    world: worldFromTotal(0, {
+
       item_xp: xpForLevel(level),
       world_coins: Number(q.get('coins') ?? 100) || 0,
       level_reward_points: 30,
@@ -380,7 +381,7 @@ export function MyWorldScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.sky[1], ...clipped },
   stage: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
   hud: { position: 'absolute', left: 0, right: 0, top: 0, paddingHorizontal: 12, paddingBottom: 6, gap: 8 },
@@ -399,4 +400,4 @@ const styles = StyleSheet.create({
   coinRow: { alignItems: 'flex-end' },
   card: { padding: 12 },
   wideButtons: { position: 'absolute', left: SIDEBAR + 16, top: '36%', gap: 8 },
-});
+}));

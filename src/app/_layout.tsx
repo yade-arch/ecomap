@@ -16,12 +16,16 @@ import { I18nProvider, useI18n } from '@/i18n';
 import { isConfigured } from '@/lib/config';
 import { AuthProvider, useAuth } from '@/providers/auth';
 import { EmptyView } from '@/ui/components';
+import { useAppearance } from '@/ui/mode';
 import { colors } from '@/ui/theme';
+import { themedLayout } from '@/ui/themed-screen';
 
 // Keep the splash screen up until we know whether someone is signed in.
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function Navigation() {
+  'use no memo'; // reads the colours again after an appearance change
+  useAppearance();
   const { t } = useI18n();
   const { ready } = useAuth();
 
@@ -35,6 +39,7 @@ function Navigation() {
 
   return (
     <Stack
+      screenLayout={themedLayout('(tabs)')}
       screenOptions={{
         headerTintColor: colors.primaryDark,
         headerTitleStyle: { color: colors.text },

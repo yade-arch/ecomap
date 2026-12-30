@@ -8,13 +8,13 @@ import { type ComponentProps, type ReactNode, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, type StyleProp, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
-import { glassBg, isDark, paper } from '@/ui/mode';
+import { glassBg, isDark, paper, themed } from '@/ui/mode';
 
 import { useSvgId } from './logos';
 
 type IonName = ComponentProps<typeof Ionicons>['name'];
 
-export const ds = isDark
+export const ds = themed(() => (isDark
   ? {
       bgTop: '#0E1A16',
       bgMid: '#0E1A16',
@@ -38,7 +38,7 @@ export const ds = isDark
       ink: '#123326',
       sub: '#557067',
       track: '#E2EEE8',
-    };
+    }));
 
 export const softShadow: ViewStyle = Platform.select<ViewStyle>({
   web: { boxShadow: '0 6px 18px rgba(15, 80, 55, 0.10)' } as ViewStyle,
@@ -243,7 +243,7 @@ export function IconTile({ children, bg, size = 52 }: { children: ReactNode; bg:
   return <View style={[styles.tile, { width: size, height: size, borderRadius: 0, backgroundColor: isDark ? `${bg}26` : bg }]}>{children}</View>;
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   card: { backgroundColor: ds.card, borderRadius: 0, borderWidth: 1, borderColor: ds.cardBorder, padding: 16, ...softShadow },
   gradBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, gap: 12, overflow: 'visible' },
   gradIcon: { width: 34, height: 34, borderRadius: 0, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.75)', alignItems: 'center', justifyContent: 'center' },
@@ -266,5 +266,5 @@ const styles = StyleSheet.create({
   stepLabel: { fontSize: 12, fontWeight: '600', color: ds.sub },
   stepLabelNow: { color: ds.gradTo, fontWeight: '800' },
   tile: { alignItems: 'center', justifyContent: 'center' },
-});
+}));
 

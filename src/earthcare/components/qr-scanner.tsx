@@ -10,6 +10,7 @@ import { ec } from '../theme';
 import type { RewardQrScan } from '../types';
 import { Loading } from './admin';
 import { EcNotice, PrimaryButton } from './ui';
+import { themed } from '@/ui/mode';
 
 const REFUSED: Record<Exclude<RewardQrScan['status'], 'used'>, string> = {
   already_used: 'REDDEDİLDİ: Bu kod daha önce kullanılmış.',
@@ -106,7 +107,7 @@ export function QrScanner({ onScanned }: { onScanned?: () => void }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   box: { gap: 10, padding: 14, backgroundColor: ec.card, borderWidth: 1, borderColor: ec.line },
   title: { fontWeight: '700', color: ec.ink, fontSize: 15 },
   camera: { width: '100%', maxWidth: 420, aspectRatio: 1, alignSelf: 'center', overflow: 'hidden' },
@@ -114,4 +115,4 @@ const styles = StyleSheet.create({
   acceptedTitle: { fontSize: 20, fontWeight: '900', color: ec.white },
   acceptedText: { fontSize: 13.5, fontWeight: '600', color: ec.white },
   input: { borderWidth: 1, borderColor: ec.line, paddingHorizontal: 12, paddingVertical: 11, fontSize: 14, color: ec.ink, backgroundColor: ec.bg },
-});
+}));

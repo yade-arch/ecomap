@@ -21,7 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cardShadow, ec, ecSpace, formatPoints, MAX_CONTENT_WIDTH, rewardTints } from '../theme';
 import { ds, GradientButton, softShadow, SoftBackground } from './design';
 import { BrandMark } from './logos';
-import { isDark, paper } from '@/ui/mode';
+import { isDark, paper, themed } from '@/ui/mode';
 import { useNotifications } from '@/earthcare/notifications-live';
 import { type StringKey, useI18n } from '@/i18n';
 import { WALK_ENABLED } from '@/earthcare/walk';
@@ -399,7 +399,7 @@ export function LiveBadge({ live }: { live: boolean }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: ds.bgMid },
   transparent: { flex: 1, backgroundColor: 'transparent' },
   scrollContent: { width: '100%', alignSelf: 'center', padding: ecSpace.lg, paddingBottom: 110, gap: ecSpace.lg },
@@ -509,4 +509,4 @@ const styles = StyleSheet.create({
   live: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 0},
   liveDot: { width: 8, height: 8, borderRadius: 4 },
   liveText: { fontWeight: '600', fontSize: 11.5 },
-});
+}));

@@ -8,9 +8,10 @@ import { ec, rewardTints } from '../theme';
 import type { RewardQrHistoryItem, RewardQrLogEntry, RewardQrStatus } from '../types';
 import { Loading } from './admin';
 import { EcNotice, PrimaryButton, RewardGlyph } from './ui';
+import { themed } from '@/ui/mode';
 
 const PAGE = 30;
-const STATUS_COLOR: Record<RewardQrStatus, string> = { issued: ec.info, used: ec.green, expired: ec.danger, cancelled: ec.muted };
+const STATUS_COLOR: Record<RewardQrStatus, string> = themed(() => ({ issued: ec.info, used: ec.green, expired: ec.danger, cancelled: ec.muted }));
 
 /**
  * Loads a list page by page. `load` must keep its identity while the filter is the same;
@@ -91,7 +92,7 @@ export function RewardQrLog<T extends RewardQrHistoryItem | RewardQrLogEntry>({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1 },
   list: { gap: 8 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, backgroundColor: ec.card, borderWidth: 1, borderColor: ec.line },
@@ -100,4 +101,4 @@ const styles = StyleSheet.create({
   meta: { color: ec.muted, fontSize: 12 },
   status: { fontWeight: '700', fontSize: 12.5 },
   empty: { color: ec.muted, textAlign: 'center', paddingVertical: 12 },
-});
+}));

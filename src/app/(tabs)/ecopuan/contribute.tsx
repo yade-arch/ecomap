@@ -26,7 +26,7 @@ import { type CheckState, usePhotoChecks } from '@/lib/use-photo-checks';
 import type { Severity } from '@/lib/types';
 import { useAuth } from '@/providers/auth';
 import { Chip, Field } from '@/ui/components';
-import { glassBg, paper } from '@/ui/mode';
+import { glassBg, paper, themed } from '@/ui/mode';
 
 type Mci = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -595,12 +595,12 @@ function PhotoFrame({ photo, label, hint, onPress, small = false }: { photo: Pic
   );
 }
 
-const CHECK_LOOK = {
+const CHECK_LOOK = themed(() => ({
   checking: { icon: 'hourglass-outline', color: ds.sub, short: 'check.shortChecking' },
   approved: { icon: 'checkmark-circle', color: ds.gradTo, short: 'check.shortApproved' },
   flagged: { icon: 'alert-circle', color: ec.danger, short: 'check.shortFlagged' },
   error: { icon: 'refresh', color: ds.ink, short: 'check.shortError' },
-} as const;
+} as const));
 
 /** Result of the main photo's check, with "try again" when it could not be checked. */
 function CheckLine({ state, onRetry }: { state: CheckState; onRetry: () => void }) {
@@ -660,7 +660,7 @@ function Summary({ icon, text }: { icon: ComponentProps<typeof Ionicons>['name']
 }
 
 const C = 26;
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1 },
   frame: { width: '100%', aspectRatio: 1.25, borderRadius: 0, overflow: 'hidden', backgroundColor: '#DDEFE8', ...softShadow },
   framePlaceholder: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 8 },
@@ -709,4 +709,4 @@ const styles = StyleSheet.create({
   summaryText: { flex: 1, color: ds.ink, fontSize: 14, fontWeight: '600' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
   backBtn: { width: 58, height: 58, borderRadius: 29, backgroundColor: paper, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: ds.cardBorder, ...softShadow },
-});
+}));

@@ -2,11 +2,11 @@
 // share the main app's greens, greys, borders and system font. Change colours in src/ui/theme.ts.
 import { Platform, type ViewStyle } from 'react-native';
 
-import { isDark } from '@/ui/mode';
+import { isDark, themed } from '@/ui/mode';
 
 import { colors } from '@/ui/theme';
 
-export const ec = {
+export const ec = themed(() => ({
   // greens (EarthCare primary family)
   forest: '#065F46',
   header: colors.primaryDark, // header / hero background
@@ -37,10 +37,10 @@ export const ec = {
   warningSoft: '#FFEDD5',
   notifyDot: colors.danger,
   overlay: colors.overlay,
-} as const;
+} as const));
 
 /** Reward accents (icon colour + soft tile background) */
-export const rewardTints: Record<string, { fg: string; bg: string; btn: string }> = {
+export const rewardTints: Record<string, { fg: string; bg: string; btn: string }> = themed(() => ({
   bicycle: { fg: colors.primaryDark, bg: '#ECFDF5', btn: colors.primary },
   tea: { fg: '#B45309', bg: '#FEF3C7', btn: '#B45309' },
   cafe: { fg: '#EA580C', bg: '#FFF7ED', btn: '#EA580C' },
@@ -50,7 +50,7 @@ export const rewardTints: Record<string, { fg: string; bg: string; btn: string }
   water: { fg: '#1D4ED8', bg: '#EFF6FF', btn: '#2563EB' },
   recycle: { fg: '#0F766E', bg: '#F0FDFA', btn: '#0D9488' },
   tree: { fg: '#92400E', bg: '#FEF3C7', btn: '#D97706' },
-};
+}));
 
 export const ecRadius = { sm: 8, md: 12, lg: 16, xl: 20, xxl: 28, pill: 999 } as const;
 export const ecSpace = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28 } as const;

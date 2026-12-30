@@ -22,14 +22,12 @@ import { HomeCard } from '@/earthcare/world/HomeCard';
 import { cachedItemXp } from '@/earthcare/world/use-my-world';
 import { useI18n } from '@/i18n';
 import { useAuth } from '@/providers/auth';
-import { glassBg, isDark } from '@/ui/mode';
+import { glassBg, isDark, themed } from '@/ui/mode';
 
 const BALANCE_INFO =
   'Onaylanan bildirim ve temizliklerin ile yerel etkinliklerden EcoPuan kazanırsın. ' +
   'Puanlarınla QR Kod bölümünden çay ya da kahve alabilirsin.';
 
-// the page colour the photo melts into (same as the header)
-const PAGE = ds.bgTop;
 
 export function EarthcareHomeScreen() {
   const router = useRouter();
@@ -68,10 +66,10 @@ export function EarthcareHomeScreen() {
           <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} pointerEvents="none">
             <Defs>
               <LinearGradient id="homePhotoFade" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor={PAGE} stopOpacity={0} />
-                <Stop offset="0.55" stopColor={PAGE} stopOpacity={0} />
-                <Stop offset="0.82" stopColor={PAGE} stopOpacity={0.6} />
-                <Stop offset="1" stopColor={PAGE} stopOpacity={1} />
+                <Stop offset="0" stopColor={ds.bgTop} stopOpacity={0} />
+                <Stop offset="0.55" stopColor={ds.bgTop} stopOpacity={0} />
+                <Stop offset="0.82" stopColor={ds.bgTop} stopOpacity={0.6} />
+                <Stop offset="1" stopColor={ds.bgTop} stopOpacity={1} />
               </LinearGradient>
             </Defs>
             <Rect x="0" y="0" width="100%" height="100%" fill="url(#homePhotoFade)" />
@@ -216,16 +214,16 @@ function Card({ title, sub, icon, onPress }: { title: string; sub: string; icon:
   );
 }
 
-const glass = {
+const glass = themed(() => ({
   backgroundColor: glassBg(0.82),
   borderWidth: 1,
   borderColor: ds.cardBorder,
   ...softShadow,
   ...(Platform.OS === 'web' ? ({ backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)' } as object) : null),
-};
+}));
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: PAGE },
+const styles = themed(() => StyleSheet.create({
+  root: { flex: 1, backgroundColor: ds.bgTop },
   flex: { flex: 1 },
   scroll: { paddingBottom: 110 },
   column: { width: '100%', maxWidth: MAX_CONTENT_WIDTH, alignSelf: 'center', paddingHorizontal: 16 },
@@ -258,4 +256,4 @@ const styles = StyleSheet.create({
   card: { flexGrow: 1, flexBasis: '45%', alignItems: 'flex-start', gap: 3, borderRadius: 0, paddingVertical: 12, paddingHorizontal: 10, ...glass },
   cardTitle: { fontSize: 13.5, fontWeight: '900', color: ds.ink, marginTop: 5 },
   cardSub: { fontSize: 11, color: ds.sub },
-});
+}));

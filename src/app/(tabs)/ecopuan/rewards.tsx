@@ -13,7 +13,7 @@ import { useEcPoints } from '@/earthcare/points-context';
 import { ec, formatPoints, rewardTints } from '@/earthcare/theme';
 import { useAuth } from '@/providers/auth';
 import { useI18n } from '@/i18n';
-import { glassBg } from '@/ui/mode';
+import { glassBg, themed } from '@/ui/mode';
 
 // Other municipal reward ideas, shown only so people can see it is being worked on. It is NOT active:
 // no press, no cost, no "use" wording and no promise.
@@ -108,9 +108,9 @@ function Coin({ size }: { size: number }) {
   );
 }
 
-const glass = { backgroundColor: glassBg(0.92), borderWidth: 1, borderColor: ds.cardBorder, ...softShadow } as const;
+const glass = themed(() => ({ backgroundColor: glassBg(0.92), borderWidth: 1, borderColor: ds.cardBorder, ...softShadow } as const));
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 6, backgroundColor: ds.bgTop },
   back: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
@@ -134,4 +134,4 @@ const styles = StyleSheet.create({
   section: { fontSize: 17, fontWeight: '900', color: ds.ink },
   banner: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 0, backgroundColor: ds.gradTo, ...softShadow },
   bannerText: { flex: 1, fontSize: 15, fontWeight: '800', color: '#fff' },
-});
+}));

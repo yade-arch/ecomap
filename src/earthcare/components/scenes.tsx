@@ -7,6 +7,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import { useSvgId } from './logos';
+import { themed } from '@/ui/mode';
 
 export type SceneName = 'bay' | 'parkBefore' | 'parkAfter';
 
@@ -140,7 +141,7 @@ export function SceneImage({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   fill: { width: '100%', height: '100%' },
   box: { overflow: 'hidden', position: 'relative' },
-});
+}));

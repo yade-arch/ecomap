@@ -6,6 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { fetchExtraPhotos } from '@/lib/api';
 import { publicPhotoUrl } from '@/lib/supabase';
 import { spacing } from '@/ui/theme';
+import { themed } from '@/ui/mode';
 
 export function ExtraPhotos({ reportId }: { reportId: string }) {
   const [paths, setPaths] = useState<string[]>([]);
@@ -32,7 +33,7 @@ export function ExtraPhotos({ reportId }: { reportId: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   row: { flexDirection: 'row', gap: spacing.sm },
   photo: { flex: 1, maxWidth: '50%', aspectRatio: 4 / 3, borderRadius: 12 },
-});
+}));

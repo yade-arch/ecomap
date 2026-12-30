@@ -11,7 +11,7 @@ import { useI18n } from '@/i18n';
 import { supabase } from '@/lib/supabase';
 
 import { matchFaq, SUGGESTIONS, TOPICS } from './faq';
-import { paper } from '@/ui/mode';
+import { paper, themed } from '@/ui/mode';
 
 type Msg = { from: 'me' | 'bot'; text: string };
 
@@ -111,7 +111,7 @@ export function AssistantButton({ bottom = 16 }: { bottom?: number }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   fab: { position: 'absolute', right: 16, width: 56, height: 56, borderRadius: 28, backgroundColor: ds.gradTo, alignItems: 'center', justifyContent: 'center', ...softShadow },
   backdrop: { flex: 1, backgroundColor: 'rgba(10,30,40,0.35)', justifyContent: 'flex-end' },
   sheet: { backgroundColor: paper, maxHeight: '80%', width: '100%', maxWidth: 640, alignSelf: 'center' },
@@ -129,4 +129,4 @@ const styles = StyleSheet.create({
   input: { flex: 1, height: 44, borderWidth: 1, borderColor: ds.cardBorder, paddingHorizontal: 12, fontSize: 14, color: ds.ink },
   sendBtn: { width: 44, height: 44, backgroundColor: ds.gradTo, alignItems: 'center', justifyContent: 'center' },
   note: { fontSize: 11, color: ds.sub, paddingHorizontal: 12, paddingTop: 6 },
-});
+}));

@@ -13,6 +13,7 @@ import { LEDGER_LABEL, OPERATION_LABEL, dateTime, relativeTime } from '@/earthca
 import { cardShadow, ec, formatPoints } from '@/earthcare/theme';
 import { maskEmail } from '@/lib/mask-email';
 import { useAuth } from '@/providers/auth';
+import { themed } from '@/ui/mode';
 
 const TABS = [
   { key: 'history', label: 'Puan Geçmişi' },
@@ -190,7 +191,7 @@ export default function EcProfile() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1 },
   who: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   avatar: { width: 56, height: 56, borderRadius: 28, backgroundColor: ec.green, alignItems: 'center', justifyContent: 'center' },
@@ -237,4 +238,4 @@ const styles = StyleSheet.create({
   itemTitle: { fontWeight: '600', color: ec.ink, fontSize: 13.5 },
   itemSub: { fontWeight: '400', color: ec.muted, fontSize: 12 },
   amount: { fontWeight: '700', fontSize: 14 },
-});
+}));

@@ -331,7 +331,6 @@ export const ru: Partial<Strings> = {
   "menu.news": "Что нового",
   "menu.appearanceLight": "Светлая",
   "menu.appearanceDark": "Тёмная",
-  "profile.appearanceSaved": "Оформление сохранено. Оно применится после перезапуска приложения.",
   "profile.changePhoto": "Изменить фото профиля",
   "profile.photoSource": "Откуда взять фото?",
   "profile.gallery": "Галерея",

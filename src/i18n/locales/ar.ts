@@ -331,7 +331,6 @@ export const ar: Partial<Strings> = {
   "menu.news": "ما الجديد",
   "menu.appearanceLight": "فاتح",
   "menu.appearanceDark": "داكن",
-  "profile.appearanceSaved": "تم حفظ المظهر. يُطبَّق بعد إعادة فتح التطبيق.",
   "profile.changePhoto": "تغيير صورة الملف",
   "profile.photoSource": "من أين تريد الصورة؟",
   "profile.gallery": "المعرض",
