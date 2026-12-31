@@ -186,7 +186,14 @@ const age = (id, seconds) => db.query(`update public.reward_redemptions set crea
   ok(used.accepted === false && used.status === 'already_used', 'the same code is refused the second time');
   ok((await myQr(ELIF)).active === null, 'a used code cannot be reopened');
 
+  // a code from before the QR codes: stays valid, does not block a new one, works once
+  const oldId = (await db.query(`insert into public.reward_redemptions (user_id, reward_id, code, points_spent, expires_at)
+    values ($1, $2, 'EC-TEST-0001', 100, now() + interval '30 days') returning id`, [ELIF, oldBadge])).rows[0].id;
+  ok((await myQr(ELIF)).active === null && (await myQr(ELIF)).remaining === 14, 'an old code is not a live QR code and does not count');
   const late = (await createQr(ELIF, kahve)).rows[0].x;
+  ok((await as(ADMIN, `select public.muni_use_redemption('EC-TEST-0001') x`)).rows?.[0].x.status === 'used', 'an old code still works after a new QR code');
+  ok((await as(ADMIN, `select public.muni_use_redemption('EC-TEST-0001') x`)).rows?.[0].x.status === 'used' && (await as(ELIF, `select public.muni_use_redemption('x')`)).error?.code === '42501', 'old codes: staff only');
+  await db.query('delete from public.reward_redemptions where id = $1', [oldId]);
   await age(late.id, 91);
   ok((await myQr(ELIF)).active === null, 'an expired code cannot be reopened');
   r = await as(ELIF, 'select * from public.get_my_reward_qr_history()');
@@ -199,7 +206,7 @@ const age = (id, seconds) => db.query(`update public.reward_redemptions set crea
 
   r = await as(ELIF, 'select id, status from public.reward_redemptions');
   ok(r.rows?.length === 2, 'a citizen reads their own rows');
-  for (const column of ['token', 'code', '*']) ok(!!(await as(ELIF, `select ${column} from public.reward_redemptions`)).error, `but not "${column}"`);
+  for (const column of ['token', '*']) ok(!!(await as(ELIF, `select ${column} from public.reward_redemptions`)).error, `but not "${column}"`);
   ok(!!(await as(ADMIN, 'select token from public.reward_redemptions')).error, 'not even an admin reads tokens');
   ok(!!(await as(ADMIN, 'select * from private.reward_qr_key')).error, 'nobody reads the signing key');
   ok(!!(await as(ELIF, `select private.reward_qr_sign('x')`)).error, 'nobody can sign from the app');

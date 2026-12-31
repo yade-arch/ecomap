@@ -69,20 +69,17 @@ alter table public.reward_redemptions alter column code drop not null;
 alter table public.reward_redemptions add column if not exists token uuid unique;
 create index if not exists reward_redemptions_created_idx on public.reward_redemptions (created_at desc);
 
--- Codes made before this migration stay in the history but can no longer be used.
-update public.reward_redemptions set status = 'expired', expires_at = least(expires_at, now())
-where status = 'issued' and token is null;
+-- Codes made before this migration (token is null) stay valid until their own end; staff read them with
+-- muni_use_redemption, which is kept for them. They have their own column, "code", empty in new rows.
 
--- The app may read the rows (RLS: own rows, admins all), never the code or the token.
+-- The app may read the rows (RLS: own rows, admins all), never the token.
 -- Realtime applies the same column rights.
 revoke select on public.reward_redemptions from authenticated;
-grant select (id, user_id, reward_id, points_spent, transaction_id, status, expires_at, used_at, created_at)
+grant select (id, user_id, reward_id, code, points_spent, transaction_id, status, expires_at, used_at, created_at)
   on public.reward_redemptions to authenticated;
 
--- The old endpoints made / accepted long-lived codes. Older app versions get an error and spend nothing.
+-- The old endpoint made long-lived codes. Older app versions get an error and spend nothing.
 drop function if exists public.redeem_reward(uuid);
-drop function if exists public.muni_use_redemption(text);
-delete from public.app_config where key = 'limits.redemptions_per_day';
 
 -- ---------------------------------------------------------------------------
 -- Signing
@@ -184,7 +181,7 @@ begin
   end if;
   -- one live code at a time: a double tap must not pay twice
   if exists (select 1 from public.reward_redemptions rr
-             where rr.user_id = v_uid and rr.status = 'issued' and rr.expires_at > v_now) then
+             where rr.user_id = v_uid and rr.token is not null and rr.status = 'issued' and rr.expires_at > v_now) then
     raise exception 'active_code_exists' using errcode = 'P0001';
   end if;
   if private.reward_qr_used_this_month(v_uid) >= private.reward_qr_monthly_limit() then
@@ -195,7 +192,7 @@ begin
   end if;
 
   update public.reward_redemptions rr set status = 'expired'
-  where rr.user_id = v_uid and rr.status = 'issued';
+  where rr.user_id = v_uid and rr.token is not null and rr.status = 'issued';
 
   insert into public.points_transactions (user_id, transaction_type, points, reason)
   values (v_uid, 'reward_redeem', -v_reward.cost, left('reward:' || v_reward.slug, 200))

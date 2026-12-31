@@ -59,7 +59,7 @@
         "android.permission.ACCESS_MEDIA_LOCATION",
         "com.google.android.gms.permission.AD_ID"
       ],
-      "versionCode": 13
+      "versionCode": 23
     },
     "web": {
       "output": "single",
