@@ -33,6 +33,18 @@ export interface ReleaseNotes {
 /** Newest first. Plain words, no technical terms. */
 export const RELEASE_NOTES: ReleaseNotes[] = [
   {
+    release: 23,
+    title: 'Sürüm 23',
+    items: [
+      { icon: 'qr-code-outline', title: 'QR Kod ekranı', text: '50 EcoPuan karşılığı çay ya da kahve kodu al. Kod 90 saniye geçerli ve tek kullanımlık.' },
+      { icon: 'calendar-outline', title: 'Ayda 15 kod', text: 'Kalan hakkın ekranda yazar. Puan kazanmanın sınırı yok.' },
+      { icon: 'time-outline', title: 'Kod geçmişi', text: 'Aldığın kodları Puan Geçmişi ekranında görebilirsin; eski kodlar yeniden açılmaz.' },
+      { icon: 'ribbon-outline', title: 'Rozetler ayrı', text: 'Başarılarım yalnızca rozetlerini gösterir; çay ve kahve QR Kod ekranında.' },
+      { icon: 'contrast-outline', title: 'Tema beklemeden değişiyor', text: 'Açık ya da Koyu’ya basınca uygulama yeniden açılmadan renkler değişir.' },
+      { icon: 'eye-off-outline', title: 'E-posta adresin her yerde gizli', text: 'Puan Geçmişi ekranında da yalnızca ilk harfleri görünür.' },
+    ],
+  },
+  {
     release: 22,
     title: 'Sürüm 22',
     items: [
