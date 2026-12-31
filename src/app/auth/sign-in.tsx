@@ -9,6 +9,7 @@ import { errorKey } from '@/lib/errors';
 import { useAuth } from '@/providers/auth';
 import { Button, Field, Notice } from '@/ui/components';
 import { colors, font, spacing } from '@/ui/theme';
+import { themed } from '@/ui/mode';
 
 export default function SignInScreen() {
   const { t } = useI18n();
@@ -69,8 +70,8 @@ export default function SignInScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.lg, gap: spacing.md },
   title: { fontSize: font.title, fontWeight: '700', color: colors.text, marginBottom: spacing.sm },
-});
+}));

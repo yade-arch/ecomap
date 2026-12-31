@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ds } from '@/earthcare/components/design';
 import { useI18n } from '@/i18n';
-import { paper } from '@/ui/mode';
+import { paper, themed } from '@/ui/mode';
 
 export interface SelectOption<T extends string> {
   value: T;
@@ -105,7 +105,7 @@ export function SelectField<T extends string>({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   fill: { flex: 1 },
   field: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 14, backgroundColor: paper, borderWidth: 1, borderColor: ds.cardBorder },
   fieldText: { flex: 1, fontSize: 15, fontWeight: '700', color: ds.ink },
@@ -122,4 +122,4 @@ const styles = StyleSheet.create({
   optionTextOn: { fontWeight: '800', color: ds.gradTo },
   pressed: { opacity: 0.7 },
   empty: { textAlign: 'center', color: ds.sub, paddingVertical: 20 },
-});
+}));

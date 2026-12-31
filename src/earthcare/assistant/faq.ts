@@ -42,11 +42,11 @@ export const FAQ: Faq[] = [
   },
   {
     keys: ['kod süresi', 'süresi doldu', 'kod geçersiz', 'kod çalışmıyor'],
-    answer: 'Kodun süresi dolduysa ya da daha önce kullanıldıysa geçersiz olur. Süresi dolmuş kodlar için harcanan puan iade edilmez; bu yüzden kodu almadan önce kullanacağın yere gitmeye hazır olduğundan emin ol. Bir sorun varsa bildirimler bölümünden bize yaz.',
+    answer: 'QR kod oluşturulduğu andan itibaren 90 saniye geçerlidir ve bir kez kullanılır. Süresi dolan kodun puanı iade edilmez; bu yüzden kodu görevlinin yanındayken oluştur.',
   },
   {
     keys: ['hangi ödül', 'ödüller neler', 'ne alabilirim', 'rozet', 'başarı'],
-    answer: 'Başarılarım ekranında EcoPuan ile alabileceğin çevre rozetlerini görürsün. Rozetler ve kodları hiçbir yerde ürün, hizmet ya da indirim kazandırmaz.',
+    answer: 'QR Kod ekranında EcoPuan ile çay ya da kahve alabilirsin; ikisi de 50 puan. Çevre rozetlerin ise kazandığın toplam puanla kendiliğinden yükselir.',
   },
   {
     keys: ['puan gelmedi', 'puanım gelmedi', 'puan eklenmedi', 'neden puan'],
@@ -159,7 +159,7 @@ export const FAQ: Faq[] = [
   {
     keys: ['kod', 'qr kod', 'kodu', 'kod aldım', 'kodu aldıktan', 'nerede kullan', 'nasıl kullan', 'okut', 'anlaşmalı'],
     answer:
-      'Rozet aldığında bir teşekkür kodu oluşur. Kod katkının hatırasıdır; hiçbir yerde ürün, hizmet ya da indirim karşılığı yoktur. Kodlarını Başarılarım ekranında görebilirsin.',
+      'QR Kod ekranında çay ya da kahve seçip onayladığında 90 saniye geçerli, tek kullanımlık bir QR kod açılır. Kodu hemen görevliye okut. Ayda en fazla 15 kod oluşturabilirsin; eski kodlar tekrar açılamaz.',
   },
   {
     keys: ['nedir', 'ne işe', 'uygulama', 'earthcare', 'ecomap', 'amaç', 'ne yapar'],
@@ -177,7 +177,7 @@ export const FAQ: Faq[] = [
   },
   {
     keys: ['bildirim', 'zil', 'haber'],
-    answer: 'Sağ üstteki zil simgesi bildirimlerini açar: bildiriminin durumu, temizlik onayları, Gizli Hazine ve teşekkür kodları burada görünür.',
+    answer: 'Sağ üstteki zil simgesi bildirimlerini açar: bildiriminin durumu, temizlik onayları ve Gizli Hazine burada görünür.',
   },
   {
     keys: ['geri dönüşüm', 'geri dönüştür', 'ayrıştır', 'ayır', 'çöp', 'atık', 'kağıt', 'cam', 'metal'],
@@ -216,12 +216,12 @@ export const FAQ: Faq[] = [
   {
     keys: ['ödül', 'ecorewards', 'qr', 'harca', 'kupon'],
     answer:
-      'Başarılarım ekranında puanlarınla rozet alabilirsin. Bir rozete dokun, onayla; teşekkür kodun oluşur. Puan o anda düşülür.',
+      'QR Kod ekranında 50 puana çay ya da kahve alabilirsin. Ürüne dokun, onayla; QR kodun oluşur ve puan o anda düşülür. Kod 90 saniye geçerlidir.',
   },
   {
     keys: ['world coin', 'wc', 'coin'],
     answer:
-      'World Coins, EcoPuan’dan ayrı bir para birimidir ve sadece Dünyam’ı geliştirmek için kullanılır. Onaylanan her katkı World Coins kazandırır. EcoPuan ile rozet alınır, World Coins ile dünyana eşya eklenir.',
+      'World Coins, EcoPuan’dan ayrı bir para birimidir ve sadece Dünyam’ı geliştirmek için kullanılır. Onaylanan her katkı World Coins kazandırır. EcoPuan ile çay ya da kahve alınır, World Coins ile dünyana eşya eklenir.',
   },
   {
     keys: ['dünyam', 'my world', 'ada', 'seviye', 'dünya'],

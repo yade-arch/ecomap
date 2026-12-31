@@ -18,7 +18,7 @@ import { placeOf } from '@/lib/leaderboard';
 import type { LeaderboardEntry } from '@/lib/types';
 import { useAuth } from '@/providers/auth';
 import { Button, EmptyView, LoadingView } from '@/ui/components';
-import { glassBg, paper } from '@/ui/mode';
+import { glassBg, paper, themed } from '@/ui/mode';
 
 const CITY_OPTIONS = TR_CITIES.map((c) => ({ value: c as string, label: c }));
 
@@ -180,7 +180,7 @@ export default function LeaderboardScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: ds.bgMid },
   flex: { flex: 1 },
   list: { flex: 1, backgroundColor: 'transparent' },
@@ -214,4 +214,4 @@ const styles = StyleSheet.create({
   name: { fontSize: 15.5, fontWeight: '800', color: ds.ink },
   points: { fontSize: 13, fontWeight: '700', color: ds.gradTo, marginTop: 1 },
   meta: { fontSize: 12, color: ds.sub, marginTop: 1 },
-});
+}));

@@ -14,6 +14,7 @@ import { useAuth } from '@/providers/auth';
 
 import { ds, GradientButton, softShadow } from './components/design';
 import { PLAY_PACKAGE, RELEASE, VERSION_URL } from './release';
+import { themed } from '@/ui/mode';
 
 type IonName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -31,6 +32,18 @@ export interface ReleaseNotes {
 
 /** Newest first. Plain words, no technical terms. */
 export const RELEASE_NOTES: ReleaseNotes[] = [
+  {
+    release: 23,
+    title: 'Sürüm 23',
+    items: [
+      { icon: 'qr-code-outline', title: 'QR Kod ekranı', text: '50 EcoPuan karşılığı çay ya da kahve kodu al. Kod 90 saniye geçerli ve tek kullanımlık.' },
+      { icon: 'calendar-outline', title: 'Ayda 15 kod', text: 'Kalan hakkın ekranda yazar. Puan kazanmanın sınırı yok.' },
+      { icon: 'time-outline', title: 'Kod geçmişi', text: 'Aldığın kodları Puan Geçmişi ekranında görebilirsin; eski kodlar yeniden açılmaz.' },
+      { icon: 'ribbon-outline', title: 'Rozetler ayrı', text: 'Başarılarım yalnızca rozetlerini gösterir; çay ve kahve QR Kod ekranında.' },
+      { icon: 'contrast-outline', title: 'Tema beklemeden değişiyor', text: 'Açık ya da Koyu’ya basınca uygulama yeniden açılmadan renkler değişir.' },
+      { icon: 'eye-off-outline', title: 'E-posta adresin her yerde gizli', text: 'Puan Geçmişi ekranında da yalnızca ilk harfleri görünür.' },
+    ],
+  },
   {
     release: 22,
     title: 'Sürüm 22',
@@ -277,7 +290,7 @@ export function WhatsNewPrompt() {
   return null;
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1 },
   backdrop: { flex: 1, backgroundColor: 'rgba(8,24,17,0.55)', alignItems: 'center', justifyContent: 'center', padding: 20 },
   card: { width: '100%', maxWidth: 420, maxHeight: '88%', backgroundColor: ds.card, padding: 20, gap: 14, borderWidth: 1, borderColor: ds.cardBorder, ...softShadow },
@@ -295,4 +308,4 @@ const styles = StyleSheet.create({
   noteText: { flex: 1, fontSize: 14, color: ds.ink, lineHeight: 19 },
   later: { alignItems: 'center', paddingVertical: 6 },
   laterText: { fontSize: 14.5, fontWeight: '700', color: ds.sub },
-});
+}));

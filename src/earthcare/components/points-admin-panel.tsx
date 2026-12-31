@@ -12,6 +12,7 @@ import { cardShadow, ec, formatPoints } from '../theme';
 import { useAdminCitizens, useAuditFeed } from '../use-admin-live';
 import { AuditList, CitizenRow, Forbidden, Loading, PointsEditor } from './admin';
 import { EcNotice, LiveBadge } from './ui';
+import { themed } from '@/ui/mode';
 
 const WIDE = 900;
 
@@ -125,7 +126,7 @@ export function PointsAdminPanel() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   root: { gap: 14 },
   flex: { flex: 1 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
@@ -165,4 +166,4 @@ const styles = StyleSheet.create({
   panel: { gap: 10, backgroundColor: ec.card, borderRadius: 0, padding: 14, borderWidth: 1, borderColor: ec.line, ...cardShadow },
   panelTitle: { fontWeight: '700', color: ec.ink, fontSize: 15 },
   codeRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
-});
+}));

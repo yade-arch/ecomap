@@ -1,15 +1,25 @@
 // EcoPuan › Puan Geçmişi: the citizen's balance, rank, badges and full points history (read-only).
 // Nothing here can change points; the database only allows that through server functions.
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
+import { fetchRewardQrHistory } from '@/earthcare/api';
+import { RewardQrLog } from '@/earthcare/components/reward-qr-log';
 import { BalanceCard, Card, EcHeader, EcNotice, EcScroll, LiveBadge, PrimaryButton, SectionHeader } from '@/earthcare/components/ui';
 import { useEcPoints } from '@/earthcare/points-context';
 import { LEDGER_LABEL, OPERATION_LABEL, dateTime, relativeTime } from '@/earthcare/strings';
 import { cardShadow, ec, formatPoints } from '@/earthcare/theme';
+import { maskEmail } from '@/lib/mask-email';
 import { useAuth } from '@/providers/auth';
+import { themed } from '@/ui/mode';
+
+const TABS = [
+  { key: 'history', label: 'Puan Geçmişi' },
+  { key: 'qr', label: 'QR Kod Geçmişi' },
+  { key: 'audit', label: 'Yetkili İşlemleri' },
+] as const;
 
 const BADGES = [
   { min: 0, name: 'Yeşil Filiz', icon: 'sprout' as const },
@@ -22,7 +32,10 @@ export default function EcProfile() {
   const router = useRouter();
   const { userId, profile, session, access } = useAuth();
   const { balance, summary, ledger, audit, live, lastChange, error, reload } = useEcPoints();
-  const [tab, setTab] = useState<'history' | 'audit'>('history');
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState<(typeof TABS)[number]['key']>(params.tab === 'qr' ? 'qr' : 'history');
+  // a new key reads the QR history again after pull-to-refresh
+  const [refreshes, setRefreshes] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
 
   if (!userId) {
@@ -55,6 +68,7 @@ export default function EcProfile() {
             tintColor={ec.green}
             onRefresh={async () => {
               setRefreshing(true);
+              setRefreshes((n) => n + 1);
               await reload();
               setRefreshing(false);
             }}
@@ -66,7 +80,7 @@ export default function EcProfile() {
           </View>
           <View style={styles.flex}>
             <Text style={styles.name}>{profile?.display_name}</Text>
-            <Text style={styles.email}>{session?.user.email}</Text>
+            <Text style={styles.email}>{maskEmail(session?.user.email)}</Text>
             <View style={styles.rankRow}>
               <MaterialCommunityIcons name="podium-gold" size={16} color={ec.sun} />
               <Text style={styles.rank}>{summary?.rank ? `Sıralama: ${summary.rank}.` : 'Sıralama gizli'}</Text>
@@ -105,7 +119,7 @@ export default function EcProfile() {
         </View>
 
         <View style={styles.segment}>
-          {(['history', 'audit'] as const).map((k) => (
+          {TABS.map(({ key: k, label }) => (
             <Pressable
               key={k}
               accessibilityRole="tab"
@@ -113,13 +127,15 @@ export default function EcProfile() {
               onPress={() => setTab(k)}
               style={[styles.segBtn, tab === k && styles.segBtnOn]}>
               <Text style={[styles.segText, tab === k && styles.segTextOn]}>
-                {k === 'history' ? 'Puan Geçmişi' : 'Yetkili İşlemleri'}
+                {label}
               </Text>
             </Pressable>
           ))}
         </View>
 
-        {tab === 'history' ? (
+        {tab === 'qr' ? (
+          <RewardQrLog key={refreshes} load={fetchRewardQrHistory} emptyText="Henüz QR kod oluşturmadın." />
+        ) : tab === 'history' ? (
           ledger.length === 0 ? (
             <Text style={styles.empty}>Henüz puan hareketi yok.</Text>
           ) : (
@@ -175,7 +191,7 @@ export default function EcProfile() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1 },
   who: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   avatar: { width: 56, height: 56, borderRadius: 28, backgroundColor: ec.green, alignItems: 'center', justifyContent: 'center' },
@@ -205,7 +221,7 @@ const styles = StyleSheet.create({
   segment: { flexDirection: 'row', backgroundColor: ec.mint, borderRadius: 0, padding: 4 },
   segBtn: { flex: 1, paddingVertical: 8, borderRadius: 0, alignItems: 'center' },
   segBtnOn: { backgroundColor: ec.white, ...cardShadow },
-  segText: { fontWeight: '500', color: ec.muted, fontSize: 13 },
+  segText: { fontWeight: '500', color: ec.muted, fontSize: 12.5, textAlign: 'center' },
   segTextOn: { fontWeight: '600', color: ec.green },
   empty: { fontWeight: '400', color: ec.muted, textAlign: 'center', paddingVertical: 12 },
   item: {
@@ -222,4 +238,4 @@ const styles = StyleSheet.create({
   itemTitle: { fontWeight: '600', color: ec.ink, fontSize: 13.5 },
   itemSub: { fontWeight: '400', color: ec.muted, fontSize: 12 },
   amount: { fontWeight: '700', fontSize: 14 },
-});
+}));

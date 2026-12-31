@@ -24,7 +24,7 @@ EARTHCARE ile şehrindeki çevre kirliliğini birkaç saniyede bildir, haritada 
 • Fotoğrafla bildir: Kirliliğin fotoğrafını çek, konum otomatik eklensin. Yapay zekâ fotoğrafı kontrol eder.
 • Harita: Yakındaki kirlilikleri gör, en yakınına tek dokunuşla git, yol tarifi al.
 • Temizliğe katıl: Gönüllülerle buluş, temizlik sonrası fotoğrafı yükle, birlikte puan kazanın.
-• EcoPuan ve rozetler: Onaylanan katkılarla EcoPuan kazan, çevre rozetleri topla.
+• EcoPuan ve rozetler: Onaylanan katkılarla EcoPuan kazan, çevre rozetleri topla, 50 puana çay ya da kahve al.
 • Dünyam: Kendi uçan adanı kur. World Coins ile ağaç, çiçek, bank, gölet, güneş paneli ve rüzgâr türbini al, istediğin yere yerleştir. Her katkı ve her eşya XP kazandırır; seviye atladıkça adan büyür ve her yeni seviye 30 EcoPuan verir.
 • Eko-Ulaşım: Paylaşımlı bisiklete bin, EcoPuan kazan.
 • Gizli Hazine: Haritada süreli açılan bonus bölgeleri yakala.
@@ -47,7 +47,7 @@ Daha temiz bir şehir için her katkı önemli.
   - Paylaşım: Üçüncü taraflarla satış/reklam için paylaşım yok (hizmet sağlayıcılar: Supabase, Google Gemini).
   - Aktarım şifreli: Evet. Kullanıcı silme talep edebilir: Evet (uygulama içinden hesap silme).
 - **Uygulama erişimi:** İnceleme için test hesabı gerekir (e-posta + şifre). İnceleme ekibine özel bir test hesabı açıp bilgilerini Play Console'a gir.
-- **İzinler:** Kamera (bildirim fotoğrafı), konum yalnızca uygulama açıkken (bildirim ve harita), bildirimler. Arka plan konumu, mikrofon, galeri/dosya erişimi, tam ekran bildirim, fiziksel aktivite (adım sayma Android’de kapalı), kesin alarm ve reklam kimliği izinleri engellendi.
+- **İzinler:** Kamera (bildirim fotoğrafı; görevlilerin ödül QR kodunu okutması), konum yalnızca uygulama açıkken (bildirim ve harita), bildirimler. Arka plan konumu, mikrofon, galeri/dosya erişimi, tam ekran bildirim, fiziksel aktivite (adım sayma Android’de kapalı), kesin alarm ve reklam kimliği izinleri engellendi.
 - **Kullanıcı içeriği (UGC):** Bildirimler ve sohbet mesajları "Şikâyet et" ile moderatörlere gönderilebilir, kullanıcılar "Engelle" ile engellenebilir; moderatörler şikâyetleri Moderasyon ekranında gizler veya kapatır.
 - **Hedef SDK:** 36 (app.json → expo-build-properties).
 - **Paket adı:** com.earthcare.app

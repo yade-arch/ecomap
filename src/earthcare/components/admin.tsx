@@ -9,6 +9,7 @@ import { OPERATION_LABEL, REASON_PRESETS, dateTime, ecErrorText, relativeTime } 
 import { cardShadow, ec, formatPoints } from '../theme';
 import type { AuditEntry, Citizen, PointsOperation } from '../types';
 import { EcNotice, PrimaryButton } from './ui';
+import { themed } from '@/ui/mode';
 
 function Initials({ name, size = 40 }: { name: string; size?: number }) {
   const text = name
@@ -267,7 +268,7 @@ export function Loading() {
   return <ActivityIndicator color={ec.green} style={{ marginTop: 24 }} />;
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1 },
   avatar: { backgroundColor: ec.green, alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontWeight: '700', color: ec.white },
@@ -340,4 +341,4 @@ const styles = StyleSheet.create({
   forbidden: { alignItems: 'center', gap: 8, padding: 32 },
   forbiddenTitle: { fontWeight: '700', color: ec.danger, fontSize: 20 },
   forbiddenText: { fontWeight: '400', color: ec.text, fontSize: 14, textAlign: 'center' },
-});
+}));

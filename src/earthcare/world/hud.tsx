@@ -11,6 +11,7 @@ import { CATALOG, GROUPS, type ItemGroup, type ItemId } from './items';
 import type { PlayerLevel } from './model';
 import { groupKey, itemKey, useWorldText } from './strings';
 import { cardShadow, world } from './theme';
+import { themed } from '@/ui/mode';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -241,7 +242,7 @@ export function Stats({ stats }: { stats: { icon: IconName; value: string; label
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1, gap: 4 },
   panel: { backgroundColor: world.panel, borderWidth: 1, borderColor: world.border, borderRadius: 18, ...cardShadow },
   pressed: { opacity: 0.65 },
@@ -291,4 +292,4 @@ const styles = StyleSheet.create({
   stat: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 8, borderRadius: 14, backgroundColor: world.tile },
   statValue: { color: world.ink, fontSize: 15, fontWeight: '800' },
   statLabel: { color: world.muted, fontSize: 10, fontWeight: '600', textAlign: 'center' },
-});
+}));

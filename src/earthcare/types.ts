@@ -42,23 +42,78 @@ export interface Reward {
   description: string;
   partner: string;
   cost: number;
-  icon: 'bicycle' | 'cafe' | 'car' | 'bread' | string;
+  icon: 'tea' | 'bicycle' | 'cafe' | 'car' | 'bread' | string;
   accent: string;
   sort_order: number;
   valid_minutes: number;
 }
 
-export interface Redemption {
+/** issued = still live; an unread code becomes expired after 90 seconds */
+export type RewardQrStatus = 'issued' | 'used' | 'expired' | 'cancelled';
+
+/** A live reward QR code. The payload is only ever sent while the code can still be used. */
+export interface RewardQr {
   id: string;
-  user_id: string | null;
-  reward_id: string;
-  code: string;
+  payload: string;
+  reward_title: string;
+  reward_icon: string;
   points_spent: number;
-  status: 'issued' | 'used' | 'expired' | 'cancelled';
-  expires_at: string;
-  used_at: string | null;
   created_at: string;
-  reward?: Reward | null;
+  expires_at: string;
+  /** the same end time on this phone's clock (ms); see api.ts */
+  endsAt: number;
+}
+
+export interface RewardQrAllowance {
+  monthly_limit: number;
+  used: number;
+  remaining: number;
+  active: RewardQr | null;
+}
+
+export interface RewardQrHistoryItem {
+  id: string;
+  reward_title: string;
+  reward_icon: string;
+  points_spent: number;
+  status: RewardQrStatus;
+  created_at: string;
+  used_at: string | null;
+}
+
+export interface RewardQrScan {
+  accepted: boolean;
+  status: 'used' | 'already_used' | 'expired' | 'cancelled' | 'invalid';
+  reward_title?: string | null;
+  user_name?: string | null;
+  created_at?: string;
+  used_at?: string | null;
+}
+
+export type RewardQrPeriod = 'day' | 'month' | 'all';
+
+export interface RewardQrStats {
+  created: number;
+  used: number;
+  expired: number;
+  active: number;
+  points: number;
+}
+
+export interface RewardQrUser {
+  user_id: string;
+  display_name: string;
+  city: string | null;
+  created: number;
+  used: number;
+  expired: number;
+  last_at: string;
+}
+
+export interface RewardQrLogEntry extends RewardQrHistoryItem {
+  user_id: string | null;
+  user_name: string | null;
+  used_by_name: string | null;
 }
 
 export interface EcSummary {
@@ -90,13 +145,4 @@ export interface AdjustResult {
   previous_points: number;
   delta: number;
   new_points: number;
-}
-
-export interface RedeemResult {
-  status: 'ok';
-  redemption_id: string;
-  code: string;
-  points_spent: number;
-  remaining: number;
-  expires_at: string;
 }

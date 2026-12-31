@@ -5,21 +5,20 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { type EcLevel, LEVELS, levelFor } from '@/earthcare/levels';
 import { formatPoints } from '@/earthcare/theme';
-import { glassBg, isDark } from '@/ui/mode';
+import { glassBg, isDark, themed } from '@/ui/mode';
 
 import { ds, softShadow } from './design';
 
-const LOCKED_BG = isDark ? '#24352D' : '#E3EAE7';
-const LOCKED_FG = isDark ? '#5E7369' : '#9AAAA4';
+const locked = themed(() => ({ bg: isDark ? '#24352D' : '#E3EAE7', fg: isDark ? '#5E7369' : '#9AAAA4' }));
 
 /** One round badge: coloured when reached, grey with a lock otherwise. */
 export function LevelBadge({ level, reached, size = 52 }: { level: EcLevel; reached: boolean; size?: number }) {
   return (
-    <View style={[styles.badge, { width: size, height: size, borderRadius: size / 2, backgroundColor: reached ? level.tint : LOCKED_BG }]}>
-      <MaterialCommunityIcons name={level.icon} size={size * 0.52} color={reached ? '#fff' : LOCKED_FG} />
+    <View style={[styles.badge, { width: size, height: size, borderRadius: size / 2, backgroundColor: reached ? level.tint : locked.bg }]}>
+      <MaterialCommunityIcons name={level.icon} size={size * 0.52} color={reached ? '#fff' : locked.fg} />
       {!reached ? (
         <View style={styles.lock}>
-          <Ionicons name="lock-closed" size={size * 0.24} color={LOCKED_FG} />
+          <Ionicons name="lock-closed" size={size * 0.24} color={locked.fg} />
         </View>
       ) : null}
     </View>
@@ -53,7 +52,7 @@ export function LevelLadder({ earned }: { earned: number | null }) {
         return (
           <View key={level.key} style={styles.item} accessible accessibilityLabel={`${level.name}, ${formatPoints(level.min)} EC, ${reached ? 'kazanıldı' : 'henüz kazanılmadı'}`}>
             <LevelBadge level={level} reached={reached} />
-            <Text style={[styles.name, !reached && { color: LOCKED_FG }]} numberOfLines={2}>
+            <Text style={[styles.name, !reached && { color: locked.fg }]} numberOfLines={2}>
               {level.name}
             </Text>
             <Text style={styles.min}>{formatPoints(level.min)} EC</Text>
@@ -64,7 +63,7 @@ export function LevelLadder({ earned }: { earned: number | null }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1 },
   badge: { alignItems: 'center', justifyContent: 'center' },
   lock: { position: 'absolute', right: -2, bottom: -2, width: 20, height: 20, borderRadius: 10, backgroundColor: ds.card, borderWidth: 1, borderColor: ds.cardBorder, alignItems: 'center', justifyContent: 'center' },
@@ -77,4 +76,4 @@ const styles = StyleSheet.create({
   item: { flex: 1, alignItems: 'center', gap: 5 },
   name: { fontSize: 11, fontWeight: '800', color: ds.ink, textAlign: 'center', minHeight: 28 },
   min: { fontSize: 10.5, color: ds.sub, fontWeight: '600' },
-});
+}));

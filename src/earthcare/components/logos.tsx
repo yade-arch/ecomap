@@ -5,6 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { ec } from '../theme';
+import { themed } from '@/ui/mode';
 
 const BRAND_MARK = require('../../../assets/images/brand-mark.png');
 
@@ -101,10 +102,10 @@ export function ItkLogo({ size = 26, tone = 'dark' }: { size?: number; tone?: 'd
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   wordRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   word: { fontWeight: '800', letterSpacing: 0.6 },
   tagline: { fontWeight: '500', marginTop: -1 },
   itkTop: { fontWeight: '800', lineHeight: undefined },
   itkBottom: { fontWeight: '700', letterSpacing: 0.4, marginTop: -3 },
-});
+}));

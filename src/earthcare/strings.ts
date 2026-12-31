@@ -1,5 +1,5 @@
 // EARTHCARE is a Marmaris (Turkish) module, so its copy is Turkish.
-import type { LedgerType, PointsOperation } from './types';
+import type { LedgerType, PointsOperation, RewardQrStatus } from './types';
 
 const ERRORS: Record<string, string> = {
   not_authenticated: 'Önce giriş yap.',
@@ -10,10 +10,11 @@ const ERRORS: Record<string, string> = {
   reason_required: 'Kısaca bir sebep yaz.',
   user_not_found: 'Kullanıcı bulunamadı.',
   insufficient_points: 'Bunun için yeterli EcoPuanın yok.',
-  reward_not_found: 'Bu rozet artık alınamıyor.',
+  reward_not_found: 'Bu ödül artık alınamıyor.',
+  monthly_limit_reached: 'Aylık maksimum 15 QR kod kullanım limitinize ulaştınız. Yeni ayda tekrar kullanabilirsiniz.',
+  active_code_exists: 'Zaten geçerli bir QR kodun var. Önce onu kullan ya da süresinin dolmasını bekle.',
   rate_limited: 'Çok fazla deneme oldu. Biraz sonra tekrar dene.',
   banned: 'Hesabın bu işlem için engellendi.',
-  code_not_found: 'Kod bulunamadı.',
   too_far: 'Bildirimin olduğu yere çok uzaksın.',
   activist_role_required: 'Katkı göndermek için profilinden Aktivist rolünü aç.',
   observer_role_required: 'Bildirim göndermek için profilinden Gözlemci rolünü aç.',
@@ -59,8 +60,15 @@ export const LEDGER_LABEL: Record<LedgerType, string> = {
   reversal: 'Puan iadesi / iptal',
   municipal_adjustment: 'Yetkili puan işlemi',
   municipal_set: 'Yetkili puan ataması',
-  reward_redeem: 'Rozet',
+  reward_redeem: 'Ödül kodu',
   world_level_reward: 'Dünyam seviye ödülü',
+};
+
+export const QR_STATUS_LABEL: Record<RewardQrStatus, string> = {
+  issued: 'Geçerli',
+  used: 'Kullanıldı',
+  expired: 'Süresi Doldu',
+  cancelled: 'İptal Edildi',
 };
 
 /** Ready-made reasons for the admin editor (free text is also allowed). */
@@ -92,4 +100,11 @@ export function dateTime(iso: string): string {
     hour: '2-digit',
     minute: '2-digit',
   });
+}
+
+/** 29.12.2026 - 14:32:10 */
+export function exactDateTime(iso: string): string {
+  const d = new Date(iso);
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${two(d.getDate())}.${two(d.getMonth() + 1)}.${d.getFullYear()} - ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
 }

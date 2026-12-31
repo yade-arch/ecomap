@@ -4,12 +4,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TabGlyph } from '@/earthcare/components/design';
 import { useI18n } from '@/i18n';
-import { paper } from '@/ui/mode';
+import { paper, useAppearance } from '@/ui/mode';
 import { colors } from '@/ui/theme';
+import { themedLayout } from '@/ui/themed-screen';
 
 // Bottom bar (reference board): icons only, the active one in a green gradient circle.
 // Titles stay as accessibility labels.
 export default function TabsLayout() {
+  'use no memo'; // reads the colours again after an appearance change
+  const mode = useAppearance();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
@@ -29,6 +32,7 @@ export default function TabsLayout() {
   };
   return (
     <Tabs
+      screenLayout={themedLayout('ecopuan')}
       screenOptions={{
         headerShown: false,
         tabBarShowLabel: false,
@@ -36,18 +40,18 @@ export default function TabsLayout() {
         tabBarItemStyle: { alignItems: 'center', justifyContent: 'center' },
         sceneStyle: { backgroundColor: colors.surface },
       }}>
-      <Tabs.Screen name="ecopuan" options={{ title: t('tabs.ecopuan'), tabBarIcon: ({ focused }) => <TabGlyph name={focused ? 'home' : 'home-outline'} focused={focused} /> }} />
+      <Tabs.Screen name="ecopuan" options={{ title: t('tabs.ecopuan'), tabBarIcon: ({ focused }) => <TabGlyph key={mode} name={focused ? 'home' : 'home-outline'} focused={focused} /> }} />
       <Tabs.Screen
         name="myworld"
         options={{
           title: t('tabs.myworld'),
-          tabBarIcon: ({ focused }) => <TabGlyph name={focused ? 'earth' : 'earth-outline'} focused={focused} />,
+          tabBarIcon: ({ focused }) => <TabGlyph key={mode} name={focused ? 'earth' : 'earth-outline'} focused={focused} />,
           tabBarStyle: worldWide ? { display: 'none' } : bar,
         }}
       />
-      <Tabs.Screen name="map" options={{ title: t('tabs.map'), tabBarIcon: ({ focused }) => <TabGlyph name={focused ? 'location' : 'location-outline'} focused={focused} /> }} />
-      <Tabs.Screen name="leaderboard" options={{ title: t('tabs.leaderboard'), tabBarIcon: ({ focused }) => <TabGlyph name={focused ? 'stats-chart' : 'stats-chart-outline'} focused={focused} /> }} />
-      <Tabs.Screen name="profile" options={{ title: t('tabs.profile'), tabBarIcon: ({ focused }) => <TabGlyph name={focused ? 'person' : 'person-outline'} focused={focused} /> }} />
+      <Tabs.Screen name="map" options={{ title: t('tabs.map'), tabBarIcon: ({ focused }) => <TabGlyph key={mode} name={focused ? 'location' : 'location-outline'} focused={focused} /> }} />
+      <Tabs.Screen name="leaderboard" options={{ title: t('tabs.leaderboard'), tabBarIcon: ({ focused }) => <TabGlyph key={mode} name={focused ? 'stats-chart' : 'stats-chart-outline'} focused={focused} /> }} />
+      <Tabs.Screen name="profile" options={{ title: t('tabs.profile'), tabBarIcon: ({ focused }) => <TabGlyph key={mode} name={focused ? 'person' : 'person-outline'} focused={focused} /> }} />
     </Tabs>
   );
 }

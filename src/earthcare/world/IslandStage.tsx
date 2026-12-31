@@ -5,7 +5,7 @@ import { useRef, useState } from 'react';
 import { Animated, type GestureResponderEvent, StyleSheet, View, type ViewInstance } from 'react-native';
 import Svg, { Ellipse } from 'react-native-svg';
 
-import { isDark } from '@/ui/mode';
+import { isDark, themed } from '@/ui/mode';
 
 import { ART, CLOUD_RATIO, ISLET_RATIO, ITEM_ART } from './art';
 import { clampToGrass, depthScale, ISLAND_SIZE, type Placed, type Spot } from './garden';
@@ -202,10 +202,10 @@ function Piece({ piece, island, unit, selected, onTap, onDrop }: PieceProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   root: { ...StyleSheet.absoluteFill, ...clipped },
   passive: { pointerEvents: 'none' },
   shadow: { position: 'absolute', backgroundColor: 'rgba(20, 30, 14, 0.24)', pointerEvents: 'none' },
   mark: { position: 'absolute', borderWidth: 2, borderColor: '#FFFFFF', backgroundColor: 'rgba(120, 240, 160, 0.34)', pointerEvents: 'none' },
   night: { filter: [{ brightness: 0.8 }] },
-});
+}));

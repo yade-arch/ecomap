@@ -9,6 +9,7 @@ import { distanceMeters, formatDistance } from '@/lib/geo';
 import { type CaptureInfo, fetchCaptures } from '@/lib/photo';
 import type { Report } from '@/lib/types';
 import { colors, font, spacing } from '@/ui/theme';
+import { themed } from '@/ui/mode';
 
 export function CaptureProof({ report }: { report: Report }) {
   const { t, language } = useI18n();
@@ -71,7 +72,7 @@ export function CaptureProof({ report }: { report: Report }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   box: { gap: spacing.xs, padding: spacing.sm, borderRadius: 0, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   head: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   title: { fontSize: font.small, fontWeight: '700', color: colors.primaryDark },
@@ -79,4 +80,4 @@ const styles = StyleSheet.create({
   label: { fontSize: font.small, fontWeight: '600', color: colors.text },
   text: { fontSize: font.small, color: colors.textMuted },
   warn: { color: colors.warning },
-});
+}));

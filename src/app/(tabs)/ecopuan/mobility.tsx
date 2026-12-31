@@ -1,4 +1,4 @@
-// EcoPuan › Eko-Ulaşım: walking (step counter, not on Android) and municipal bike rides.
+// EcoPuan › Eko-Ulaşım: walking (step counter, not on Android) and municipal bike rides, one tab each.
 // Points, daily caps and anti-abuse checks are all on the server (sync_walk_steps, finish_bike_ride).
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState } from 'react';
@@ -8,9 +8,10 @@ import { useBikeRides, type RideResult } from '@/earthcare/bike';
 import { Card, EcHeader, EcNotice, EcScroll, PrimaryButton, SectionHeader } from '@/earthcare/components/ui';
 import { useNow } from '@/earthcare/mystery';
 import { ecErrorText, relativeTime } from '@/earthcare/strings';
-import { ec, formatPoints } from '@/earthcare/theme';
+import { cardShadow, ec, formatPoints } from '@/earthcare/theme';
 import { requestWalkPermission, syncWalk, useWalk, WALK_ENABLED } from '@/earthcare/walk';
 import { useAuth } from '@/providers/auth';
+import { themed } from '@/ui/mode';
 
 // Same rules as the server defaults (app_config eco.*); the server response overrides them.
 const WALK_STEPS = 3000;
@@ -127,9 +128,8 @@ function WalkCard() {
   );
 }
 
-function BikeCard() {
+function BikeCard({ bike }: { bike: ReturnType<typeof useBikeRides> }) {
   const { userId } = useAuth();
-  const bike = useBikeRides(userId);
   const now = useNow(1000);
   const [code, setCode] = useState('');
   const [result, setResult] = useState<RideResult | null>(null);
@@ -225,6 +225,15 @@ function BikeCard() {
 
 export default function MobilityScreen() {
   const { userId } = useAuth();
+  const bike = useBikeRides(userId);
+  const walk = useWalk();
+  const [picked, setPicked] = useState<'walk' | 'bike' | null>(null);
+  // Without a step sensor (e.g. on the web) the bike tab opens first.
+  const tab = !WALK_ENABLED ? 'bike' : (picked ?? (walk.permission === 'unavailable' ? 'bike' : 'walk'));
+  const tabs = [
+    { key: 'walk', icon: 'walk-outline', label: 'Yürüyüş' },
+    { key: 'bike', icon: 'bicycle-outline', label: bike.active ? 'Bisiklet · sürüşte' : 'Bisiklet' },
+  ] as const;
   return (
     <View style={styles.flex}>
       <EcHeader variant="sub" />
@@ -237,8 +246,30 @@ export default function MobilityScreen() {
           </View>
         </View>
         {!userId ? <EcNotice tone="info" text="Eko-Ulaşım puanı kazanmak için giriş yap." /> : null}
-        {WALK_ENABLED ? <WalkCard /> : null}
-        <BikeCard />
+        {WALK_ENABLED ? (
+          <View style={styles.tabs} accessibilityRole="tablist">
+            {tabs.map(({ key, icon, label }) => (
+              <Pressable
+                key={key}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: tab === key }}
+                onPress={() => setPicked(key)}
+                style={[styles.tab, tab === key && styles.tabOn]}>
+                <Ionicons name={icon} size={20} color={tab === key ? ec.green : ec.muted} />
+                <Text style={[styles.tabText, tab === key && styles.tabTextOn]}>{label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+        {/* both stay mounted, so typed text and the last ride's result survive a tab change */}
+        {WALK_ENABLED ? (
+          <View style={tab !== 'walk' && styles.hidden}>
+            <WalkCard />
+          </View>
+        ) : null}
+        <View style={tab !== 'bike' && styles.hidden}>
+          <BikeCard bike={bike} />
+        </View>
         <Text style={styles.footnote}>
           CO₂ tasarrufu, aynı mesafenin otomobille gidilmesine göre tahminidir (km başına ~{CO2_G_PER_KM} g). Puanlar ve günlük
           limitler sunucuda hesaplanır.
@@ -248,11 +279,17 @@ export default function MobilityScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1 },
   pageTitle: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   pageTitleText: { fontWeight: '800', fontSize: 22, color: ec.ink },
   pageSub: { color: ec.muted, fontSize: 13 },
+  tabs: { flexDirection: 'row', backgroundColor: ec.mint, padding: 4 },
+  tab: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 11 },
+  tabOn: { backgroundColor: ec.card, ...cardShadow },
+  tabText: { fontWeight: '600', color: ec.muted, fontSize: 14 },
+  tabTextOn: { fontWeight: '800', color: ec.green },
+  hidden: { display: 'none' },
   card: { gap: 10, borderWidth: 1, borderColor: ec.line },
   rule: { color: ec.text, fontSize: 13, backgroundColor: ec.mint, borderRadius: 0, padding: 8 },
   stats: { flexDirection: 'row', gap: 8 },
@@ -293,4 +330,4 @@ const styles = StyleSheet.create({
   histText: { flex: 1, color: ec.text, fontSize: 12.5 },
   histPts: { fontWeight: '700', color: ec.green, fontSize: 12.5 },
   footnote: { color: ec.muted, fontSize: 11.5, lineHeight: 16 },
-});
+}));

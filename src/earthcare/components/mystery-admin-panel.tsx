@@ -16,6 +16,7 @@ import { ecErrorText } from '../strings';
 import { cardShadow, ec } from '../theme';
 import { Forbidden } from './admin';
 import { EcNotice, LiveBadge, PrimaryButton } from './ui';
+import { themed } from '@/ui/mode';
 
 const RADII = [100, 250, 500, 1000, 2000];
 const MULTIPLIERS = [1.5, 2, 3];
@@ -248,7 +249,7 @@ export function MysteryAdminPanel() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   root: { gap: 14 },
   flex: { flex: 1 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
@@ -283,4 +284,4 @@ const styles = StyleSheet.create({
   itemTitle: { fontWeight: '600', color: ec.ink, fontSize: 14 },
   endBtn: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 0, borderWidth: 1, borderColor: ec.danger },
   endText: { color: ec.danger, fontWeight: '600', fontSize: 12 },
-});
+}));

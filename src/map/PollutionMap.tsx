@@ -9,19 +9,19 @@ import { WebView as RNWebView, type WebViewMessageEvent } from 'react-native-web
 import { colors } from '@/ui/theme';
 
 import { INITIAL_REGION, type PollutionMapProps } from './types';
-import { isDark } from '@/ui/mode';
+import { isDark, themed } from '@/ui/mode';
 
 // The library's class typings do not match React 19's JSX types yet; the runtime component is fine.
 const WebView = RNWebView as unknown as ComponentType<any>;
 type WebViewHandle = { injectJavaScript: (script: string) => void };
 
-const PIN_COLORS = {
+const PIN_COLORS = themed(() => ({
   low: colors.low,
   medium: colors.medium,
   high: colors.high,
   cleaned: colors.cleaned,
   pending: colors.pending,
-};
+}));
 
 function buildHtml(): string {
   return `<!doctype html>

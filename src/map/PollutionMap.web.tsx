@@ -6,15 +6,15 @@ import { useEffect, useMemo, useRef } from 'react';
 import { colors } from '@/ui/theme';
 
 import { INITIAL_REGION, type PollutionMapProps } from './types';
-import { isDark } from '@/ui/mode';
+import { isDark, themed } from '@/ui/mode';
 
-const PIN_COLORS = {
+const PIN_COLORS = themed(() => ({
   low: colors.low,
   medium: colors.medium,
   high: colors.high,
   cleaned: colors.cleaned,
   pending: colors.pending,
-};
+}));
 
 function buildHtml(): string {
   return `<!doctype html>

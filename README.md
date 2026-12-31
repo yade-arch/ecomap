@@ -30,6 +30,8 @@ Also in the app:
 - **Moderation and municipality screens** to review reports and follow them up.
 - **Eco-mobility:** bike rides and step counting (step counting is not available on Android).
 - **My World:** a small island that grows with the user's contributions.
+- **Tea or coffee for 50 EcoPuan:** after a confirmation, a signed single-use QR code opens for 90 seconds and is read
+  by municipality staff in the app. At most 15 codes per calendar month; the municipality panel has a usage report.
 - In-app and push notifications.
 - **Languages:** the main screens are available in Turkish, English, German, French, Spanish, Italian, Russian
   and Arabic.
@@ -118,7 +120,7 @@ npm run test:world    # unit tests
 npm run test:db       # database rules, on an in-memory Postgres
 ```
 
-Last run while writing this file: type check without errors, 31 of 31 unit tests and 204 of 204 database
+Last run while writing this file: type check without errors, 31 of 31 unit tests and 242 of 242 database
 checks passed. Automated tests do not replace testing on a real phone.
 
 ### Problems found during testing and fixed
